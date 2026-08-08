@@ -52,6 +52,10 @@ try:
         import tempfile
         from pathlib import Path
         from ...export.evidence import EvidencePackage
+        import json
+        import zipfile
+        import io
+
         try:
             with tempfile.TemporaryDirectory() as tmp_dir:
                 output_path = Path(tmp_dir) / "evidence.zip"
@@ -61,11 +65,34 @@ try:
                 content = result_path.read_bytes()
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Evidence export failed: {exc}")
-        return Response(
-            content=content,
-            media_type="application/zip",
-            headers={"Content-Disposition": 'attachment; filename="complychain_evidence.zip"'},
-        )
+
+        # Surface signing outcome in headers. The body is a ZIP, so a browser
+        # client would otherwise have to unpack it just to discover that the
+        # signature it asked for is missing — and previously nothing reported
+        # that at all.
+        headers = {
+            "Content-Disposition": 'attachment; filename="complychain_evidence.zip"',
+            "X-ComplyChain-Signed": "unknown",
+        }
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as zf:
+                manifest = json.loads(zf.read("manifest.json"))
+            headers["X-ComplyChain-Signed"] = "true" if manifest.get("signed") else "false"
+            if manifest.get("signing_error"):
+                # HTTP header values are latin-1; the reason text may contain
+                # characters outside it (an em dash, say), which would otherwise
+                # raise while building the response and turn a successful export
+                # into a 500.
+                reason = str(manifest["signing_error"])[:400]
+                headers["X-ComplyChain-Signing-Error"] = (
+                    reason.encode("latin-1", "replace").decode("latin-1")
+                )
+        except Exception:
+            # Reporting the signing state is a convenience; never fail the export
+            # over it.
+            pass
+
+        return Response(content=content, media_type="application/zip", headers=headers)
 
 except ImportError:
     pass

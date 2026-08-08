@@ -22,7 +22,11 @@ import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 _AUDIT_README = """\
 ComplyChain Evidence Package
@@ -98,10 +102,23 @@ class EvidencePackage:
             "version": _VERSION,
             "sha256_hashes": hashes,
             "signature": None,
+            # Explicit, so a reader never has to infer intent from a null
+            # signature. Requesting a signature and silently receiving an
+            # unsigned package is the failure mode this guards against — an
+            # evidence bundle handed to an auditor should never look signed
+            # when it is not.
+            "signing_requested": bool(sign),
+            "signed": False,
+            "signing_error": None,
         }
 
         if sign:
-            manifest["signature"] = self._sign_manifest(hashes)
+            signature, error = self._sign_manifest(hashes)
+            manifest["signature"] = signature
+            manifest["signed"] = signature is not None
+            manifest["signing_error"] = error
+            if error:
+                logger.warning("Evidence package requested signing but could not sign: %s", error)
 
         manifest_bytes = json.dumps(manifest, indent=2).encode("utf-8")
         file_contents["manifest.json"] = manifest_bytes
@@ -149,7 +166,15 @@ class EvidencePackage:
             return chain_file.read_bytes()
         return None
 
-    def _sign_manifest(self, hashes: Dict[str, str]) -> Optional[str]:
+    def _sign_manifest(self, hashes: Dict[str, str]) -> Tuple[Optional[str], Optional[str]]:
+        """
+        Sign the hash manifest.
+
+        Returns (signature_hex, error_reason). Exactly one is non-None. This used
+        to swallow every exception and return None, so a caller that asked for a
+        signature and got an unsigned package had no way to tell whether signing
+        had failed or had never been attempted.
+        """
         try:
             from ..crypto_engine import QuantumSafeSigner
             payload = json.dumps(hashes, sort_keys=True).encode("utf-8")
@@ -159,10 +184,13 @@ class EvidencePackage:
             ))
             priv_pem = next(key_dir.glob("private_key_*.pem"), None)
             pub_pem = next(key_dir.glob("public_key_*.pem"), None)
-            if priv_pem and pub_pem:
-                signer.import_private_key_pem(priv_pem.read_text())
-                signer.import_public_key_pem(pub_pem.read_text())
-                return signer.sign(payload).hex()
-        except Exception:
-            pass
-        return None
+            if not (priv_pem and pub_pem):
+                return None, (
+                    f"No institutional key pair found in {key_dir} — generate or "
+                    "import a key before exporting a signed package."
+                )
+            signer.import_private_key_pem(priv_pem.read_text())
+            signer.import_public_key_pem(pub_pem.read_text())
+            return signer.sign(payload).hex(), None
+        except Exception as exc:
+            return None, f"{type(exc).__name__}: {exc}"

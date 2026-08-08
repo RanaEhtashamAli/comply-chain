@@ -4,7 +4,7 @@ import logging
 import threading
 import xml.etree.ElementTree as ET
 from enum import Enum
-from typing import Dict, List, Set
+from typing import Any, Dict, List, Optional, Set
 
 import numpy as np
 import requests
@@ -65,6 +65,14 @@ class GLBAScanner:
         self._last_cache_update = 0.0
         self._fincen_timeout = API_TIMEOUT
         self._sanctions_status = SanctionsVerificationStatus.FALLBACK
+        # Per-source liveness, populated by load_sanction_list(). None means the
+        # source has not been attempted yet — distinct from False, which means it
+        # was attempted and fell back to static data. Callers reporting sanctions
+        # coverage need that distinction; a count alone cannot say which list is
+        # stale.
+        self._sanctions_sources: Dict[str, Optional[bool]] = {
+            "ofac": None, "unsc": None, "uk": None, "fincen": None,
+        }
 
         self.test_mode = os.environ.get('COMPLYCHAIN_TEST_MODE', '0') == '1'
 
@@ -320,29 +328,39 @@ class GLBAScanner:
         entities: Set[str] = set()
         live_sources_loaded = 0
 
+        sources: Dict[str, Optional[bool]] = {
+            "ofac": None, "unsc": None, "uk": None, "fincen": None,
+        }
+
         ofac = self._load_ofac_sdn_list()
         fallback = self._get_ofac_fallback_data()
-        if ofac != fallback:
+        sources["ofac"] = ofac != fallback
+        if sources["ofac"]:
             live_sources_loaded += 1
         entities.update(ofac)
 
         unsc = self._load_unsc_sanctions()
-        if unsc != self._get_unsc_fallback_data():
+        sources["unsc"] = unsc != self._get_unsc_fallback_data()
+        if sources["unsc"]:
             live_sources_loaded += 1
         entities.update(unsc)
 
         uk = self._load_uk_sanctions()
-        if uk != self._get_uk_fallback_data():
+        sources["uk"] = uk != self._get_uk_fallback_data()
+        if sources["uk"]:
             live_sources_loaded += 1
         entities.update(uk)
 
         fincen_key = os.environ.get('COMPLYCHAIN_FINCEN_API_KEY')
         if fincen_key:
             fincen = self._load_fincen_bsa_data(fincen_key)
-            if fincen != self._get_fincen_fallback_data():
+            sources["fincen"] = fincen != self._get_fincen_fallback_data()
+            if sources["fincen"]:
                 live_sources_loaded += 1
             entities.update(fincen)
         else:
+            # No key configured, so the source was never attempted — leave None
+            # rather than claiming it fell back.
             entities.update(self._get_fincen_fallback_data())
 
         if not entities:
@@ -363,8 +381,25 @@ class GLBAScanner:
             self._sanction_cache = entities
             self._last_cache_update = current_time
             self._sanctions_status = new_status
+            self._sanctions_sources = sources
 
         return entities
+
+    def sanctions_coverage(self) -> Dict[str, Any]:
+        """
+        Report which sanctions sources are live, loading them first if needed.
+
+        Reading `_sanctions_status` off a freshly constructed scanner returns the
+        constructor's default rather than anything real, so any caller wanting a
+        truthful answer has to trigger a load first. Results are cached for
+        SANCTIONS_CACHE_TTL, so repeated calls are cheap.
+        """
+        self.load_sanction_list()
+        with self._lock:
+            return {
+                "status": self._sanctions_status.value,
+                "sources": dict(self._sanctions_sources),
+            }
 
     def _load_ofac_sdn_list(self) -> Set[str]:
         """Load OFAC Specially Designated Nationals (SDN) list (publicly available)."""

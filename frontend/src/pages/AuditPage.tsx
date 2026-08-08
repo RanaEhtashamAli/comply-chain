@@ -59,6 +59,7 @@ function EvidencePackageCard() {
   const [sign, setSign] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signingWarning, setSigningWarning] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -79,12 +80,22 @@ function EvidencePackageCard() {
   async function exportEvidence() {
     setLoading(true);
     setError(null);
+    setSigningWarning(null);
     try {
       const res = await api.post(
         "/audit/evidence",
         { regulations: selected.size > 0 ? Array.from(selected) : undefined, sign },
         { responseType: "blob" }
       );
+      // The package can come back unsigned even when signing was requested —
+      // e.g. no institutional key exists. Say so rather than handing over a
+      // bundle that looks signed and is not.
+      if (sign && res.headers["x-complychain-signed"] === "false") {
+        setSigningWarning(
+          res.headers["x-complychain-signing-error"] ||
+            "The package was exported without a signature."
+        );
+      }
       downloadBlob(res.data as Blob, "complychain_evidence.zip");
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "Evidence export failed"));
@@ -115,6 +126,11 @@ function EvidencePackageCard() {
         {loading ? "Exporting…" : "Export evidence package"}
       </Button>
       {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+      {signingWarning && (
+        <p className="text-sm text-amber-700 mt-2">
+          Exported <span className="font-semibold">unsigned</span>: {signingWarning}
+        </p>
+      )}
     </Card>
   );
 }

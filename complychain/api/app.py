@@ -90,6 +90,9 @@ try:
             allow_origins=allowed_origins,
             allow_methods=["GET", "POST", "DELETE"],
             allow_headers=["X-ComplyChain-API-Key", "Content-Type"],
+            # Without this the browser hides these from JS, so the evidence
+            # export could not tell the user its package came back unsigned.
+            expose_headers=["X-ComplyChain-Signed", "X-ComplyChain-Signing-Error"],
         )
 
         app.include_router(health_router)

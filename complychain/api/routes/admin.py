@@ -19,13 +19,25 @@ try:
 
         scanner = GLBAScanner()
         fincen_key = os.environ.get("COMPLYCHAIN_FINCEN_API_KEY")
-        status_str = scanner._sanctions_status.value if scanner._sanctions_status else "unknown"
+
+        # sanctions_coverage() loads the lists before reporting. Reading
+        # scanner._sanctions_status directly off a fresh instance returned the
+        # constructor default ("fallback") no matter what the real state was —
+        # which is why this panel disagreed with the sanctions_status a scan
+        # reported for the same deployment.
+        coverage = scanner.sanctions_coverage()
+        sources = coverage["sources"]
 
         return {
-            "sanctions_cache_status": status_str,
-            "ofac_configured": True,
-            "unsc_configured": True,
-            "uk_configured": True,
+            "sanctions_cache_status": coverage["status"],
+            # Previously hardcoded True for all three, so the panel claimed every
+            # list was configured even while the loader was logging that one was
+            # unreachable. None = not attempted, False = attempted and fell back
+            # to static data.
+            "ofac_live": sources.get("ofac"),
+            "unsc_live": sources.get("unsc"),
+            "uk_live": sources.get("uk"),
+            "fincen_live": sources.get("fincen"),
             "fincen_api_key_configured": bool(fincen_key),
         }
 

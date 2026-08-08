@@ -77,9 +77,12 @@ def test_evidence_sign_manifest_with_mocked_keys(tmp_path, monkeypatch):
     import complychain.crypto_engine as _ce
     with patch.object(_ce, "QuantumSafeSigner", return_value=mock_signer):
         ep = EvidencePackage()
-        sig = ep._sign_manifest({"manifest.json": "abc123"})
+        # _sign_manifest now returns (signature_hex, error_reason) so callers can
+        # tell "signing failed" apart from "signing was never attempted".
+        sig, error = ep._sign_manifest({"manifest.json": "abc123"})
 
     assert sig == "cafebabe"
+    assert error is None
 
 
 # ---------------------------------------------------------------------------

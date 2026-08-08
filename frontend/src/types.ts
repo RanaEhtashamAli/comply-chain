@@ -84,11 +84,16 @@ export interface CreateMonitorRequest {
   hipaa_covered_entity: boolean;
 }
 
+/**
+ * Per-source liveness is tri-state: true = live data loaded, false = attempted
+ * and fell back to static data, null = never attempted (e.g. no FinCEN key).
+ */
 export interface SanctionsStatus {
   sanctions_cache_status: string;
-  ofac_configured: boolean;
-  unsc_configured: boolean;
-  uk_configured: boolean;
+  ofac_live: boolean | null;
+  unsc_live: boolean | null;
+  uk_live: boolean | null;
+  fincen_live: boolean | null;
   fincen_api_key_configured: boolean;
 }
 

@@ -11,6 +11,30 @@ import type {
   ValidateRulesResult,
 } from "@/types";
 
+/**
+ * One sanctions source. Distinguishes "live" from "fell back to static data"
+ * from "never attempted" — these used to be reported as a hardcoded
+ * "configured" for OFAC, UNSC and UK regardless of what actually loaded.
+ */
+function SourceLine({
+  label,
+  live,
+  notAttempted = "not attempted",
+}: {
+  label: string;
+  live: boolean | null;
+  notAttempted?: string;
+}) {
+  const text = live === true ? "live" : live === false ? "stale — using fallback data" : notAttempted;
+  const tone =
+    live === true ? "text-green-700" : live === false ? "text-amber-700" : "text-slate-500";
+  return (
+    <p>
+      {label}: <span className={tone}>{text}</span>
+    </p>
+  );
+}
+
 function SanctionsStatusCard() {
   const [status, setStatus] = useState<SanctionsStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,10 +53,16 @@ function SanctionsStatusCard() {
       {status && (
         <div className="text-sm text-slate-700 space-y-1">
           <p>Cache status: {status.sanctions_cache_status}</p>
-          <p>OFAC list: {status.ofac_configured ? "configured" : "not configured"}</p>
-          <p>UNSC list: {status.unsc_configured ? "configured" : "not configured"}</p>
-          <p>UK list: {status.uk_configured ? "configured" : "not configured"}</p>
-          <p>FinCEN API key: {status.fincen_api_key_configured ? "configured" : "not set"}</p>
+          <SourceLine label="OFAC list" live={status.ofac_live} />
+          <SourceLine label="UNSC list" live={status.unsc_live} />
+          <SourceLine label="UK list" live={status.uk_live} />
+          <SourceLine
+            label="FinCEN list"
+            live={status.fincen_live}
+            notAttempted={
+              status.fincen_api_key_configured ? "not attempted" : "no API key configured"
+            }
+          />
         </div>
       )}
     </Card>
