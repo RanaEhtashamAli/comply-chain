@@ -62,8 +62,13 @@ dependencies = [
 
 [project.optional-dependencies]
 quantum = [
-    # liboqs-python is not on PyPI, install manually or use Docker
-    # "liboqs-python>=0.7.2",
+    # liboqs-python IS on PyPI (the note that it was not is out of date), but the
+    # wheel is py3-none-any: a ctypes wrapper with no bundled native library. The
+    # liboqs C library must also be present and discoverable via the ldconfig
+    # cache, which is what Dockerfile.api builds. Without it the wrapper tries to
+    # git-clone and compile liboqs on first import, and QuantumSafeSigner falls
+    # back to RSA-4096.
+    "liboqs-python>=0.16.0",
 ]
 pqcrypto = [
     "pqcrypto>=0.3.0",

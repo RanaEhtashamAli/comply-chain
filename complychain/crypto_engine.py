@@ -312,7 +312,63 @@ class QuantumSafeSigner:
         b64 = base64.b64encode(self._private_key).decode('ascii')
         return f"-----BEGIN {self.algorithm} PRIVATE KEY-----\n{b64}\n-----END {self.algorithm} PRIVATE KEY-----\n"
 
+    @staticmethod
+    def _pem_algorithm_label(pem_data: str) -> str:
+        """
+        Algorithm label from a PEM BEGIN line; '' for a standard (RSA) PEM.
+
+        export_*_pem writes liboqs keys as '-----BEGIN ML-DSA-65 PUBLIC KEY-----',
+        so the key material states its own algorithm. RSA keys use the ordinary
+        '-----BEGIN PUBLIC KEY-----' / '-----BEGIN RSA PRIVATE KEY-----' forms.
+        """
+        for line in pem_data.strip().splitlines():
+            line = line.strip()
+            if line.startswith("-----BEGIN ") and line.endswith("-----"):
+                inner = line[len("-----BEGIN "):-len("-----")].strip()
+                for suffix in ("PRIVATE KEY", "PUBLIC KEY"):
+                    if inner.endswith(suffix):
+                        return inner[: -len(suffix)].strip()
+                return inner
+        return ""
+
+    def _adopt_pem_algorithm(self, pem_data: str) -> None:
+        """
+        Switch this signer to the algorithm the key material declares.
+
+        Previously the import methods branched only on self._backend, which is
+        fixed at construction, and ignored the PEM header entirely. On a
+        liboqs-enabled build a default signer is ML-DSA-65, so importing an
+        RSA key base64-decoded the RSA body as raw post-quantum key material —
+        producing a signer that silently failed every verification. The bug was
+        invisible while RSA was the only backend available anywhere.
+        """
+        label = self._pem_algorithm_label(pem_data).upper()
+        norm = label.replace("-", "").replace("_", "")
+
+        if norm in {"", "RSA", "RSA4096", "ENCRYPTED"}:
+            self._backend = "rsa"
+            self._oqs_algorithm = None
+            self.algorithm = "RSA-4096"
+            return
+
+        if norm in {"MLDSA65", "MLDSA", "DILITHIUM3", "DILITHIUM"}:
+            if not OQS_AVAILABLE:
+                raise KeyValidationError(
+                    f"Key material declares {label}, but liboqs is not available "
+                    "in this environment, so the key cannot be loaded. Install "
+                    "liboqs-python and the liboqs C library, or use an RSA key."
+                )
+            self._backend = "liboqs"
+            self._oqs_algorithm = "ML-DSA-65"
+            self.algorithm = "ML-DSA-65"
+            return
+
+        raise KeyValidationError(
+            f"Unrecognised key algorithm '{label}' in PEM header."
+        )
+
     def import_public_key_pem(self, pem_data: str) -> None:
+        self._adopt_pem_algorithm(pem_data)
         if self._backend == "rsa":
             self._public_key = pem_data.encode('ascii')
         else:
@@ -321,6 +377,7 @@ class QuantumSafeSigner:
             self._public_key = base64.b64decode(''.join(lines))
 
     def import_private_key_pem(self, pem_data: str) -> None:
+        self._adopt_pem_algorithm(pem_data)
         if self._backend == "rsa":
             self._private_key = pem_data.encode('ascii')
         else:

@@ -1,6 +1,43 @@
+# --- Build stage: compile the native liboqs C library -----------------------
+# complychain/crypto_engine.py imports `oqs` (the liboqs-python wrapper) and
+# falls back to RSA-4096 when it is unavailable. The wrapper is pure Python, so
+# the native library has to be built here — without it the deployment silently
+# runs RSA while presenting itself as quantum-safe.
+#
+# OQS_MINIMAL_BUILD restricts the build to the single algorithm this project
+# uses (ML-DSA-65 / FIPS 204). That takes the shared object from ~14 MB to
+# ~485 KB and keeps the build well under a minute.
+FROM python:3.12-slim AS oqs-build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      cmake ninja-build gcc g++ libssl-dev git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG LIBOQS_VERSION=0.16.0
+RUN git clone --depth 1 --branch ${LIBOQS_VERSION} \
+      https://github.com/open-quantum-safe/liboqs.git /src/liboqs \
+ && cmake -S /src/liboqs -B /src/liboqs/build -GNinja \
+      -DBUILD_SHARED_LIBS=ON \
+      -DOQS_BUILD_ONLY_LIB=ON \
+      -DOQS_MINIMAL_BUILD="SIG_ml_dsa_65" \
+      -DCMAKE_INSTALL_PREFIX=/usr/local \
+ && cmake --build /src/liboqs/build --parallel \
+ && cmake --install /src/liboqs/build
+
+# --- Runtime stage ----------------------------------------------------------
 FROM python:3.12-slim
+
+# liboqs-python locates the shared object with ctypes.util.find_library, which
+# reads the ldconfig cache — it does NOT consult LD_LIBRARY_PATH. Install into a
+# standard prefix and refresh the cache; otherwise the wrapper tries to
+# git-clone and compile liboqs at first import, which fails in a slim image.
+COPY --from=oqs-build /usr/local/lib/liboqs.so* /usr/local/lib/
+COPY --from=oqs-build /usr/local/include/oqs /usr/local/include/oqs
+RUN ldconfig
+
 WORKDIR /app
 COPY . .
-RUN pip install --no-cache-dir '.[api,monitoring]'
+RUN pip install --no-cache-dir '.[api,monitoring,quantum]'
+
 EXPOSE 8080
 CMD ["complychain", "serve", "--host", "0.0.0.0", "--port", "8080"]
