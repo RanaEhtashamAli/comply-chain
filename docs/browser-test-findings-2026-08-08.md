@@ -24,14 +24,23 @@ Two corrections to this report, found while fixing:
 - **A further bug (H4) was found underneath it**, which had been making the
   audit chain unwritable regardless. See below.
 
-Not fixed, and why:
+**19 of 20 findings are now fixed.** M9, L6 and L5 were closed in `3f76c11`:
 
-- **L5** (recommendations written for CLI operators) — a content rewrite across
-  five regulation modules, and a judgement call about audience rather than a
-  defect. Worth doing, but it is its own piece of work.
-- **L6** (sanctions "fallback" vs. scan "verified") — not root-caused during
-  testing, so there is nothing yet to fix with confidence. It needs
-  investigation first.
+- **L6 turned out to be two real bugs.** `/sanctions-status` read
+  `scanner._sanctions_status` off a freshly constructed scanner, which returns
+  the constructor default before any list has loaded — hence "fallback" while a
+  scan of the same deployment said "verified". And `ofac_configured`,
+  `unsc_configured` and `uk_configured` were hardcoded `True`, so the panel
+  claimed every list was present even while the loader logged one as
+  unreachable. Both fixed; the panel now reports real per-source liveness, which
+  currently shows OFAC running on fallback data.
+- **L5 was addressed by framing, not by rewriting regulatory text.** The
+  recommendations are now labelled as server-side remediation applied by an
+  administrator. The wording itself is unchanged deliberately — rewriting
+  regulatory guidance is not a thing to do as a side effect of a UI fix.
+
+**H5 is the one finding still open**, and its fix needs an infrastructure
+decision (see below).
 
 **Deployed and re-verified.** After deployment:
 
@@ -61,7 +70,7 @@ observation is recorded at the end.
 | H2 | High | API | REST API skips the persistence the CLI performs — three UI features can never show data |
 | H3 | High | Monitoring | A rejected job is still registered and later persisted |
 | H4 | High | Audit | Auditor wrote the chain to a different directory than the readers read |
-| H5 | High | Deployment | Deployed state is probably not persisted at all (open) |
+| H5 | High | Deployment | Deployed state is not persisted across restarts — CONFIRMED (open) |
 | M1 | Medium | Crypto | Quantum-safe crypto silently falls back to RSA-4096; benchmark mislabels it |
 | M2 | Medium | SAR | Subject information is always "Unknown" — the SAR is not filable |
 | M3 | Medium | SAR | XML `TotalAmount` attribute is always `0` |
@@ -70,7 +79,7 @@ observation is recorded at the end.
 | M6 | Medium | Frontend | Blob downloads swallow the server's error message (4 sites) |
 | M7 | Medium | Frontend | One failed request hides another's successful data on the Keys page |
 | M8 | Medium | API | Unhandled 500s reach the browser as opaque CORS errors |
-| M9 | Medium | Evidence | sign=true can silently produce an unsigned manifest (open) |
+| M9 | Medium | Evidence | sign=true can silently produce an unsigned manifest |
 | L1 | Low | Routing | No catch-all route — unknown URLs render a blank pane |
 | L2 | Low | Layout | 5 of 6 pages overflow horizontally on mobile |
 | L3 | Low | Audit | An uninitialised chain is reported as "broken" |
@@ -353,7 +362,7 @@ For a package whose purpose is to be handed to an auditor, "unsigned but looks
 signed" is the wrong failure mode. It should either fail loudly, or report
 `"signed": false` with the reason so the UI can say so.
 
-### H5 — Deployed state is probably not persisted at all
+### H5 — Deployed state is not persisted across restarts (CONFIRMED)
 
 Every piece of durable state the API writes lives under `$HOME/.complychain/`,
 which in the `python:3.12-slim` image running as root is `/root/.complychain/`:
@@ -381,9 +390,20 @@ container has not restarted since those entries were written. The earlier readin
 "the volume covers audit but not keys" — is not supported: keys and audit are
 sibling directories under the same parent, so no plausible mount separates them.
 
-**Falsifiable prediction.** If there is no volume, the next deploy or container
-restart will reset `/audit/status` to zero entries. That is worth checking
-deliberately, because it is the difference between an audit log and a cache.
+**Confirmed.** The prediction held. Within an hour, without any deploy:
+
+| | before | after |
+|---|---|---|
+| `/key-rotation/check` | `ok: true`, RSA-4096, round-trip passing | `Key directory not found.` |
+| `/audit/status` | 46 entries | 26 entries |
+
+The audit chain did not merely stop growing, it went *backwards* — consistent
+with a restart wiping it to zero, after which the next test run wrote 26 fresh
+entries. The key generated earlier, which had persisted comfortably for two
+minutes, was gone with it.
+
+This is the difference between an audit log and a cache, and right now it is a
+cache.
 
 **Why it matters most of all the findings.** An audit trail that resets is not an
 audit trail, and a signing key that disappears takes with it the ability to verify
