@@ -39,5 +39,30 @@ WORKDIR /app
 COPY . .
 RUN pip install --no-cache-dir '.[api,monitoring,quantum]'
 
+# --- Durable state ----------------------------------------------------------
+# Everything below must live on the mounted Railway volume (complychain-api-volume,
+# mounted at /audit_chain). Without these the package defaults to
+# $HOME/.complychain/*, which is the container's ephemeral layer — the volume was
+# mounted but nothing ever wrote to it, so keys, the audit chain, assessment
+# history and scheduled jobs were silently destroyed on every restart.
+#
+# The mount is named for the audit chain but now holds all durable state. Set
+# explicitly rather than relying on $HOME: the defaults are only correct while
+# the base image happens to run as root, and a signing key that quietly
+# relocates is exactly the failure this is fixing.
+ENV COMPLYCHAIN_STATE_DIR=/audit_chain \
+    COMPLYCHAIN_AUDIT_DIR=/audit_chain/audit \
+    COMPLYCHAIN_KEY_DIR=/audit_chain/keys \
+    COMPLYCHAIN_ASSESSMENT_DIR=/audit_chain/assessments \
+    COMPLYCHAIN_MONITOR_DIR=/audit_chain/monitor \
+    COMPLYCHAIN_MODEL_PATH=/audit_chain/models \
+    COMPLYCHAIN_MFA_DIR=/audit_chain/mfa \
+    COMPLYCHAIN_TRAINING_DIR=/audit_chain/training \
+    COMPLYCHAIN_CHANGE_LOG_DIR=/audit_chain/changes \
+    COMPLYCHAIN_VENDOR_DIR=/audit_chain/vendors
+
+# Archived keys land in key_dir.parent/key_backups, i.e. /audit_chain/key_backups,
+# so chain-of-custody survives a restart along with the active key.
+
 EXPOSE 8080
 CMD ["complychain", "serve", "--host", "0.0.0.0", "--port", "8080"]

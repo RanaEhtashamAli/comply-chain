@@ -181,7 +181,16 @@ try:
                 raise HTTPException(status_code=400, detail=f"Invalid validation_data JSON: {exc}")
 
         ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
-        model_path = Path("models") / f"trained_{ts}"
+        # Was a bare relative Path("models"), which resolved against the process
+        # working directory — the container's ephemeral layer — so every trained
+        # model was discarded on restart. Honour COMPLYCHAIN_MODEL_PATH like the
+        # rest of the package so it lands on the mounted volume.
+        import os as _os
+
+        model_root = Path(
+            _os.environ.get("COMPLYCHAIN_MODEL_PATH", str(Path("models")))
+        )
+        model_path = model_root / f"trained_{ts}"
 
         try:
             engine = MLEngine(model_path=model_path)

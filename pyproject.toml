@@ -68,7 +68,11 @@ quantum = [
     # cache, which is what Dockerfile.api builds. Without it the wrapper tries to
     # git-clone and compile liboqs on first import, and QuantumSafeSigner falls
     # back to RSA-4096.
-    "liboqs-python>=0.16.0",
+    # Marker scoped rather than raising the project's requires-python: this is an
+    # optional extra, and liboqs-python needs >=3.10 while the package itself
+    # still supports 3.9. Without the marker, resolution fails for the whole
+    # project on 3.9.
+    "liboqs-python>=0.16.0; python_version >= '3.10'",
 ]
 pqcrypto = [
     "pqcrypto>=0.3.0",
