@@ -185,8 +185,10 @@ class EvidencePackage:
             priv_pem = next(key_dir.glob("private_key_*.pem"), None)
             pub_pem = next(key_dir.glob("public_key_*.pem"), None)
             if not (priv_pem and pub_pem):
+                # ASCII only: this string is also returned as an HTTP header,
+                # which is latin-1, so an em dash would be mangled to "?".
                 return None, (
-                    f"No institutional key pair found in {key_dir} — generate or "
+                    f"No institutional key pair found in {key_dir}. Generate or "
                     "import a key before exporting a signed package."
                 )
             signer.import_private_key_pem(priv_pem.read_text())
