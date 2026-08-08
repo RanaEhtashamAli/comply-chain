@@ -52,7 +52,7 @@ observation is recorded at the end.
 
 ## Summary
 
-18 findings. Three were serious enough to block a demo; one of them was caused
+20 findings. Four were serious enough to block a demo; one of them was caused
 *by* this test session (H1).
 
 | # | Severity | Area | Finding |
@@ -61,6 +61,7 @@ observation is recorded at the end.
 | H2 | High | API | REST API skips the persistence the CLI performs — three UI features can never show data |
 | H3 | High | Monitoring | A rejected job is still registered and later persisted |
 | H4 | High | Audit | Auditor wrote the chain to a different directory than the readers read |
+| H5 | High | Deployment | Deployed state is probably not persisted at all (open) |
 | M1 | Medium | Crypto | Quantum-safe crypto silently falls back to RSA-4096; benchmark mislabels it |
 | M2 | Medium | SAR | Subject information is always "Unknown" — the SAR is not filable |
 | M3 | Medium | SAR | XML `TotalAmount` attribute is always `0` |
@@ -69,6 +70,7 @@ observation is recorded at the end.
 | M6 | Medium | Frontend | Blob downloads swallow the server's error message (4 sites) |
 | M7 | Medium | Frontend | One failed request hides another's successful data on the Keys page |
 | M8 | Medium | API | Unhandled 500s reach the browser as opaque CORS errors |
+| M9 | Medium | Evidence | sign=true can silently produce an unsigned manifest (open) |
 | L1 | Low | Routing | No catch-all route — unknown URLs render a blank pane |
 | L2 | Low | Layout | 5 of 6 pages overflow horizontally on mobile |
 | L3 | Low | Audit | An uninitialised chain is reported as "broken" |
@@ -351,20 +353,50 @@ For a package whose purpose is to be handed to an auditor, "unsigned but looks
 signed" is the wrong failure mode. It should either fail loudly, or report
 `"signed": false` with the reason so the UI can say so.
 
-### Durability observation
+### H5 — Deployed state is probably not persisted at all
 
-State does not appear to be uniformly persistent. The audit chain survives
-comfortably (46 entries, stable across repeated reads and multi-minute gaps), but
-the institutional key and rotation history created by one test run had vanished by
-the time I checked minutes later — while a key generated afterwards persisted fine
-for 120s+. That pattern is consistent with a container restart wiping paths that
-are not on the mounted volume, with the audit directory being on it and the key
-directory not.
+Every piece of durable state the API writes lives under `$HOME/.complychain/`,
+which in the `python:3.12-slim` image running as root is `/root/.complychain/`:
 
-I could not inspect the Railway volume configuration, so this is an observation
-rather than a diagnosis. Worth confirming the volume covers the key directory and
-the assessment store, not just the audit directory — a signing key that disappears
-on restart takes the verifiability of every signature with it.
+| Path | Holds |
+|---|---|
+| `keys/`, `key_backups/` | institutional signing key, archived keys, rotation history |
+| `audit/` | the Merkle-chained audit log |
+| `assessments/` | SQLite store behind history and diff |
+| `monitor/` | scheduled monitoring jobs |
+| `models/`, `mfa/`, `training/`, `changes/`, `vendors/` | compliance module state |
+
+`Dockerfile.api` declares no `VOLUME`, and there is no volume configuration in
+this repository.
+
+**What was observed.** A key generated before the deploy was gone afterwards,
+along with its rotation history. A key generated after the deploy persisted
+comfortably (120s+, repeated reads). The audit chain currently holds 46 entries
+and is stable — but every one of those entries was written *after* the deploy, so
+none of them has yet survived a container restart.
+
+The simplest explanation consistent with all of it is that **nothing is on a
+persistent volume**, and the only reason the audit chain looks durable is that the
+container has not restarted since those entries were written. The earlier reading —
+"the volume covers audit but not keys" — is not supported: keys and audit are
+sibling directories under the same parent, so no plausible mount separates them.
+
+**Falsifiable prediction.** If there is no volume, the next deploy or container
+restart will reset `/audit/status` to zero entries. That is worth checking
+deliberately, because it is the difference between an audit log and a cache.
+
+**Why it matters most of all the findings.** An audit trail that resets is not an
+audit trail, and a signing key that disappears takes with it the ability to verify
+anything signed before it — including every evidence package already handed to an
+auditor.
+
+**Suggested fix, needing one infrastructure decision.** Point all state at a single
+directory via the environment variables the code already supports
+(`COMPLYCHAIN_KEY_DIR`, `COMPLYCHAIN_AUDIT_DIR`, `COMPLYCHAIN_ASSESSMENT_DIR`,
+`COMPLYCHAIN_MONITOR_DIR`, `COMPLYCHAIN_MODEL_PATH`, and the compliance-module
+equivalents), set them in `Dockerfile.api`, and mount a Railway volume at that
+directory. Setting the variables without mounting the volume changes nothing, so
+the two have to happen together.
 
 ## What works well
 
