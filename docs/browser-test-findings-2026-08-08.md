@@ -61,7 +61,7 @@ observation is recorded at the end.
 
 ## Summary
 
-20 findings. Four were serious enough to block a demo; one of them was caused
+21 findings. Five were serious enough to block a demo; one of them was caused
 *by* this test session (H1).
 
 | # | Severity | Area | Finding |
@@ -80,6 +80,7 @@ observation is recorded at the end.
 | M7 | Medium | Frontend | One failed request hides another's successful data on the Keys page |
 | M8 | Medium | API | Unhandled 500s reach the browser as opaque CORS errors |
 | M9 | Medium | Evidence | sign=true can silently produce an unsigned manifest |
+| M10 | High | Crypto | PEM import ignored the algorithm the key declares |
 | L1 | Low | Routing | No catch-all route — unknown URLs render a blank pane |
 | L2 | Low | Layout | 5 of 6 pages overflow horizontally on mobile |
 | L3 | Low | Audit | An uninitialised chain is reported as "broken" |
@@ -343,7 +344,49 @@ data, since sanctions screening accuracy is the point of the feature.
 
 ---
 
-## Found after the fixes (not yet fixed)
+## Found while fixing
+
+### M10 — PEM import ignored the algorithm the key material declares
+
+Found while enabling liboqs, and a blocker for it.
+
+`import_private_key_pem` / `import_public_key_pem` (`crypto_engine.py:315-329`)
+branched only on `self._backend`, which is fixed at construction, and ignored the
+algorithm stated in the PEM header — even though `export_*_pem` writes it
+(`-----BEGIN ML-DSA-65 PUBLIC KEY-----`).
+
+While RSA was the only backend available anywhere, backend and key always agreed
+and the bug was invisible. On a liboqs-enabled build a default signer is
+ML-DSA-65, so importing an RSA key base64-decoded the RSA body as raw
+post-quantum key material and every verification silently returned `False`.
+Shipping the liboqs change alone would therefore have broken `KeyVerifier`,
+`/verify`, and every evidence package signed with a pre-existing key.
+
+Imports now adopt the algorithm the key declares, and raise rather than guess
+when the label is unrecognised or names an algorithm the build cannot provide.
+
+### Why ML-DSA-65 was unavailable in production
+
+`crypto_engine.py` imports `oqs` from **liboqs-python**; the `quantum` extra in
+`pyproject.toml` was empty behind an out-of-date note claiming the package was
+not on PyPI (it is, as 0.16.0); and `Dockerfile.api` installed neither the
+wrapper nor the native liboqs C library. `Dockerfile.oqs` does build liboqs, but
+it is a separate image for the demo `audit_server.py` — Railway builds
+`Dockerfile.api`.
+
+`Dockerfile.api` now builds liboqs with `OQS_MINIMAL_BUILD=SIG_ml_dsa_65`
+(~485 KB, under a minute), installs to `/usr/local` and runs `ldconfig` —
+necessary because liboqs-python resolves the library through
+`ctypes.util.find_library`, which reads the ldconfig cache and ignores
+`LD_LIBRARY_PATH`.
+
+Verified in production: `/benchmark` reports `effective_algorithm: ML-DSA-65`
+with `fallback_active: false`; a generated key is ML-DSA-65 with a matching PEM
+header; `/sign` produces a 3309-byte signature that `/verify` accepts and
+rejects when tampered; the evidence manifest carries a 3309-byte signature.
+Signing went from 184 ms to 0.13 ms.
+
+## Still open
 
 ### M9 — `sign=true` can silently produce an unsigned evidence package
 
