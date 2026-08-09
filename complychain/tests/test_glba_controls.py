@@ -188,3 +188,87 @@ def test_compliance_report(tmp_path):
     report = mgr.compliance_report()
     assert 'total_employees' in report
     assert report['total_employees'] == 1
+
+
+# ---------------------------------------------------------------------------
+# Controls must reflect the product's own subsystems, not only env vars
+# ---------------------------------------------------------------------------
+
+def _assess(engine, control_id):
+    report = engine.assess_compliance()
+    return report.controls[control_id]
+
+
+def test_recording_a_change_satisfies_the_change_management_control(tmp_path, monkeypatch):
+    """
+    The control asked for a change log while ignoring the change log the
+    product maintains, so using the feature could never satisfy it.
+    """
+    from complychain.compliance.change_management import ChangeManager
+    from complychain.compliance.glba_engine import GLBAEngine
+
+    monkeypatch.delenv("COMPLYCHAIN_CHANGE_LOG_PATH", raising=False)
+    monkeypatch.setenv("COMPLYCHAIN_CHANGE_LOG_DIR", str(tmp_path / "changes"))
+
+    engine = GLBAEngine("TestBank")
+    assert _assess(engine, "change_management").status.value == "NON_COMPLIANT"
+
+    ChangeManager().record(
+        change_type="config", component="api", description="tls on", changed_by="jo"
+    )
+    assert _assess(engine, "change_management").status.value == "COMPLIANT"
+
+
+def test_training_is_partial_until_everyone_has_completed(tmp_path, monkeypatch):
+    from complychain.compliance.glba_engine import GLBAEngine
+    from complychain.compliance.training import REQUIRED_COURSES, TrainingManager
+
+    monkeypatch.delenv("COMPLYCHAIN_TRAINING_LAST_DATE", raising=False)
+    monkeypatch.setenv("COMPLYCHAIN_TRAINING_DIR", str(tmp_path / "training"))
+
+    engine = GLBAEngine("TestBank")
+    assert _assess(engine, "employee_training").status.value == "NON_COMPLIANT"
+
+    manager = TrainingManager()
+    manager.assign_all_required("emp-1")
+    assert _assess(engine, "employee_training").status.value == "PARTIAL"
+
+    for course in REQUIRED_COURSES:
+        manager.complete("emp-1", course)
+    assert _assess(engine, "employee_training").status.value == "COMPLIANT"
+
+
+def test_enrolling_a_user_satisfies_the_mfa_control(tmp_path, monkeypatch):
+    pytest.importorskip("pyotp")
+    from complychain.compliance.glba_engine import GLBAEngine
+    from complychain.compliance.mfa import MFAManager
+
+    monkeypatch.delenv("COMPLYCHAIN_MFA_ENABLED", raising=False)
+    monkeypatch.setenv("COMPLYCHAIN_MFA_DIR", str(tmp_path / "mfa"))
+
+    engine = GLBAEngine("TestBank")
+    assert _assess(engine, "multi_factor_auth").status.value == "NON_COMPLIANT"
+
+    MFAManager().enroll("alice")
+    assert _assess(engine, "multi_factor_auth").status.value == "COMPLIANT"
+
+
+def test_assessment_survives_mfa_being_unavailable(monkeypatch):
+    """
+    MFAManager raises when pyotp is absent. A control that cannot be evaluated
+    must read as unsatisfied, not abort the whole 13-control assessment.
+    """
+    import complychain.compliance.mfa as mfa_mod
+    from complychain.compliance.glba_engine import GLBAEngine, _enrolled_mfa_users
+
+    def _explode(*args, **kwargs):
+        raise RuntimeError("pyotp is required for MFA.")
+
+    monkeypatch.setattr(mfa_mod, "MFAManager", _explode)
+    monkeypatch.delenv("COMPLYCHAIN_MFA_ENABLED", raising=False)
+
+    assert _enrolled_mfa_users() == 0
+
+    report = GLBAEngine("TestBank").assess_compliance()
+    assert len(report.controls) == 13
+    assert report.controls["multi_factor_auth"].status.value == "NON_COMPLIANT"

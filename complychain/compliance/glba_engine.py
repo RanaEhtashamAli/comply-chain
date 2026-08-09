@@ -133,6 +133,39 @@ _WIRE_TRANSACTION_TYPES = frozenset({
 })
 
 
+def _enrolled_mfa_users() -> int:
+    """
+    Number of users enrolled in MFA, or 0 if that cannot be determined.
+
+    Swallows failures deliberately: MFAManager raises when pyotp is absent, and
+    a control check reporting "not satisfied" is far better than an assessment
+    that cannot run at all.
+    """
+    try:
+        from .mfa import MFAManager
+        return sum(1 for r in MFAManager()._records.values() if r.enabled)
+    except Exception:
+        return 0
+
+
+def _recorded_changes() -> int:
+    """Number of entries in the change log, or 0 if it cannot be read."""
+    try:
+        from .change_management import ChangeManager
+        return len(ChangeManager().get_recent(limit=1_000_000))
+    except Exception:
+        return 0
+
+
+def _training_report():
+    """TrainingManager's organisation summary, or None if it cannot be read."""
+    try:
+        from .training import TrainingManager
+        return TrainingManager().compliance_report()
+    except Exception:
+        return None
+
+
 class ComplianceStatus(Enum):
     COMPLIANT = "COMPLIANT"
     NON_COMPLIANT = "NON_COMPLIANT"
@@ -262,8 +295,15 @@ class GLBAEngine:
         if control_id == 'multi_factor_auth':
             if os.environ.get('COMPLYCHAIN_MFA_ENABLED', '').lower() == 'true':
                 return ComplianceStatus.COMPLIANT, findings
+            # Consult MFAManager, not only the env var: enrolling users through
+            # the product is the intended way to satisfy this control, and
+            # checking a flag alone meant doing so changed nothing here.
+            enrolled = _enrolled_mfa_users()
+            if enrolled:
+                findings.append(f"{enrolled} user(s) enrolled in TOTP MFA")
+                return ComplianceStatus.COMPLIANT, findings
             findings.append(
-                "Implement MFA and set COMPLYCHAIN_MFA_ENABLED=true"
+                "Enrol users in MFA (Compliance page) or set COMPLYCHAIN_MFA_ENABLED=true"
             )
             return ComplianceStatus.NON_COMPLIANT, findings
 
@@ -281,8 +321,15 @@ class GLBAEngine:
             cm_log = Path(_cm_env) if _cm_env else None
             if cm_log and cm_log.exists():
                 return ComplianceStatus.COMPLIANT, findings
+            # ChangeManager records are the log this control is asking for.
+            # Checking only the env var meant recording changes through the
+            # product left the control reading NON_COMPLIANT for ever.
+            recorded = _recorded_changes()
+            if recorded:
+                findings.append(f"{recorded} change(s) recorded in the change log")
+                return ComplianceStatus.COMPLIANT, findings
             findings.append(
-                "Maintain a change management log and set COMPLYCHAIN_CHANGE_LOG_PATH"
+                "Record changes (Compliance page) or set COMPLYCHAIN_CHANGE_LOG_PATH"
             )
             return ComplianceStatus.NON_COMPLIANT, findings
 
@@ -320,8 +367,23 @@ class GLBAEngine:
             training_date = os.environ.get('COMPLYCHAIN_TRAINING_LAST_DATE')
             if training_date:
                 return ComplianceStatus.COMPLIANT, findings
+            # TrainingManager holds the assignments and completions. Partial
+            # rather than compliant while anyone still has outstanding courses,
+            # so assigning training does not by itself pass the control.
+            report = _training_report()
+            if report and report['total_employees']:
+                if report['fully_compliant'] == report['total_employees']:
+                    findings.append(
+                        f"All {report['total_employees']} employee(s) have completed required training"
+                    )
+                    return ComplianceStatus.COMPLIANT, findings
+                findings.append(
+                    f"{report['fully_compliant']} of {report['total_employees']} "
+                    "employee(s) have completed required training"
+                )
+                return ComplianceStatus.PARTIAL, findings
             findings.append(
-                "Complete employee security training and set COMPLYCHAIN_TRAINING_LAST_DATE"
+                "Assign employee training (Compliance page) or set COMPLYCHAIN_TRAINING_LAST_DATE"
             )
             return ComplianceStatus.NON_COMPLIANT, findings
 
