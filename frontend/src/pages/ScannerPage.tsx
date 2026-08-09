@@ -30,6 +30,9 @@ export function ScannerPage() {
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [submittedTxData, setSubmittedTxData] = useState<Record<string, unknown> | null>(null);
 
+  const [fincen, setFincen] = useState<Record<string, unknown> | null>(null);
+  const [fincenError, setFincenError] = useState<string | null>(null);
+
   const [filingType, setFilingType] = useState<SarFilingType>("INITIAL");
   const [sarFormat, setSarFormat] = useState<SarFormat>("pdf");
   const [sarLoading, setSarLoading] = useState(false);
@@ -59,6 +62,24 @@ export function ScannerPage() {
       setApiError(getApiErrorMessage(err, "Scan failed"));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleFincenCheck() {
+    setFincenError(null);
+    setFincen(null);
+    let tx_data: Record<string, unknown>;
+    try {
+      tx_data = JSON.parse(raw);
+    } catch {
+      setFincenError("Invalid JSON — fix the transaction data first.");
+      return;
+    }
+    try {
+      const res = await api.post("/scan/fincen-check", { tx_data });
+      setFincen(res.data);
+    } catch (err: unknown) {
+      setFincenError(getApiErrorMessage(err, "FinCEN check failed"));
     }
   }
 
@@ -106,9 +127,25 @@ export function ScannerPage() {
           </label>
           {parseError && <p className="text-sm text-red-600">{parseError}</p>}
           {apiError && <p className="text-sm text-red-600">{apiError}</p>}
-          <Button type="submit" disabled={loading}>
-            {loading ? "Scanning…" : explain ? "Scan + explain" : "Scan"}
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" disabled={loading}>
+              {loading ? "Scanning…" : explain ? "Scan + explain" : "Scan"}
+            </Button>
+            <Button type="button" variant="secondary" onClick={handleFincenCheck} disabled={!raw}>
+              FinCEN check only
+            </Button>
+          </div>
+          {fincenError && <p className="text-sm text-red-600">{fincenError}</p>}
+          {fincen && (
+            <div>
+              <p className="text-sm font-medium text-slate-800 mt-2">
+                FinCEN determinations (no scan performed)
+              </p>
+              <pre className="bg-slate-50 p-3 rounded text-xs overflow-x-auto">
+                {JSON.stringify(fincen, null, 2)}
+              </pre>
+            </div>
+          )}
         </form>
       </Card>
       {result && (

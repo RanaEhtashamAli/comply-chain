@@ -18,6 +18,8 @@ interface BusState {
 }
 
 function SubscribersCard() {
+  const [eventTypes, setEventTypes] = useState<string[]>([]);
+  const [chosenType, setChosenType] = useState("threat_detected");
   const [state, setState] = useState<SubscriberState | null>(null);
   const [bus, setBus] = useState<BusState | null>(null);
   const [urls, setUrls] = useState("");
@@ -41,6 +43,11 @@ function SubscribersCard() {
 
   useEffect(() => {
     refresh();
+    // Populate from the API rather than hardcoding the enum in two places.
+    api
+      .get<{ event_types: string[] }>("/events/types")
+      .then((r) => setEventTypes(r.data.event_types))
+      .catch(() => setEventTypes([]));
   }, []);
 
   async function save() {
@@ -66,7 +73,7 @@ function SubscribersCard() {
     setError(null);
     try {
       const res = await api.post<{ handlers_invoked: number }>("/events/test", {
-        event_type: "threat_detected",
+        event_type: chosenType,
       });
       setTestResult(
         res.data.handlers_invoked > 0
@@ -115,6 +122,19 @@ function SubscribersCard() {
         <Button onClick={save} disabled={busy}>
           {busy ? "Saving…" : "Save subscribers"}
         </Button>
+        {eventTypes.length > 0 && (
+          <select
+            className="px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-md text-sm"
+            value={chosenType}
+            onChange={(e) => setChosenType(e.target.value)}
+          >
+            {eventTypes.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        )}
         <Button variant="secondary" onClick={sendTest}>
           Send test event
         </Button>
@@ -135,6 +155,17 @@ function SubscribersCard() {
 
 function SiemCard() {
   const [fmt, setFmt] = useState("cef");
+  const [formats, setFormats] = useState<string[]>(["cef", "leef", "json"]);
+  const [scanRaw, setScanRaw] = useState('{"risk_score": 55, "threat_flags": ["HIGH_VALUE_TRANSACTION"]}');
+
+  useEffect(() => {
+    api
+      .get<{ formats: string[] }>("/siem/formats")
+      .then((r) => r.data.formats.length && setFormats(r.data.formats))
+      .catch(() => {
+        // Keep the fallback list; export still validates server-side.
+      });
+  }, []);
   const [output, setOutput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [syslogHost, setSyslogHost] = useState("");
@@ -145,6 +176,23 @@ function SiemCard() {
     setError(null);
     try {
       const res = await api.post("/siem/export/assessment", { regulation: "glba", fmt });
+      setOutput(String(res.data));
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "SIEM export failed"));
+    }
+  }
+
+  async function exportScan() {
+    setError(null);
+    let scan_result: unknown;
+    try {
+      scan_result = JSON.parse(scanRaw);
+    } catch {
+      setError("Invalid scan-result JSON.");
+      return;
+    }
+    try {
+      const res = await api.post("/siem/export/scan", { scan_result, fmt });
       setOutput(String(res.data));
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "SIEM export failed"));
@@ -176,15 +224,25 @@ function SiemCard() {
             value={fmt}
             onChange={(e) => setFmt(e.target.value)}
           >
-            <option value="cef">CEF</option>
-            <option value="leef">LEEF</option>
-            <option value="json">JSON / ELK</option>
+            {formats.map((f) => (
+              <option key={f} value={f}>
+                {f.toUpperCase()}
+              </option>
+            ))}
           </select>
         </label>
         <Button variant="secondary" onClick={exportAssessment}>
           Export GLBA assessment
         </Button>
+        <Button variant="secondary" onClick={exportScan}>
+          Export scan result
+        </Button>
       </div>
+
+      <label className="text-sm text-slate-700 space-y-1 block mb-3">
+        <span>Scan result to export</span>
+        <Textarea rows={3} value={scanRaw} onChange={(e) => setScanRaw(e.target.value)} />
+      </label>
 
       <div className="flex flex-wrap gap-3 items-end mb-3">
         <label className="text-sm text-slate-700 space-y-1">

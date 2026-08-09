@@ -214,6 +214,8 @@ function DangerZone({ onChanged }: { onChanged: () => void }) {
 export function KeysPage() {
   const [status, setStatus] = useState<KeyCheckResult | null>(null);
   const [history, setHistory] = useState<RotationManifest[] | null>(null);
+  const [algorithms, setAlgorithms] = useState<{ usable: string[]; post_quantum_available: boolean } | null>(null);
+  const [needsRotation, setNeedsRotation] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
@@ -222,10 +224,14 @@ export function KeysPage() {
     // not discard the other's result. When /key-rotation/check errored, the
     // rotation history vanished from the page too — even though its own
     // request had returned 200 with data.
-    const [statusRes, historyRes] = await Promise.allSettled([
+    const [statusRes, historyRes, algosRes, needsRes] = await Promise.allSettled([
       api.get<KeyCheckResult>("/key-rotation/check"),
       api.get<RotationManifest[]>("/key-rotation/history"),
+      api.get<{ usable: string[]; post_quantum_available: boolean }>("/keys/algorithms"),
+      api.get<{ needs_rotation: boolean }>("/key-rotation/needs-rotation"),
     ]);
+    if (algosRes.status === "fulfilled") setAlgorithms(algosRes.value.data);
+    if (needsRes.status === "fulfilled") setNeedsRotation(needsRes.value.data.needs_rotation);
 
     if (statusRes.status === "fulfilled") {
       setStatus(statusRes.value.data);
@@ -259,6 +265,17 @@ export function KeysPage() {
               {status.ok ? "Key healthy" : "Rotation needed"}
             </span>
             <p>Algorithm: {status.key_algorithm ?? "—"}</p>
+            {algorithms && (
+              <p className="text-xs text-slate-500">
+                This build supports: {algorithms.usable.join(", ")}
+                {!algorithms.post_quantum_available && " (no post-quantum backend)"}
+              </p>
+            )}
+            {needsRotation !== null && (
+              <p className={needsRotation ? "text-amber-700" : "text-slate-500"}>
+                {needsRotation ? "Rotation is due." : "Rotation not due."}
+              </p>
+            )}
             <p>Age: {status.key_age_days !== null ? `${status.key_age_days} days` : "—"}</p>
             <a
               href={`${import.meta.env.VITE_API_URL}/keys/public`}

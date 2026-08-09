@@ -33,6 +33,7 @@ function ReportCard({ report }: { report: RegulationReport }) {
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [diff, setDiff] = useState<DiffResult | null>(null);
   const [diffEmpty, setDiffEmpty] = useState(false);
+  const [trend, setTrend] = useState<{ points: { assessed_at: string; risk_score: number }[] } | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -47,6 +48,14 @@ function ReportCard({ report }: { report: RegulationReport }) {
           params: { days: 30 },
         });
         setHistory(historyRes.data);
+        try {
+          const trendRes = await api.get(`/regulations/${report.regulation_id}/trend`, {
+            params: { days: 30 },
+          });
+          setTrend(trendRes.data);
+        } catch {
+          // Trend is supplementary; history and diff still render without it.
+        }
         try {
           const diffRes = await api.get(`/regulations/${report.regulation_id}/diff`);
           setDiff(diffRes.data);
@@ -153,6 +162,18 @@ function ReportCard({ report }: { report: RegulationReport }) {
                   {JSON.stringify(history, null, 2)}
                 </pre>
               )}
+            </div>
+          )}
+          {trend && trend.points.length > 0 && (
+            <div className="mb-2">
+              <p className="font-medium text-slate-800 mb-1">Risk trend (30 days)</p>
+              <ul className="text-xs text-slate-600 space-y-0.5">
+                {trend.points.slice(-8).map((pt, i) => (
+                  <li key={i}>
+                    {pt.assessed_at.slice(0, 19).replace("T", " ")} — {pt.risk_score.toFixed(2)}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {diffEmpty && <p className="text-slate-500">No previous assessment to compare against.</p>}

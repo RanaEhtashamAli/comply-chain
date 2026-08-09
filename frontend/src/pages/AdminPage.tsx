@@ -123,6 +123,25 @@ function RuleValidatorCard() {
 function BenchmarkCard() {
   const [samples, setSamples] = useState(100);
   const [algorithm, setAlgorithm] = useState("dilithium3");
+  // Populated from /keys/algorithms rather than hardcoded: the build decides
+  // what is really available, and a static list is how RSA timings ended up
+  // labelled "dilithium3".
+  const [options, setOptions] = useState<string[]>(["dilithium3", "rsa"]);
+
+  useEffect(() => {
+    api
+      .get<{ algorithms: { name: string }[] }>("/keys/algorithms")
+      .then((r) => {
+        const names = r.data.algorithms.map((a) => a.name);
+        if (names.length) {
+          setOptions(names);
+          setAlgorithm(names[0]);
+        }
+      })
+      .catch(() => {
+        // Keep the fallback list; the benchmark still reports what actually ran.
+      });
+  }, []);
   const [result, setResult] = useState<BenchmarkResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -164,8 +183,11 @@ function BenchmarkCard() {
             value={algorithm}
             onChange={(e) => setAlgorithm(e.target.value)}
           >
-            <option value="dilithium3">dilithium3</option>
-            <option value="rsa">rsa</option>
+            {options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
           </select>
         </label>
         <Button onClick={run} disabled={loading}>
@@ -214,6 +236,7 @@ function BenchmarkCard() {
 
 function LiveComplianceCheckCard() {
   const [result, setResult] = useState<ComplianceCheckResult | null>(null);
+  const [matrix, setMatrix] = useState<{ controls: Record<string, { section: string; title: string; status: string }> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -239,6 +262,18 @@ function LiveComplianceCheckCard() {
         ? "bg-amber-100 text-amber-800"
         : "bg-red-100 text-red-800";
 
+  async function loadMatrix() {
+    setError(null);
+    try {
+      const res = await api.get<{ controls: Record<string, { section: string; title: string; status: string }> }>(
+        "/compliance/matrix"
+      );
+      setMatrix(res.data);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not load the control matrix"));
+    }
+  }
+
   return (
     <Card className="mb-6">
       <h2 className="font-semibold text-slate-900 mb-1">Live compliance check</h2>
@@ -247,9 +282,19 @@ function LiveComplianceCheckCard() {
         filesystem state. Distinct from the checklist below, which only reflects
         a local config.yaml.
       </p>
-      <Button onClick={run} disabled={loading}>
-        {loading ? "Assessing…" : "Run compliance check"}
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={run} disabled={loading}>
+          {loading ? "Assessing…" : "Run compliance check"}
+        </Button>
+        <Button variant="secondary" onClick={loadMatrix}>
+          Load control matrix
+        </Button>
+      </div>
+      {matrix && (
+        <pre className="bg-slate-50 p-3 rounded text-xs overflow-x-auto mt-3">
+          {JSON.stringify(matrix.controls, null, 2)}
+        </pre>
+      )}
       {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
       {result && (
         <div className="mt-3">

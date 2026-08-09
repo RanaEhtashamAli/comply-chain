@@ -140,6 +140,7 @@ export function AuditPage() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const [entries, setEntries] = useState<ChainEntry[] | null>(null);
   const [chainError, setChainError] = useState<string | null>(null);
+  const [coverage, setCoverage] = useState<{ coverage: number; merkle_root: string; entries: number } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -150,6 +151,12 @@ export function AuditPage() {
         setStatus(res.data);
       } catch (err: unknown) {
         setStatusError(getApiErrorMessage(err, "Could not load audit status"));
+      }
+      try {
+        const res = await api.get("/audit/coverage");
+        setCoverage(res.data);
+      } catch {
+        // Coverage is supplementary to the status verdict.
       }
       try {
         const res = await api.get("/audit/chain");
@@ -201,6 +208,12 @@ export function AuditPage() {
               <p className="text-sm text-slate-600 mb-2">
                 Nothing has been recorded yet. The chain is created the first time a
                 transaction is scanned.
+              </p>
+            )}
+            {coverage && (
+              <p className="text-sm text-slate-700 mb-2">
+                Coverage: {coverage.coverage}% · {coverage.entries} entr{coverage.entries === 1 ? "y" : "ies"} ·{" "}
+                <span className="font-mono text-xs break-all">{coverage.merkle_root.slice(0, 24)}…</span>
               </p>
             )}
             <pre className="bg-slate-50 p-3 rounded text-xs overflow-x-auto">

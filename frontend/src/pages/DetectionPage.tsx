@@ -20,6 +20,7 @@ interface DriftInfo {
 function VelocityCard() {
   const [entityId, setEntityId] = useState("");
   const [info, setInfo] = useState<VelocityInfo | null>(null);
+  const [amount, setAmount] = useState(5000);
   const [error, setError] = useState<string | null>(null);
 
   async function lookup() {
@@ -31,6 +32,20 @@ function VelocityCard() {
       setInfo(res.data);
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "Could not read velocity"));
+    }
+  }
+
+  async function observe() {
+    setError(null);
+    try {
+      const res = await api.post<VelocityInfo>("/detection/velocity/observe", {
+        entity_id: entityId,
+        amount,
+      });
+      setInfo({ ...res.data, summary: info?.summary ?? {} });
+      await lookup();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not record observation"));
     }
   }
 
@@ -47,8 +62,15 @@ function VelocityCard() {
           <span className="block">Entity ID</span>
           <Input value={entityId} onChange={(e) => setEntityId(e.target.value)} />
         </label>
+        <label className="text-sm text-slate-700 space-y-1">
+          <span className="block">Amount</span>
+          <Input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+        </label>
         <Button variant="secondary" onClick={lookup} disabled={!entityId}>
           Look up
+        </Button>
+        <Button onClick={observe} disabled={!entityId}>
+          Record observation
         </Button>
       </div>
       {error && <p className="text-sm text-red-600 mt-2">{error}</p>}

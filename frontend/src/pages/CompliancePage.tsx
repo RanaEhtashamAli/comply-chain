@@ -63,6 +63,22 @@ function VendorsCard() {
     }
   }
 
+  async function recordContract(vendorId: string) {
+    const expiry = window.prompt("Contract expiry date (YYYY-MM-DD):");
+    if (!expiry) return;
+    const reqs = window.prompt("Contract requirements (comma separated):", "breach notification within 24h");
+    if (reqs === null) return;
+    try {
+      await api.post(`/compliance/vendors/${vendorId}/contract`, {
+        requirements: reqs.split(",").map((r) => r.trim()).filter(Boolean),
+        expiry_date: expiry,
+      });
+      await refresh();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not record contract"));
+    }
+  }
+
   async function assess(vendorId: string) {
     const level = window.prompt("New risk level (high / medium / low):", "medium");
     if (!level) return;
@@ -142,9 +158,14 @@ function VendorsCard() {
                 <td className={TD}>{v.status}</td>
                 <td className={TD}>{v.last_assessed_at?.slice(0, 10) ?? "never"}</td>
                 <td className={TD}>
-                  <Button variant="secondary" onClick={() => assess(v.vendor_id)}>
-                    Assess
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => assess(v.vendor_id)}>
+                      Assess
+                    </Button>
+                    <Button variant="secondary" onClick={() => recordContract(v.vendor_id)}>
+                      Contract
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -162,6 +183,29 @@ function TrainingCard() {
   const [summary, setSummary] = useState<EmployeeSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<Record<string, unknown> | null>(null);
+  const [courses, setCourses] = useState<string[]>([]);
+
+  useEffect(() => {
+    api.get<{ required_courses: string[] }>("/compliance/training/courses")
+      .then((r) => setCourses(r.data.required_courses))
+      .catch(() => setCourses([]));
+    api.get("/compliance/training/report")
+      .then((r) => setReport(r.data))
+      .catch(() => setReport(null));
+  }, []);
+
+  async function refreshOverdue() {
+    setError(null);
+    try {
+      await api.post("/compliance/training/refresh-overdue");
+      const r = await api.get("/compliance/training/report");
+      setReport(r.data);
+      if (employeeId) await load(employeeId);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not refresh overdue training"));
+    }
+  }
 
   async function load(id: string) {
     if (!id) return;
@@ -200,7 +244,18 @@ function TrainingCard() {
 
   return (
     <Card className="mb-6">
-      <h2 className="font-semibold text-slate-900 mb-3">Employee training — §314.4(e)</h2>
+      <h2 className="font-semibold text-slate-900 mb-1">Employee training — §314.4(e)</h2>
+      {report && (
+        <p className="text-xs text-slate-500 mb-1">
+          Programme: {String(report.compliance_pct ?? "—")}% compliant ·{" "}
+          {String(report.overdue ?? 0)} overdue
+        </p>
+      )}
+      {courses.length > 0 && (
+        <p className="text-xs text-slate-500 mb-3">
+          Required courses: {courses.join(", ")}
+        </p>
+      )}
       <div className="flex flex-wrap gap-3 items-end mb-3">
         <label className="text-sm text-slate-700 space-y-1">
           <span className="block">Employee ID</span>
@@ -211,6 +266,9 @@ function TrainingCard() {
         </Button>
         <Button onClick={assignAll} disabled={!employeeId || busy}>
           {busy ? "Assigning…" : "Assign required courses"}
+        </Button>
+        <Button variant="secondary" onClick={refreshOverdue}>
+          Refresh overdue
         </Button>
       </div>
 
@@ -286,6 +344,34 @@ function ChangesCard() {
     refresh();
   }, []);
 
+  async function recordConfig() {
+    const key = window.prompt("Config key:");
+    if (!key) return;
+    const before = window.prompt("Previous value:", "");
+    const after = window.prompt("New value:", "");
+    const by = window.prompt("Changed by:", form.changed_by || "");
+    if (!by) return;
+    try {
+      await api.post("/compliance/changes/config", { key, before, after, changed_by: by });
+      await refresh();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not record config change"));
+    }
+  }
+
+  async function recordKeyRotation() {
+    const algorithm = window.prompt("Algorithm rotated to:", "ML-DSA-65");
+    if (!algorithm) return;
+    const by = window.prompt("Changed by:", form.changed_by || "");
+    if (!by) return;
+    try {
+      await api.post("/compliance/changes/key-rotation", { algorithm, changed_by: by });
+      await refresh();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not record key rotation"));
+    }
+  }
+
   async function record(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -334,8 +420,14 @@ function ChangesCard() {
           <span>Ticket (optional)</span>
           <Input value={form.ticket_id} onChange={(e) => setForm({ ...form, ticket_id: e.target.value })} />
         </label>
-        <div className="sm:col-span-2">
+        <div className="sm:col-span-2 flex flex-wrap gap-3">
           <Button type="submit">Record change</Button>
+          <Button type="button" variant="secondary" onClick={recordConfig}>
+            Record config change
+          </Button>
+          <Button type="button" variant="secondary" onClick={recordKeyRotation}>
+            Record key rotation
+          </Button>
         </div>
       </form>
 
@@ -378,6 +470,7 @@ function ManagedDataCard() {
   const [report, setReport] = useState<InventoryReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [retention, setRetention] = useState<{ dry_run: boolean; count: number; files: string[] } | null>(null);
 
   async function refresh() {
     try {
@@ -425,6 +518,30 @@ function ManagedDataCard() {
     }
   }
 
+  async function runRetention(live: boolean) {
+    setError(null);
+    setRetention(null);
+    const days = window.prompt("Delete files older than how many days?", "90");
+    if (days === null) return;
+    if (live && !window.confirm(
+      `Permanently shred every file in the managed directory older than ${days} days? This cannot be undone.`
+    )) return;
+    try {
+      const res = await api.post<{ dry_run: boolean; count: number; files: string[] }>(
+        "/compliance/data-disposal/enforce-retention",
+        {
+          max_age_days: Number(days),
+          dry_run: !live,
+          ...(live ? { confirm: "DISPOSE" } : {}),
+        }
+      );
+      setRetention(res.data);
+      if (live) await refresh();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Retention enforcement failed"));
+    }
+  }
+
   return (
     <Card>
       <h2 className="font-semibold text-slate-900 mb-1">
@@ -443,7 +560,19 @@ function ManagedDataCard() {
         <Button onClick={scan} disabled={busy}>
           {busy ? "Scanning…" : "Scan for PII"}
         </Button>
+        <Button variant="secondary" onClick={() => runRetention(false)}>
+          Retention preview
+        </Button>
+        <Button variant="secondary" onClick={() => runRetention(true)}>
+          Enforce retention
+        </Button>
       </div>
+      {retention && (
+        <p className="text-sm text-slate-700 mb-2">
+          {retention.dry_run ? "Would dispose of" : "Disposed of"} {retention.count} file(s)
+          {retention.files.length > 0 && `: ${retention.files.join(", ")}`}
+        </p>
+      )}
 
       {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
 
@@ -511,7 +640,31 @@ function MfaCard() {
   const [userId, setUserId] = useState("");
   const [enrolment, setEnrolment] = useState<{ secret: string; provisioning_uri: string } | null>(null);
   const [status, setStatus] = useState<{ enrolled: boolean } | null>(null);
+  const [code, setCode] = useState("");
+  const [codeValid, setCodeValid] = useState<boolean | null>(null);
+  const [programme, setProgramme] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function verify() {
+    setError(null);
+    setCodeValid(null);
+    try {
+      const res = await api.post<{ valid: boolean }>("/mfa/verify", { user_id: userId, code });
+      setCodeValid(res.data.valid);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Verification failed"));
+    }
+  }
+
+  async function loadVerification() {
+    setError(null);
+    try {
+      const res = await api.get("/mfa/verification");
+      setProgramme(res.data);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not load MFA programme status"));
+    }
+  }
 
   async function enroll() {
     setError(null); setStatus(null);
@@ -561,12 +714,28 @@ function MfaCard() {
         <Button onClick={enroll} disabled={!userId}>Enrol</Button>
         <Button variant="secondary" onClick={check} disabled={!userId}>Check status</Button>
         <Button variant="secondary" onClick={disable} disabled={!userId}>Disable</Button>
+        <label className="text-sm text-slate-700 space-y-1">
+          <span className="block">TOTP code</span>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} />
+        </label>
+        <Button variant="secondary" onClick={verify} disabled={!userId || !code}>Verify code</Button>
+        <Button variant="secondary" onClick={loadVerification}>Programme status</Button>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
       {status && (
         <p className="text-sm text-slate-700">
           {userId} is {status.enrolled ? "enrolled" : "not enrolled"}.
         </p>
+      )}
+      {codeValid !== null && (
+        <p className={`text-sm ${codeValid ? "text-green-700" : "text-red-600"}`}>
+          Code {codeValid ? "accepted" : "rejected"}.
+        </p>
+      )}
+      {programme && (
+        <pre className="bg-slate-50 p-2 rounded text-xs overflow-x-auto mt-2">
+          {JSON.stringify(programme, null, 2)}
+        </pre>
       )}
       {enrolment && (
         <div className="text-sm text-slate-700">
@@ -583,6 +752,53 @@ function MfaCard() {
   );
 }
 
+function TransactionCheckCard() {
+  const [amount, setAmount] = useState(15000);
+  const [txType, setTxType] = useState("wire");
+  const [result, setResult] = useState<Record<string, unknown> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run() {
+    setError(null);
+    try {
+      const res = await api.post("/compliance/transaction-check", {
+        amount,
+        transaction_type: txType,
+      });
+      setResult(res.data);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Transaction check failed"));
+    }
+  }
+
+  return (
+    <Card className="mb-6">
+      <h2 className="font-semibold text-slate-900 mb-1">Transaction thresholds</h2>
+      <p className="text-xs text-slate-500 mb-3">
+        GLBA reporting thresholds for a single transaction, without running a full
+        scan.
+      </p>
+      <div className="flex flex-wrap gap-3 items-end">
+        <label className="text-sm text-slate-700 space-y-1">
+          <span className="block">Amount</span>
+          <Input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+        </label>
+        <label className="text-sm text-slate-700 space-y-1">
+          <span className="block">Type</span>
+          <Input value={txType} onChange={(e) => setTxType(e.target.value)} />
+        </label>
+        <Button onClick={run}>Check</Button>
+      </div>
+      {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+      {result && (
+        <pre className="bg-slate-50 p-3 rounded text-xs overflow-x-auto mt-3">
+          {JSON.stringify(result, null, 2)}
+        </pre>
+      )}
+    </Card>
+  );
+}
+
 export function CompliancePage() {
   return (
     <div className="p-4 sm:p-6 max-w-5xl">
@@ -590,6 +806,7 @@ export function CompliancePage() {
       <MfaCard />
       <VendorsCard />
       <TrainingCard />
+      <TransactionCheckCard />
       <ChangesCard />
       <ManagedDataCard />
     </div>
