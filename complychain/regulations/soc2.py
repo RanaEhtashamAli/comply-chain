@@ -82,9 +82,15 @@ class SOC2Regulation(BaseRegulation):
         """CC1: Control Environment — organisational commitment to security competence."""
         days = self._days_since("COMPLYCHAIN_TRAINING_LAST_DATE")
         if days is None:
+            # Fall back to the training subsystem before declaring no record
+            # exists: assignments completed through the product are a training
+            # record, and ignoring them made the feature unable to satisfy the
+            # criterion it exists for.
+            if self._training_complete():
+                return _S.COMPLIANT, []
             return _S.NON_COMPLIANT, [
                 "No security training record found.",
-                "Complete employee security training and set COMPLYCHAIN_TRAINING_LAST_DATE.",
+                "Complete employee training (Compliance page) or set COMPLYCHAIN_TRAINING_LAST_DATE.",
             ]
         if days <= 365:
             return _S.COMPLIANT, []
@@ -164,8 +170,11 @@ class SOC2Regulation(BaseRegulation):
         if not key_result.ok:
             findings.extend(key_result.findings)
 
-        if not self._env_true("COMPLYCHAIN_MFA_ENABLED"):
-            findings.append("MFA not enabled — set COMPLYCHAIN_MFA_ENABLED=true.")
+        if not self._mfa_enabled():
+            findings.append(
+                "MFA not enabled — enrol users (Compliance page) "
+                "or set COMPLYCHAIN_MFA_ENABLED=true."
+            )
         else:
             mfa_result = MFAVerifier().verify()
             if not mfa_result.ok:
@@ -193,7 +202,7 @@ class SOC2Regulation(BaseRegulation):
 
     def _assess_cc8(self) -> Tuple[_S, List[str]]:
         """CC8: Change Management — authorised, tested, and documented changes."""
-        if self._env_path_exists("COMPLYCHAIN_CHANGE_LOG_PATH"):
+        if self._change_log_present():
             return _S.COMPLIANT, []
         if os.environ.get("COMPLYCHAIN_CHANGE_LOG_PATH"):
             return _S.PARTIAL, [
@@ -202,7 +211,7 @@ class SOC2Regulation(BaseRegulation):
             ]
         return _S.NON_COMPLIANT, [
             "No change management log found — SOC 2 CC8 requires documented change control.",
-            "Maintain a change log and set COMPLYCHAIN_CHANGE_LOG_PATH.",
+            "Record changes (Compliance page) or set COMPLYCHAIN_CHANGE_LOG_PATH.",
         ]
 
     def _assess_cc9(self) -> Tuple[_S, List[str]]:

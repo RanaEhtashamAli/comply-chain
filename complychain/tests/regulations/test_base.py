@@ -177,3 +177,65 @@ def test_env_path_exists_with_real_path(tmp_path, monkeypatch):
 def test_env_path_exists_missing_file(tmp_path, monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_PATH_VAR", str(tmp_path / "nonexistent.txt"))
     assert not _StubRegulation._env_path_exists("COMPLYCHAIN_PATH_VAR")
+
+
+# ---------------------------------------------------------------------------
+# Live subsystem state — controls must see what the product itself knows
+# ---------------------------------------------------------------------------
+
+def test_enrolling_a_user_satisfies_mfa_for_every_regulation(tmp_path, monkeypatch):
+    """
+    SOC 2 CC6, HIPAA and PCI-DSS all gated MFA on COMPLYCHAIN_MFA_ENABLED, so
+    enrolling users through the product changed nothing in any of them.
+    """
+    pytest.importorskip("pyotp")
+    from complychain.compliance.mfa import MFAManager
+
+    monkeypatch.delenv("COMPLYCHAIN_MFA_ENABLED", raising=False)
+    monkeypatch.setenv("COMPLYCHAIN_MFA_DIR", str(tmp_path / "mfa"))
+
+    assert BaseRegulation._mfa_enabled() is False
+    MFAManager().enroll("alice")
+    assert BaseRegulation._mfa_enabled() is True
+
+
+def test_recording_a_change_satisfies_the_change_log_check(tmp_path, monkeypatch):
+    from complychain.compliance.change_management import ChangeManager
+
+    monkeypatch.delenv("COMPLYCHAIN_CHANGE_LOG_PATH", raising=False)
+    monkeypatch.setenv("COMPLYCHAIN_CHANGE_LOG_DIR", str(tmp_path / "changes"))
+
+    assert BaseRegulation._change_log_present() is False
+    ChangeManager().record(
+        change_type="config", component="api", description="tls on", changed_by="jo"
+    )
+    assert BaseRegulation._change_log_present() is True
+
+
+def test_training_counts_only_when_everyone_has_finished(tmp_path, monkeypatch):
+    from complychain.compliance.training import REQUIRED_COURSES, TrainingManager
+
+    monkeypatch.delenv("COMPLYCHAIN_TRAINING_LAST_DATE", raising=False)
+    monkeypatch.setenv("COMPLYCHAIN_TRAINING_DIR", str(tmp_path / "training"))
+
+    assert BaseRegulation._training_complete() is False
+
+    manager = TrainingManager()
+    manager.assign_all_required("emp-1")
+    assert BaseRegulation._training_complete() is False, "assigned is not completed"
+
+    for course in REQUIRED_COURSES:
+        manager.complete("emp-1", course)
+    assert BaseRegulation._training_complete() is True
+
+
+def test_a_subsystem_failure_reports_unsatisfied_rather_than_raising(monkeypatch):
+    """Without pyotp MFAManager raises; the control must read false, not blow up."""
+    import complychain.compliance.mfa as mfa_mod
+
+    def _explode(*args, **kwargs):
+        raise RuntimeError("pyotp is required for MFA.")
+
+    monkeypatch.setattr(mfa_mod, "MFAManager", _explode)
+    monkeypatch.delenv("COMPLYCHAIN_MFA_ENABLED", raising=False)
+    assert BaseRegulation._mfa_enabled() is False

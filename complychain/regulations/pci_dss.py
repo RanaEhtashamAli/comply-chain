@@ -165,7 +165,7 @@ class PCIDSSRegulation(BaseRegulation):
 
     def _assess_req_8(self) -> Tuple[_S, List[str]]:
         """ACTIVE: deep verification of MFA secrets."""
-        if not self._env_true("COMPLYCHAIN_MFA_ENABLED"):
+        if not self._mfa_enabled():
             return _S.NON_COMPLIANT, [
                 "Multi-factor authentication is required for all non-console administrative access.",
                 "Set COMPLYCHAIN_MFA_ENABLED=true and enrol users.",

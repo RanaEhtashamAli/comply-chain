@@ -73,7 +73,7 @@ class HIPAARegulation(BaseRegulation):
     def _assess_access_control(self) -> Tuple[_S, List[str]]:
         """§164.312(a)(1) — Unique user IDs, automatic logoff, encryption/decryption."""
         access_ok = self._env_true("COMPLYCHAIN_ACCESS_CONTROLS_ENABLED")
-        mfa_ok = self._env_true("COMPLYCHAIN_MFA_ENABLED")
+        mfa_ok = self._mfa_enabled()
 
         if access_ok and mfa_ok:
             return _S.COMPLIANT, []
@@ -124,7 +124,7 @@ class HIPAARegulation(BaseRegulation):
         ACTIVE: validates MFA secrets via MFAVerifier.
         """
         from ..verification import MFAVerifier
-        if not self._env_true("COMPLYCHAIN_MFA_ENABLED"):
+        if not self._mfa_enabled():
             return _S.NON_COMPLIANT, [
                 "MFA not enabled — HIPAA §164.312(d) requires entity authentication for ePHI access.",
                 "Set COMPLYCHAIN_MFA_ENABLED=true and configure MFA secrets.",

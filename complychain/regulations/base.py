@@ -192,3 +192,50 @@ class BaseRegulation(ABC):
         from pathlib import Path
         val = os.environ.get(env_var)
         return bool(val and Path(val).exists())
+
+    # ------------------------------------------------------------------
+    # Live subsystem state
+    #
+    # These controls were assessed from environment variables alone, so
+    # enrolling a user in MFA, recording a change or completing training
+    # through the product left every regulation still reporting the control
+    # unmet. Each helper keeps the env var as an override for deployments that
+    # manage the control externally, then falls back to what the product
+    # itself knows. Failures are swallowed: an unavailable subsystem must
+    # report its control unsatisfied, never abort the assessment.
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def _mfa_enabled(cls) -> bool:
+        if cls._env_true("COMPLYCHAIN_MFA_ENABLED"):
+            return True
+        try:
+            from ..compliance.mfa import MFAManager
+            return any(r.enabled for r in MFAManager()._records.values())
+        except Exception:
+            return False
+
+    @classmethod
+    def _change_log_present(cls) -> bool:
+        if cls._env_path_exists("COMPLYCHAIN_CHANGE_LOG_PATH"):
+            return True
+        try:
+            from ..compliance.change_management import ChangeManager
+            return bool(ChangeManager().get_recent(limit=1))
+        except Exception:
+            return False
+
+    @classmethod
+    def _training_complete(cls) -> bool:
+        """True only when every employee with assignments has finished them."""
+        if cls._days_since("COMPLYCHAIN_TRAINING_LAST_DATE") is not None:
+            return True
+        try:
+            from ..compliance.training import TrainingManager
+            report = TrainingManager().compliance_report()
+            return bool(
+                report["total_employees"]
+                and report["fully_compliant"] == report["total_employees"]
+            )
+        except Exception:
+            return False
