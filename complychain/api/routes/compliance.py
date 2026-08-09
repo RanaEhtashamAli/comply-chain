@@ -386,6 +386,10 @@ try:
         amount: float
         transaction_type: str = "wire"
         institution_name: str = "ComplyChain Institution"
+        # Customer attributes cannot be inferred from an amount, so they are
+        # supplied rather than assumed.
+        high_risk_customer: bool = False
+        politically_exposed: bool = False
 
     @router.post("/transaction-check")
     def transaction_check(req: TransactionCheckRequest):
@@ -393,7 +397,10 @@ try:
         from ...compliance.glba_engine import GLBAEngine
         try:
             return GLBAEngine(req.institution_name).check_transaction_compliance(
-                req.amount, req.transaction_type
+                req.amount,
+                req.transaction_type,
+                high_risk_customer=req.high_risk_customer,
+                politically_exposed=req.politically_exposed,
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Transaction check failed: {exc}")

@@ -55,9 +55,12 @@ class MFAManager:
             raise RuntimeError(
                 "pyotp is required for MFA. Install it with: pip install pyotp"
             )
-        default_dir = Path(
-            os.environ.get('COMPLYCHAIN_MFA_DIR', '')
-        ) or Path.home() / '.complychain' / 'mfa'
+        # Path('') is Path('.'), which is truthy, so this `or` never fell
+        # through: with the variable unset, TOTP secrets were written to the
+        # process's working directory instead of ~/.complychain/mfa. Same
+        # defect as the audit chain had — see audit_system.py.
+        _env_dir = os.environ.get('COMPLYCHAIN_MFA_DIR', '').strip()
+        default_dir = Path(_env_dir) if _env_dir else Path.home() / '.complychain' / 'mfa'
         self._store_dir = Path(store_dir) if store_dir else default_dir
         self._store_file = self._store_dir / self.STORE_FILENAME
         self._records: Dict[str, MFARecord] = {}

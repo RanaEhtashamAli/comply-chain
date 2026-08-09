@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, getApiErrorMessage } from "@/lib/api";
+import { api, downloadFile, getApiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import type { KeyCheckResult, RotationManifest } from "@/types";
@@ -248,6 +248,15 @@ export function KeysPage() {
     refresh();
   }, []);
 
+  async function downloadPublicKey() {
+    setError(null);
+    try {
+      await downloadFile("/keys/public", "complychain-public-key.pem");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not download the public key"));
+    }
+  }
+
   return (
     <div className="p-4 sm:p-6 max-w-3xl">
       <h1 className="text-2xl font-semibold text-slate-900 mb-4">Keys</h1>
@@ -277,14 +286,13 @@ export function KeysPage() {
               </p>
             )}
             <p>Age: {status.key_age_days !== null ? `${status.key_age_days} days` : "—"}</p>
-            <a
-              href={`${import.meta.env.VITE_API_URL}/keys/public`}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={downloadPublicKey}
               className="text-slate-600 underline text-xs inline-block mt-1"
             >
               Download public key
-            </a>
+            </button>
           </div>
         )}
       </Card>

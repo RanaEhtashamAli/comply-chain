@@ -67,9 +67,11 @@ class TrainingManager:
 
     def __init__(self, store_dir: Optional[Path] = None, due_days: int = 30):
         self._due_days = due_days
-        default_dir = Path(
-            os.environ.get('COMPLYCHAIN_TRAINING_DIR', '')
-        ) or Path.home() / '.complychain' / 'training'
+        # Path('') is Path('.'), which is truthy, so this `or` never fell
+        # through and records landed in the working directory. See
+        # audit_system.py, where the same defect lost the audit chain.
+        _env_dir = os.environ.get('COMPLYCHAIN_TRAINING_DIR', '').strip()
+        default_dir = Path(_env_dir) if _env_dir else Path.home() / '.complychain' / 'training'
         self._store_dir = Path(store_dir) if store_dir else default_dir
         self._store_file = self._store_dir / self.STORE_FILENAME
         # keyed by (employee_id, course_id)

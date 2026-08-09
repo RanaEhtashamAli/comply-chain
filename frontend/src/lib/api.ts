@@ -58,6 +58,27 @@ api.interceptors.response.use(
   }
 );
 
+/**
+ * Download a file from an authenticated endpoint.
+ *
+ * A plain <a href="{API_URL}/..."> cannot carry the X-ComplyChain-API-Key
+ * header, so every such link returned 401 and opened a JSON error blob in a
+ * new tab instead of downloading anything. Fetching through the client and
+ * handing the browser an object URL is the only way the header gets sent.
+ */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const res = await api.get(path, { responseType: "blob" });
+  const url = URL.createObjectURL(res.data as Blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function getApiErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
     const detail = err.response?.data?.detail;

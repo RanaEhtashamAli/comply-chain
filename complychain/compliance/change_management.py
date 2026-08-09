@@ -71,9 +71,11 @@ class ChangeManager:
 
     def __init__(self, auditor=None, log_dir: Optional[Path] = None):
         self._auditor = auditor
-        default_dir = Path(
-            os.environ.get('COMPLYCHAIN_CHANGE_LOG_DIR', '')
-        ) or Path.home() / '.complychain' / 'changes'
+        # Path('') is Path('.'), which is truthy, so this `or` never fell
+        # through and the change log landed in the working directory. See
+        # audit_system.py, where the same defect lost the audit chain.
+        _env_dir = os.environ.get('COMPLYCHAIN_CHANGE_LOG_DIR', '').strip()
+        default_dir = Path(_env_dir) if _env_dir else Path.home() / '.complychain' / 'changes'
         self._log_dir = Path(log_dir) if log_dir else default_dir
         self._log_file = self._log_dir / self.LOG_FILENAME
         self._records: List[dict] = []

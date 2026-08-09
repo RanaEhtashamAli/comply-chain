@@ -310,6 +310,58 @@ def test_check_tx_compliance_high_risk():
     assert result["compliant"] is False
 
 
+def test_transaction_type_selects_which_thresholds_apply():
+    """
+    Every threshold used to be tested against every transaction, so a wire came
+    back flagged as a cash transaction and vice versa.
+    """
+    engine = GLBAEngine("TestBank")
+
+    wire = engine.check_transaction_compliance(15000, "wire")["thresholds_exceeded"]
+    assert "WIRE_TRANSFER" in wire
+    assert "CASH_TRANSACTION" not in wire
+    assert "CURRENCY_TRANSACTION" not in wire
+
+    cash = engine.check_transaction_compliance(15000, "cash")["thresholds_exceeded"]
+    assert "CASH_TRANSACTION" in cash
+    assert "CURRENCY_TRANSACTION" in cash
+    assert "WIRE_TRANSFER" not in cash
+
+
+def test_structuring_is_the_band_below_the_ctr_threshold():
+    """
+    Structuring means staying *under* $10,000 on purpose. Comparing with >=
+    9500 flagged every large transaction as structured — the inverse.
+    """
+    engine = GLBAEngine("TestBank")
+    assert "STRUCTURED_TRANSACTION" in engine.check_transaction_compliance(9600, "cash")["thresholds_exceeded"]
+    assert "STRUCTURED_TRANSACTION" not in engine.check_transaction_compliance(15000, "cash")["thresholds_exceeded"]
+    assert "STRUCTURED_TRANSACTION" not in engine.check_transaction_compliance(9600, "wire")["thresholds_exceeded"]
+
+
+def test_customer_attributes_are_not_inferred_from_the_amount():
+    engine = GLBAEngine("TestBank")
+    plain = engine.check_transaction_compliance(60000, "wire")["thresholds_exceeded"]
+    assert "HIGH_RISK_CUSTOMER" not in plain
+    assert "PEP_EXPOSURE" not in plain
+
+    flagged = engine.check_transaction_compliance(
+        60000, "wire", high_risk_customer=True, politically_exposed=True
+    )["thresholds_exceeded"]
+    assert "HIGH_RISK_CUSTOMER" in flagged
+    assert "PEP_EXPOSURE" in flagged
+
+
+def test_unknown_transaction_type_does_not_assert_type_specific_thresholds():
+    engine = GLBAEngine("TestBank")
+    result = engine.check_transaction_compliance(30000, "carrier-pigeon")
+    assert result["transaction_type"] == "carrier-pigeon"
+    assert "CASH_TRANSACTION" not in result["thresholds_exceeded"]
+    assert "WIRE_TRANSFER" not in result["thresholds_exceeded"]
+    # Amount-only thresholds still apply (LARGE_TRANSACTION is $25,000).
+    assert "LARGE_TRANSACTION" in result["thresholds_exceeded"]
+
+
 # ---------------------------------------------------------------------------
 # generate_compliance_matrix
 # ---------------------------------------------------------------------------

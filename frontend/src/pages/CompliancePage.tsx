@@ -146,6 +146,7 @@ function VendorsCard() {
               <th className={TH}>Risk</th>
               <th className={TH}>Status</th>
               <th className={TH}>Last assessed</th>
+              <th className={TH}>Contract</th>
               <th className={TH}></th>
             </tr>
           </thead>
@@ -157,6 +158,24 @@ function VendorsCard() {
                 <td className={TD}>{v.risk_level}</td>
                 <td className={TD}>{v.status}</td>
                 <td className={TD}>{v.last_assessed_at?.slice(0, 10) ?? "never"}</td>
+                {/*
+                  A vendor with no contract requirements counts as
+                  non-compliant under §314.4(f)(2), but the summary above only
+                  reports overdue assessments and expired contracts — both of
+                  which read zero in that case. Without this column an
+                  approved, freshly-assessed vendor sits at 0% with nothing on
+                  the page explaining why.
+                */}
+                <td className={TD}>
+                  {v.contract_requirements && v.contract_requirements.length > 0 ? (
+                    <span title={v.contract_requirements.join(", ")}>
+                      {v.contract_requirements.length} requirement(s)
+                      {v.contract_expiry ? ` · expires ${v.contract_expiry.slice(0, 10)}` : ""}
+                    </span>
+                  ) : (
+                    <span className="text-amber-700">none recorded</span>
+                  )}
+                </td>
                 <td className={TD}>
                   <div className="flex flex-wrap gap-2">
                     <Button variant="secondary" onClick={() => assess(v.vendor_id)}>
@@ -512,6 +531,10 @@ function ManagedDataCard() {
         confirm: "DISPOSE",
       });
       setReport(null);
+      // The retention preview names files that existed before this deletion,
+      // so leaving it up claims a file is still there to dispose of after it
+      // has gone.
+      setRetention(null);
       await refresh();
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "Disposal failed"));

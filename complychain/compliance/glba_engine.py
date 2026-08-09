@@ -123,6 +123,15 @@ GLBA_THRESHOLDS = {
     'STRUCTURED_TRANSACTION': 9500,
 }
 
+# Which transaction types a currency/cash or wire threshold can apply to.
+# Without these, every threshold was tested against every transaction.
+_CASH_TRANSACTION_TYPES = frozenset({
+    'cash', 'currency', 'deposit', 'withdrawal', 'atm', 'teller',
+})
+_WIRE_TRANSACTION_TYPES = frozenset({
+    'wire', 'wire_transfer', 'swift', 'fedwire', 'transfer', 'remittance',
+})
+
 
 class ComplianceStatus(Enum):
     COMPLIANT = "COMPLIANT"
@@ -378,17 +387,69 @@ class GLBAEngine:
             recommendations.append("Maintain current compliance posture")
         return recommendations
 
-    def check_transaction_compliance(self, amount: float, transaction_type: str) -> Dict:
+    def check_transaction_compliance(
+        self,
+        amount: float,
+        transaction_type: str,
+        high_risk_customer: bool = False,
+        politically_exposed: bool = False,
+    ) -> Dict:
+        """
+        Evaluate one transaction against the BSA/FinCEN reporting thresholds.
+
+        `compliant` is False when the transaction triggers an obligation — a
+        filing or enhanced monitoring — not when a rule has been broken. A
+        reported CTR-triggering wire is entirely lawful.
+
+        This previously compared the amount against every threshold in the
+        table regardless of type, so a $15,000 wire came back flagged as a
+        CASH_TRANSACTION and a STRUCTURED_TRANSACTION at the same time, and as
+        a HIGH_RISK_CUSTOMER on the strength of the amount alone. transaction_type
+        was accepted and then ignored.
+        """
+        tx_type = (transaction_type or '').strip().lower()
+        cash_like = tx_type in _CASH_TRANSACTION_TYPES
+        wire_like = tx_type in _WIRE_TRANSACTION_TYPES
+
+        applies = {
+            # Any transaction can be suspicious; SAR filing is not type-bound.
+            'SUSPICIOUS_ACTIVITY': True,
+            'LARGE_TRANSACTION': True,
+            'CURRENCY_TRANSACTION': cash_like,
+            'CASH_TRANSACTION': cash_like,
+            'WIRE_TRANSFER': wire_like,
+            # Attributes of the customer, not facts derivable from an amount.
+            'HIGH_RISK_CUSTOMER': high_risk_customer,
+            'PEP_EXPOSURE': politically_exposed,
+            # Handled separately: structuring is a band, not a floor.
+            'STRUCTURED_TRANSACTION': False,
+        }
+
         compliance_check: Dict = {
             'compliant': True,
+            'transaction_type': tx_type or 'unspecified',
             'thresholds_exceeded': [],
             'reporting_required': False,
             'enhanced_monitoring': False,
         }
+
         for threshold_name, threshold_value in GLBA_THRESHOLDS.items():
-            if amount >= threshold_value:
+            if applies.get(threshold_name) and amount >= threshold_value:
                 compliance_check['thresholds_exceeded'].append(threshold_name)
                 compliance_check['enhanced_monitoring'] = True
+
+        # Structuring is deliberately staying *under* the CTR threshold, so it
+        # is a band immediately below $10,000 — not everything above $9,500.
+        # The old floor comparison flagged every large transaction as
+        # structured, which is the opposite of what the pattern means.
+        if cash_like and (
+            GLBA_THRESHOLDS['STRUCTURED_TRANSACTION']
+            <= amount
+            < GLBA_THRESHOLDS['CURRENCY_TRANSACTION']
+        ):
+            compliance_check['thresholds_exceeded'].append('STRUCTURED_TRANSACTION')
+            compliance_check['enhanced_monitoring'] = True
+
         if amount >= GLBA_THRESHOLDS['SUSPICIOUS_ACTIVITY']:
             compliance_check['reporting_required'] = True
         if compliance_check['thresholds_exceeded']:

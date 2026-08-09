@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, getApiErrorMessage } from "@/lib/api";
+import { api, downloadFile, getApiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Textarea } from "@/components/ui/Input";
@@ -117,6 +117,15 @@ export function AmlPage() {
     }
   }
 
+  async function exportGexf() {
+    setError(null);
+    try {
+      await downloadFile("/aml/export.gexf", "aml-graph.gexf");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not export the graph"));
+    }
+  }
+
   return (
     <div className="p-4 sm:p-6 max-w-4xl">
       <h1 className="text-2xl font-semibold text-slate-900 mb-4">AML patterns</h1>
@@ -171,12 +180,9 @@ export function AmlPage() {
         <Button variant="secondary" onClick={refresh} disabled={loading}>
           {loading ? "Refreshing…" : "Refresh patterns"}
         </Button>
-        <a
-          href={`${import.meta.env.VITE_API_URL}/aml/export.gexf`}
-          className="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium bg-white text-slate-900 border border-slate-300 hover:bg-slate-50"
-        >
+        <Button variant="secondary" onClick={exportGexf}>
           Export GEXF
-        </a>
+        </Button>
         <Button variant="secondary" onClick={resetGraph}>
           Reset graph
         </Button>

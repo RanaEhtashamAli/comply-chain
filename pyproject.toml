@@ -84,6 +84,15 @@ api = [
     "fastapi>=0.110.0",
     "uvicorn[standard]>=0.29.0",
     "python-multipart>=0.0.9",
+    # The REST surface serves /mfa unconditionally and MFAManager raises
+    # without pyotp, so shipping the API without it means every enrolment
+    # returns 400 — which is what the deployed image did. It was declared
+    # only under dev/test, so the test suite passed while the feature was
+    # dead in production.
+    "pyotp>=2.9.0",
+]
+mfa = [
+    "pyotp>=2.9.0",
 ]
 monitoring = [
     "apscheduler>=3.10.0",
