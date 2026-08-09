@@ -251,8 +251,21 @@ def audit(
     action: str = typer.Argument(..., help="Audit action (verify/status)"),
     audit_file: Optional[Path] = typer.Option(None, "--file", help="Audit log file")
 ):
-    """Audit log operations (not available in this release)."""
-    console.print("[yellow]Audit log verification and status are not available in this release.[/yellow]")
+    """Audit log operations."""
+    # Was a stub printing "not available in this release" while the REST API had
+    # been serving exactly this from /audit/status for some time. Use the same
+    # verifier so the CLI and the API cannot disagree about chain integrity.
+    from .verification import AuditChainVerifier
+
+    if action not in ("verify", "status"):
+        console.print(f"[red]Unknown audit action '{action}'. Use verify or status.[/red]")
+        sys.exit(1)
+
+    result = AuditChainVerifier(audit_dir=audit_file.parent if audit_file else None).verify()
+    data = result.to_dict()
+    console.print_json(data=data)
+    if action == "verify" and not data.get("ok"):
+        sys.exit(1)
     sys.exit(0)
 
 
@@ -337,8 +350,33 @@ def compliance(
             table.add_row(section, status, module)
         console.print(table)
     else:
-        console.print("[yellow]Compliance check is not available in this release.[/yellow]")
-        sys.exit(0)
+        # Was a stub that printed a message and exited 0 — reporting success
+        # while assessing nothing. GLBAEngine has always been able to do the
+        # real thing; it was simply wired to nothing.
+        from .compliance.glba_engine import GLBAEngine
+
+        if action != "check":
+            console.print(f"[red]Unknown compliance action '{action}'. Use show or check.[/red]")
+            sys.exit(1)
+
+        report = GLBAEngine("ComplyChain Institution").assess_compliance()
+        table = Table(title="GLBA Compliance Assessment")
+        table.add_column("Section", style="cyan")
+        table.add_column("Control", style="white")
+        table.add_column("Status", style="magenta")
+        table.add_column("Findings", style="yellow")
+        for control in report.controls.values():
+            table.add_row(
+                control.section,
+                control.title,
+                control.status.value,
+                str(len(control.findings)),
+            )
+        console.print(table)
+        console.print(f"Overall status: [bold]{report.overall_status.value}[/bold]")
+        console.print(f"Risk score: {report.risk_score}")
+        for rec in report.recommendations:
+            console.print(f"  • {rec}")
 
 
 @app.command()

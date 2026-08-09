@@ -7,6 +7,8 @@ import { AuditPage } from "@/pages/AuditPage";
 import { KeysPage } from "@/pages/KeysPage";
 import { MonitorPage } from "@/pages/MonitorPage";
 import { AdminPage } from "@/pages/AdminPage";
+import { CompliancePage } from "@/pages/CompliancePage";
+import { AmlPage } from "@/pages/AmlPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
 export default function App() {
@@ -26,6 +28,8 @@ export default function App() {
             <Route path="/audit" element={<AuditPage />} />
             <Route path="/keys" element={<KeysPage />} />
             <Route path="/monitor" element={<MonitorPage />} />
+            <Route path="/compliance" element={<CompliancePage />} />
+            <Route path="/aml" element={<AmlPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

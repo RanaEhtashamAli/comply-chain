@@ -125,3 +125,125 @@ export interface TrainModelResult {
   metrics: Record<string, number>;
   model_path: string;
 }
+
+// --- Compliance programme ---------------------------------------------------
+
+export interface VendorRecord {
+  vendor_id: string;
+  name: string;
+  service_type: string;
+  contact_email: string;
+  risk_level: string;
+  registered_at: string;
+  last_assessed_at: string | null;
+  contract_expiry: string | null;
+  contract_requirements: string[];
+  assessment_findings: string[];
+  status: string;
+}
+
+export interface VendorReport {
+  compliance_pct: number;
+  compliant_vendors: number;
+  total_vendors?: number;
+  generated_at: string;
+  overdue_assessments: VendorRecord[];
+  expired_contracts: VendorRecord[];
+  [key: string]: unknown;
+}
+
+export interface TrainingRecord {
+  employee_id: string;
+  course_id: string;
+  status: string;
+  assigned_at: string;
+  due_date: string;
+  completed_at: string | null;
+  score: number | null;
+}
+
+export interface EmployeeSummary {
+  employee_id: string;
+  total_assigned: number;
+  completed: number;
+  pending: number;
+  overdue: number;
+  compliance_pct: number;
+  records: TrainingRecord[];
+}
+
+export interface ChangeRecord {
+  change_id: string;
+  change_type: string;
+  component: string;
+  description: string;
+  changed_by: string;
+  ticket_id: string | null;
+  timestamp: string;
+  hostname: string;
+  [key: string]: unknown;
+}
+
+export interface ManagedEntry {
+  path: string;
+  type: "file" | "directory" | "symlink";
+  size_bytes: number | null;
+}
+
+export interface ManagedListing {
+  root: string;
+  entries: ManagedEntry[];
+}
+
+export interface InventoryRecord {
+  path: string;
+  size_bytes: number;
+  pii_types_found: string[];
+  classification: string;
+  last_modified: string;
+}
+
+export interface InventoryReport {
+  scanned_at: string;
+  root_directory: string;
+  total_files: number;
+  sensitive_files: number;
+  restricted_files: number;
+  public_files: number;
+  records: InventoryRecord[];
+}
+
+export interface ComplianceControl {
+  section: string;
+  title: string;
+  status: string;
+  last_audit: string;
+  next_audit: string;
+  findings: string[];
+  remediation_required: boolean;
+}
+
+export interface ComplianceCheckResult {
+  institution_name: string;
+  report_date: string;
+  next_review_date: string;
+  overall_status: string;
+  risk_score: number;
+  recommendations: string[];
+  controls: Record<string, ComplianceControl>;
+}
+
+// --- AML graph --------------------------------------------------------------
+
+export interface AmlPattern {
+  pattern_type: string;
+  entities: string[];
+  transaction_ids: string[];
+  confidence: number;
+  description: string;
+}
+
+export interface AmlPatterns {
+  pattern_count: number;
+  patterns: AmlPattern[];
+}

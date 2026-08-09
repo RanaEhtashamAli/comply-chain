@@ -66,10 +66,20 @@ try:
             signature = signer.sign(data)
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Signing failed: {exc}")
+        # The body is raw signature bytes, so the algorithm actually used is
+        # reported in headers — otherwise a caller asking for a post-quantum
+        # signature has no way to learn it received an RSA one.
+        from ...crypto_engine import QuantumSafeSigner as _QSS
+        info = _QSS.describe_algorithm(algorithm)
         return Response(
             content=signature,
             media_type="application/octet-stream",
-            headers={"Content-Disposition": f'attachment; filename="{file.filename}.sig"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="{file.filename}.sig"',
+                "X-ComplyChain-Algorithm": signer.algorithm,
+                "X-ComplyChain-Algorithm-Requested": str(algorithm),
+                "X-ComplyChain-Algorithm-Fallback": "true" if info["fallback_active"] else "false",
+            },
         )
 
     @router.post("/verify")

@@ -36,14 +36,50 @@ def _make_training_file(tmp_path):
 # audit — no-op command (simplest, good smoke test)
 # ---------------------------------------------------------------------------
 
-def test_audit_command():
+def test_audit_verify_fails_when_there_is_no_chain(tmp_path, monkeypatch):
+    """
+    `verify` now reports the real verdict instead of printing "not available in
+    this release" and exiting 0. A missing chain is a failed verification, and a
+    verify command that exits 0 regardless is useless in a script.
+    """
+    monkeypatch.setenv("COMPLYCHAIN_AUDIT_DIR", str(tmp_path / "empty"))
+    result = runner.invoke(app, ["audit", "verify"])
+    assert result.exit_code == 1
+
+
+def test_audit_verify_succeeds_on_a_valid_chain(tmp_path, monkeypatch):
+    audit_dir = tmp_path / "audit"
+    monkeypatch.setenv("COMPLYCHAIN_AUDIT_DIR", str(audit_dir))
+
+    # Build a real chain: the hash formula couples prev_hash, merkle_root and
+    # signature, so a hand-written JSON file would not verify.
+    from complychain.audit_system import GLBAAuditor
+
+    GLBAAuditor().log_transaction({"event": "cli_test", "amount": 1}, signature=b"test_sig")
+
     result = runner.invoke(app, ["audit", "verify"])
     assert result.exit_code == 0
 
 
-def test_audit_command_status():
+def test_audit_command_status(tmp_path, monkeypatch):
+    """`status` reports regardless of verdict, so it exits 0 either way."""
+    monkeypatch.setenv("COMPLYCHAIN_AUDIT_DIR", str(tmp_path / "empty"))
     result = runner.invoke(app, ["audit", "status"])
     assert result.exit_code == 0
+
+
+def test_audit_rejects_unknown_action(tmp_path, monkeypatch):
+    monkeypatch.setenv("COMPLYCHAIN_AUDIT_DIR", str(tmp_path / "empty"))
+    result = runner.invoke(app, ["audit", "nonsense"])
+    assert result.exit_code == 1
+
+
+def test_compliance_check_runs_a_real_assessment():
+    """Previously a stub that printed a message and exited 0 having assessed nothing."""
+    result = runner.invoke(app, ["compliance", "check"])
+    assert result.exit_code == 0
+    assert "GLBA Compliance Assessment" in result.stdout
+    assert "Overall status" in result.stdout
 
 
 # ---------------------------------------------------------------------------

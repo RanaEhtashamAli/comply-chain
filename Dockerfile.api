@@ -59,7 +59,9 @@ ENV COMPLYCHAIN_STATE_DIR=/audit_chain \
     COMPLYCHAIN_MFA_DIR=/audit_chain/mfa \
     COMPLYCHAIN_TRAINING_DIR=/audit_chain/training \
     COMPLYCHAIN_CHANGE_LOG_DIR=/audit_chain/changes \
-    COMPLYCHAIN_VENDOR_DIR=/audit_chain/vendors
+    COMPLYCHAIN_VENDOR_DIR=/audit_chain/vendors \
+    COMPLYCHAIN_AML_DIR=/audit_chain/aml \
+    COMPLYCHAIN_MANAGED_DATA_DIR=/audit_chain/managed_data
 
 # Archived keys land in key_dir.parent/key_backups, i.e. /audit_chain/key_backups,
 # so chain-of-custody survives a restart along with the active key.

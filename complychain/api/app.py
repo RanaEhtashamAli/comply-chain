@@ -32,6 +32,8 @@ try:
     from .routes.sar import router as sar_router
     from .routes.monitor import router as monitor_router
     from .routes.admin import router as admin_router
+    from .routes.compliance import router as compliance_router
+    from .routes.aml import router as aml_router
 
     class ExceptionToJSONMiddleware(BaseHTTPMiddleware):
         """
@@ -92,7 +94,13 @@ try:
             allow_headers=["X-ComplyChain-API-Key", "Content-Type"],
             # Without this the browser hides these from JS, so the evidence
             # export could not tell the user its package came back unsigned.
-            expose_headers=["X-ComplyChain-Signed", "X-ComplyChain-Signing-Error"],
+            expose_headers=[
+                "X-ComplyChain-Signed",
+                "X-ComplyChain-Signing-Error",
+                "X-ComplyChain-Algorithm",
+                "X-ComplyChain-Algorithm-Requested",
+                "X-ComplyChain-Algorithm-Fallback",
+            ],
         )
 
         app.include_router(health_router)
@@ -105,6 +113,8 @@ try:
         app.include_router(sar_router)
         app.include_router(monitor_router)
         app.include_router(admin_router)
+        app.include_router(compliance_router)
+        app.include_router(aml_router)
 
         return app
 

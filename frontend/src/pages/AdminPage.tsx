@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { Input, Textarea } from "@/components/ui/Input";
 import type {
   BenchmarkResult,
+  ComplianceCheckResult,
   ComplianceRow,
   SanctionsStatus,
   TrainModelResult,
@@ -211,6 +212,96 @@ function BenchmarkCard() {
   );
 }
 
+function LiveComplianceCheckCard() {
+  const [result, setResult] = useState<ComplianceCheckResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function run() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.post<ComplianceCheckResult>("/compliance/check", {
+        institution_name: "ComplyChain Institution",
+      });
+      setResult(res.data);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Compliance check failed"));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const tone = (status: string) =>
+    status === "COMPLIANT"
+      ? "bg-green-100 text-green-800"
+      : status === "PARTIAL"
+        ? "bg-amber-100 text-amber-800"
+        : "bg-red-100 text-red-800";
+
+  return (
+    <Card className="mb-6">
+      <h2 className="font-semibold text-slate-900 mb-1">Live compliance check</h2>
+      <p className="text-xs text-slate-500 mb-3">
+        Assesses the 13 GLBA §314.4 controls against live environment and
+        filesystem state. Distinct from the checklist below, which only reflects
+        a local config.yaml.
+      </p>
+      <Button onClick={run} disabled={loading}>
+        {loading ? "Assessing…" : "Run compliance check"}
+      </Button>
+      {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+      {result && (
+        <div className="mt-3">
+          <p className="text-sm text-slate-700 mb-2">
+            Overall:{" "}
+            <span className={`text-xs font-semibold px-2 py-1 rounded ${tone(result.overall_status)}`}>
+              {result.overall_status}
+            </span>{" "}
+            <span className="text-slate-500">
+              · risk {result.risk_score.toFixed(2)} · assessed{" "}
+              {result.report_date.slice(0, 10)}
+            </span>
+          </p>
+          <table className="min-w-full text-sm block overflow-x-auto sm:table">
+            <thead>
+              <tr className="border-b border-slate-200">
+                <th className="text-left py-2 pr-4 font-medium text-slate-700">Section</th>
+                <th className="text-left py-2 pr-4 font-medium text-slate-700">Control</th>
+                <th className="text-left py-2 pr-4 font-medium text-slate-700">Status</th>
+                <th className="text-left py-2 pr-4 font-medium text-slate-700">Findings</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(result.controls).map(([id, c]) => (
+                <tr key={id} className="border-b border-slate-100">
+                  <td className="py-2 pr-4 text-slate-700">{c.section}</td>
+                  <td className="py-2 pr-4 text-slate-700">{c.title}</td>
+                  <td className="py-2 pr-4">
+                    <span className={`text-xs font-semibold px-2 py-1 rounded ${tone(c.status)}`}>
+                      {c.status}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-4 text-slate-600">
+                    {c.findings.length > 0 ? c.findings.join("; ") : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {result.recommendations.length > 0 && (
+            <ul className="mt-3 list-disc list-inside text-sm text-slate-600">
+              {result.recommendations.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function ComplianceChecklistCard() {
   const [rows, setRows] = useState<ComplianceRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -330,6 +421,7 @@ export function AdminPage() {
       <SanctionsStatusCard />
       <RuleValidatorCard />
       <BenchmarkCard />
+      <LiveComplianceCheckCard />
       <ComplianceChecklistCard />
       <TrainModelCard />
     </div>

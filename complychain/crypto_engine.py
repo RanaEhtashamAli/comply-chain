@@ -93,6 +93,36 @@ class QuantumSafeSigner:
         "DILITHIUM3", "DILITHIUM", "ML-DSA-65", "MLDSA65", "MLDSA", "ML_DSA_65",
     })
 
+    @staticmethod
+    def describe_algorithm(requested: str) -> dict:
+        """
+        What you asked for, what you would actually get, and whether that is a
+        downgrade.
+
+        QuantumSafeSigner silently drops to RSA-4096 when liboqs is missing, and
+        the image builds only ML-DSA-65, so `falcon` and `sphincs+` fall back
+        too. Any endpoint that takes an algorithm has to be able to say so —
+        reporting the requested name alone would attribute RSA behaviour to a
+        post-quantum algorithm that never ran.
+        """
+        norm = (requested or "").upper().replace("-", "").replace("_", "")
+        requested_pq = norm in {
+            "DILITHIUM3", "DILITHIUM", "MLDSA65", "MLDSA",
+            "FALCON", "FALCON512", "FALCON1024", "SPHINCS", "SPHINCS+", "SPHINCSPLUS",
+        }
+        effective = "ML-DSA-65" if (requested_pq and OQS_AVAILABLE) else "RSA-4096"
+        # liboqs here provides ML-DSA-65 only; anything else post-quantum is a
+        # downgrade even when liboqs is present.
+        if requested_pq and OQS_AVAILABLE and norm not in {
+            "DILITHIUM3", "DILITHIUM", "MLDSA65", "MLDSA"
+        }:
+            effective = "RSA-4096"
+        return {
+            "requested_algorithm": requested,
+            "effective_algorithm": effective,
+            "fallback_active": bool(requested_pq and effective == "RSA-4096"),
+        }
+
     def __init__(self, algorithm: str = "ML-DSA-65"):
         self._private_key: Optional[bytes] = None
         self._public_key: Optional[bytes] = None

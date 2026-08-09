@@ -49,12 +49,28 @@ try:
         except Exception as exc:
             logger.warning("Could not log scan to audit chain: %s", exc)
 
+    def _feed_aml_graph(tx_data: dict) -> None:
+        """
+        Add the scanned transaction to the cross-transaction AML graph.
+
+        Structuring, layering and fan-out are only visible across transactions,
+        so the graph has to see ordinary scan traffic — analysing a batch in
+        isolation would miss exactly the patterns it exists to find.
+        Best-effort: never fail a scan over it.
+        """
+        try:
+            from .aml import record_transaction
+            record_transaction(tx_data)
+        except Exception as exc:
+            logger.warning("Could not add scan to AML graph: %s", exc)
+
     @router.post("")
     def scan(req: ScanRequest):
         from ...threat_scanner import GLBAScanner
 
         result = GLBAScanner().scan(req.tx_data)
         _audit_scan(req.tx_data, result)
+        _feed_aml_graph(req.tx_data)
         return result
 
     @router.post("/explain")
@@ -64,6 +80,7 @@ try:
 
         result = GLBAScanner().scan(req.tx_data)
         _audit_scan(req.tx_data, result)
+        _feed_aml_graph(req.tx_data)
         explanation = ExplanationEngine().explain(result, req.tx_data)
         return {**result, "explanation": explanation.to_dict()}
 
