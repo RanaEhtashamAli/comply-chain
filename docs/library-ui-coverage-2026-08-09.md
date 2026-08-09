@@ -226,3 +226,58 @@ Three things worth recording about how they were built:
 `/regulations/{id}/trend` and `/scan/fincen-check` are API-only by choice — both
 return data the existing pages already cover in another form, and neither
 warranted a control of its own.
+
+---
+
+## Closure — final five (2026-08-09, second pass)
+
+Re-audited from scratch after the browser-testing round. Numbers below are from
+an AST enumeration, not a hand-picked sample.
+
+**API → UI: 92 routes, 90 with a frontend caller.** The two without are
+`/health` and `/health/detailed` — Railway probes, deliberately not in the UI.
+
+**Library → API: 118 public module-level symbols, 180 public methods.** The raw
+"not referenced in `api/`" counts were 64 and 21, but almost all of that is
+structural rather than missing capability:
+
+| Category | Count | Why it is not a gap |
+|---|---|---|
+| Dataclasses | 21 | Their *data* is serialised into responses; the class name never appears in a route |
+| Enums | 2 | Same |
+| Exceptions | 3 | Same |
+| Regulation classes | 6 | Reached through `default_registry`, exposed via `/regulations/*` |
+| CLI functions | 17 | Each maps to a route (`quantum_sign`→`/sign`, `monitor_start`→`/monitor`) |
+| Logging / path helpers | 7 | Infrastructure |
+| Methods covered indirectly | 14 | `is_applicable` ×6 via the registry; `VelocityWindow.*`, `VendorRecord.*`, `TrainingRecord.is_overdue` surfaced inside response dicts; `GLBAScanner.load_sanction_list`/`sanction_cache`, `GLBARiskCalculator.calculate_risk_score`, `VendorManager.is_compliant` used internally |
+
+That left **five genuine gaps, now all closed**:
+
+| Capability | Exposed as | UI |
+|---|---|---|
+| `get_glba_section_mapping()` | `GET /compliance/glba/sections` | Admin → "§314.4 section map" |
+| `validate_glba_requirements()` | same endpoint, `requirements_table_complete` | Admin, shown as a build defect when false |
+| `format_glba_report()` | `POST /compliance/check` with `fmt=text` | Admin → "Download as text" |
+| `MonitoringScheduler.is_running` | `GET /monitor/status` | Monitoring → scheduler health line |
+| `TrainingManager.is_compliant()` | `is_compliant` / `required_*` in the employee summary | Compliance → verdict beside progress |
+
+The training one was more than a plumbing gap. `compliance_pct` measured
+progress through *assigned* courses, so an employee assigned one course and
+completing it read **100%** while four of the five required courses had never
+been assigned. Verified end to end: `compliance_pct=100.0`,
+`required=1/5`, `is_compliant=False`. Both numbers are now shown, named so they
+cannot be mistaken for one another.
+
+### Deliberately not exposed
+
+Recorded as decisions, not omissions:
+
+- **`EventBus.clear()`** — over HTTP this means silently unsubscribing every
+  consumer, with no signal to anything that was relying on delivery.
+- **`RegulationRegistry.unregister()`** — disabling a compliance regulation at
+  runtime.
+
+### Dead code
+
+`QuantumSafeSigner.load_keys` / `save_keys` are called from nowhere, superseded
+by `KeyRotationManager`. Left in place; flagged for removal.
