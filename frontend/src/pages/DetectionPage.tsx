@@ -238,10 +238,29 @@ function EnsembleCard() {
   );
 }
 
+function ModelInfoCard() {
+  const [info, setInfo] = useState<Record<string, unknown> | null>(null);
+
+  useEffect(() => {
+    api.get("/detection/model-info").then((r) => setInfo(r.data)).catch(() => setInfo(null));
+  }, []);
+
+  if (!info) return null;
+  return (
+    <Card className="mb-6">
+      <h2 className="font-semibold text-slate-900 mb-2">Anomaly model</h2>
+      <pre className="bg-slate-50 p-2 rounded text-xs overflow-x-auto">
+        {JSON.stringify(info, null, 2)}
+      </pre>
+    </Card>
+  );
+}
+
 export function DetectionPage() {
   return (
     <div className="p-4 sm:p-6 max-w-4xl">
       <h1 className="text-2xl font-semibold text-slate-900 mb-4">Detection</h1>
+      <ModelInfoCard />
       <VelocityCard />
       <DriftCard />
       <EnsembleCard />

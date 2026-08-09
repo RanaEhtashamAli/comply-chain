@@ -151,6 +151,31 @@ try:
     # train-model
     # -----------------------------------------------------------------
 
+    @router.post("/train-model/validate-source")
+    async def validate_training_source(training_data: UploadFile = File(...)):
+        """
+        Check training data before training on it (§314.4(b)).
+
+        Training on malformed data produces a model that silently misclassifies,
+        so this is worth running first rather than discovering it afterwards.
+        """
+        import json
+        from ...threat_scanner import GLBAScanner
+
+        try:
+            samples = json.loads(await training_data.read())
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid training_data JSON: {exc}")
+        if not isinstance(samples, list):
+            raise HTTPException(status_code=400, detail="Training data must be a JSON array.")
+
+        valid = GLBAScanner().validate_training_source(samples)
+        return {
+            "valid": bool(valid),
+            "samples": len(samples),
+            "required_keys": ["amount", "beneficiary", "sender"],
+        }
+
     @router.post("/train-model")
     async def train_model(
         training_data: UploadFile = File(...),

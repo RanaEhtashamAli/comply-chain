@@ -204,6 +204,12 @@ try:
         anomalous, score = detector.predict(features)
         return {"anomalous": bool(anomalous), "score": float(score)}
 
+    @router.get("/model-info")
+    def model_info():
+        """Metadata for the persisted anomaly model — path, trained state, features."""
+        from ...detection.ml_engine import MLEngine
+        return MLEngine().get_model_info()
+
     @router.get("/ensemble")
     def ensemble_status():
         detector = _ENSEMBLE.get("detector")

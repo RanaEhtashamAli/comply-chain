@@ -278,6 +278,37 @@ try:
             record["path"] = relative_to_root(_P(record["path"]))
         return data
 
+    class SaveReportRequest(BaseModel):
+        subpath: Optional[str] = None
+        filename: str = "data_inventory_report.json"
+        extensions: Optional[List[str]] = None
+
+    @router.post("/data-inventory/save-report")
+    def save_inventory_report(req: SaveReportRequest):
+        """
+        Scan and persist the report inside the managed directory.
+
+        The output filename is sandboxed like every other path here — a report
+        writer that accepts an arbitrary destination is an arbitrary file write.
+        """
+        from ...compliance.data_inventory import DataInventoryScanner
+
+        try:
+            target = resolve_managed_path(req.subpath)
+            destination = resolve_managed_path(req.filename, must_exist=False)
+        except SandboxViolation as exc:
+            raise _sandbox_error(exc)
+        if not target.is_dir():
+            raise HTTPException(status_code=400, detail="Scan target must be a directory.")
+
+        scanner = DataInventoryScanner()
+        try:
+            report = scanner.scan(target, extensions=req.extensions)
+            scanner.save_report(report, destination)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Could not save report: {exc}")
+        return {"saved_to": relative_to_root(destination), "total_files": report.total_files}
+
     @router.post("/data-disposal/dispose")
     def dispose_data(req: DisposeRequest):
         from ...compliance.data_disposal import DataDisposal

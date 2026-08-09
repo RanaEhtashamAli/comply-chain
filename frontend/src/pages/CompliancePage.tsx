@@ -518,6 +518,21 @@ function ManagedDataCard() {
     }
   }
 
+  async function saveReport() {
+    setError(null);
+    try {
+      const res = await api.post<{ saved_to: string; total_files: number }>(
+        "/compliance/data-inventory/save-report",
+        {}
+      );
+      setError(null);
+      await refresh();
+      window.alert(`Report saved to ${res.data.saved_to} (${res.data.total_files} file(s) scanned).`);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not save the inventory report"));
+    }
+  }
+
   async function runRetention(live: boolean) {
     setError(null);
     setRetention(null);
@@ -559,6 +574,9 @@ function ManagedDataCard() {
         </Button>
         <Button onClick={scan} disabled={busy}>
           {busy ? "Scanning…" : "Scan for PII"}
+        </Button>
+        <Button variant="secondary" onClick={saveReport}>
+          Save scan report
         </Button>
         <Button variant="secondary" onClick={() => runRetention(false)}>
           Retention preview

@@ -196,6 +196,20 @@ export function AssessmentPage() {
   const [results, setResults] = useState<AssessResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [applicable, setApplicable] = useState<{ regulation_id: string; regulation_name: string }[] | null>(null);
+
+  async function checkApplicable() {
+    setError(null);
+    try {
+      const res = await api.post<{ applicable: { regulation_id: string; regulation_name: string }[] }>(
+        "/regulations/applicable",
+        form
+      );
+      setApplicable(res.data.applicable);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not determine applicable regulations"));
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -274,11 +288,22 @@ export function AssessmentPage() {
             </label>
           </div>
           {error && <p className="sm:col-span-2 text-sm text-red-600">{error}</p>}
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 flex flex-wrap gap-3">
             <Button type="submit" disabled={loading}>
               {loading ? "Assessing…" : "Run assessment"}
             </Button>
+            <Button type="button" variant="secondary" onClick={checkApplicable}>
+              Which regulations apply?
+            </Button>
           </div>
+          {applicable && (
+            <p className="sm:col-span-2 text-sm text-slate-700">
+              Applicable:{" "}
+              {applicable.length
+                ? applicable.map((a) => a.regulation_id).join(", ")
+                : "none for this profile"}
+            </p>
+          )}
         </form>
       </Card>
       {results && (

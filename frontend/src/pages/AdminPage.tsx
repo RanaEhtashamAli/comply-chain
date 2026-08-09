@@ -404,8 +404,26 @@ function TrainModelCard() {
   const [trainingFile, setTrainingFile] = useState<File | null>(null);
   const [validationFile, setValidationFile] = useState<File | null>(null);
   const [result, setResult] = useState<TrainModelResult | null>(null);
+  const [validation, setValidation] = useState<{ valid: boolean; samples: number; required_keys: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  async function validateSource() {
+    if (!trainingFile) return;
+    setError(null);
+    setValidation(null);
+    try {
+      const form = new FormData();
+      form.append("training_data", trainingFile);
+      const res = await api.post<{ valid: boolean; samples: number; required_keys: string[] }>(
+        "/train-model/validate-source",
+        form
+      );
+      setValidation(res.data);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Validation failed"));
+    }
+  }
 
   async function train() {
     if (!trainingFile) return;
@@ -441,9 +459,20 @@ function TrainModelCard() {
           <input type="file" onChange={(e) => setValidationFile(e.target.files?.[0] ?? null)} className="block text-sm" />
         </label>
       </div>
-      <Button className="mt-3" onClick={train} disabled={!trainingFile || loading}>
-        {loading ? "Training…" : "Train"}
-      </Button>
+      <div className="flex flex-wrap gap-3 mt-3">
+        <Button onClick={train} disabled={!trainingFile || loading}>
+          {loading ? "Training…" : "Train"}
+        </Button>
+        <Button variant="secondary" onClick={validateSource} disabled={!trainingFile}>
+          Validate source first
+        </Button>
+      </div>
+      {validation && (
+        <p className={`text-sm mt-2 ${validation.valid ? "text-green-700" : "text-red-600"}`}>
+          {validation.samples} sample(s) — {validation.valid ? "valid" : "invalid"}; required keys:{" "}
+          {validation.required_keys.join(", ")}
+        </p>
+      )}
       {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
       {result && (
         <div className="mt-3 text-sm text-slate-700">

@@ -199,6 +199,20 @@ function SiemCard() {
     }
   }
 
+  async function exportEvent() {
+    setError(null);
+    try {
+      const res = await api.post("/siem/export/event", {
+        event_type: "threat_detected",
+        payload: { risk_score: 85, source: "ui" },
+        fmt,
+      });
+      setOutput(String(res.data));
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "SIEM export failed"));
+    }
+  }
+
   async function attachSyslog() {
     setError(null);
     setSyslogResult(null);
@@ -236,6 +250,9 @@ function SiemCard() {
         </Button>
         <Button variant="secondary" onClick={exportScan}>
           Export scan result
+        </Button>
+        <Button variant="secondary" onClick={exportEvent}>
+          Export sample event
         </Button>
       </div>
 

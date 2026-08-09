@@ -15,6 +15,31 @@ try:
         from ...regulations import default_registry
         return [r.regulation_id for r in default_registry.list_all()]
 
+    @router.post("/applicable")
+    def applicable(req: AssessRequest):
+        """
+        Which regulations apply to a profile, without running a full assessment.
+        Cheaper than /assess when the question is only about scope.
+        """
+        from ...regulations import default_registry, InstitutionProfile
+
+        profile = InstitutionProfile(
+            name=req.name,
+            jurisdiction=req.jurisdiction,
+            entity_type=req.entity_type,
+            processes_card_payments=req.processes_card_payments,
+            eu_nexus=req.eu_nexus,
+            employee_count=req.employee_count,
+            hipaa_covered_entity=req.hipaa_covered_entity,
+        )
+        applicable_regs = default_registry.list_applicable(profile)
+        return {
+            "applicable": [
+                {"regulation_id": r.regulation_id, "regulation_name": r.regulation_name}
+                for r in applicable_regs
+            ]
+        }
+
     @router.post("/assess")
     def assess(req: AssessRequest):
         from ...regulations import default_registry, InstitutionProfile

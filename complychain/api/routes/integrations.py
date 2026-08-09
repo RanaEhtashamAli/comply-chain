@@ -236,6 +236,32 @@ try:
             raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}")
         return Response(content=payload, media_type="text/plain")
 
+    class SiemEventRequest(BaseModel):
+        event_type: str = "threat_detected"
+        payload: Dict[str, Any] = {}
+        fmt: str = "cef"
+
+    @router.post("/siem/export/event")
+    def siem_export_event(req: SiemEventRequest):
+        """Render a single event in SIEM format, without emitting it to subscribers."""
+        from ...export.siem import SIEMExporter
+        from ...events import Event
+        from ...events.types import EventType
+
+        fmt = _check_fmt(req.fmt)
+        try:
+            event_type = EventType(req.event_type)
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown event type '{req.event_type}'. See GET /events/types.",
+            )
+        try:
+            payload = SIEMExporter().export_event(Event(event_type, req.payload), fmt=fmt)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}")
+        return Response(content=payload, media_type="text/plain")
+
     @router.post("/siem/syslog")
     def siem_syslog(req: SiemSyslogRequest):
         """Attach a syslog handler so future events stream to a SIEM collector."""
