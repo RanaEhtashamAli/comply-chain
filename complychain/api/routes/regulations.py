@@ -56,6 +56,27 @@ try:
         store = AssessmentStore()
         return store.query(regulation_id=regulation_id, days=days)
 
+    @router.get("/{regulation_id}/trend")
+    def trend(regulation_id: str, days: int = 30):
+        """
+        Risk score over time. AssessmentStore.risk_trend() existed and was
+        called from nowhere; /history returned raw rows and nothing served a
+        trend.
+        """
+        from ...persistence import AssessmentStore
+
+        store = AssessmentStore()
+        points = store.risk_trend(regulation_id, days=days)
+        latest = store.latest(regulation_id)
+        previous = store.previous(regulation_id)
+        return {
+            "regulation_id": regulation_id,
+            "days": days,
+            "points": [{"assessed_at": ts, "risk_score": score} for ts, score in points],
+            "latest_risk": latest.risk_score if latest else None,
+            "previous_risk": previous.risk_score if previous else None,
+        }
+
     @router.get("/{regulation_id}/diff")
     def diff(regulation_id: str):
         from ...persistence import AssessmentStore

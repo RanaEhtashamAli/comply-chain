@@ -34,6 +34,10 @@ try:
     from .routes.admin import router as admin_router
     from .routes.compliance import router as compliance_router
     from .routes.aml import router as aml_router
+    from .routes.mfa import router as mfa_router
+    from .routes.rules import router as rules_router
+    from .routes.detection import router as detection_router
+    from .routes.integrations import router as integrations_router
 
     class ExceptionToJSONMiddleware(BaseHTTPMiddleware):
         """
@@ -115,6 +119,10 @@ try:
         app.include_router(admin_router)
         app.include_router(compliance_router)
         app.include_router(aml_router)
+        app.include_router(mfa_router)
+        app.include_router(rules_router)
+        app.include_router(detection_router)
+        app.include_router(integrations_router)
 
         return app
 

@@ -33,6 +33,37 @@ try:
             raise HTTPException(status_code=404, detail="No institutional key found — sign something first or generate one.")
         return Response(content=pem, media_type="application/x-pem-file")
 
+    @keys_router.get("/algorithms")
+    def available_algorithms():
+        """
+        What this build can actually do. The UI dropdowns previously listed
+        algorithms as static strings, which is how RSA timings ended up labelled
+        "dilithium3".
+        """
+        from ...crypto_engine import QuantumSafeSigner, OQS_AVAILABLE
+
+        # get_available_algorithms() reports what liboqs exposes in principle
+        # (it lists falcon variants whenever liboqs is present). This image is
+        # built with OQS_MINIMAL_BUILD=SIG_ml_dsa_65, so some of those resolve to
+        # RSA in practice. Reconcile the two rather than publishing a list the
+        # deployment cannot honour.
+        claimed = QuantumSafeSigner().get_available_algorithms()
+        resolved = []
+        for name in claimed:
+            info = QuantumSafeSigner.describe_algorithm(name)
+            resolved.append({
+                "name": name,
+                "effective_algorithm": info["effective_algorithm"],
+                "usable_as_requested": not info["fallback_active"],
+            })
+        usable = [r["name"] for r in resolved if r["usable_as_requested"]]
+        return {
+            "algorithms": resolved,
+            "usable": usable,
+            "default": "ML-DSA-65" if OQS_AVAILABLE else "RSA-4096",
+            "post_quantum_available": OQS_AVAILABLE,
+        }
+
     @keys_router.post("/generate")
     def generate_key(algorithm: Optional[str] = None):
         from ...key_management import KeyRotationManager
@@ -73,6 +104,11 @@ try:
             "rotation_manifest": result.rotation_manifest,
             "findings": result.findings,
         }
+
+    @key_rotation_router.get("/needs-rotation")
+    def needs_rotation():
+        from ...key_management import KeyRotationManager
+        return {"needs_rotation": bool(KeyRotationManager().needs_rotation())}
 
     @key_rotation_router.get("/history")
     def rotation_history():

@@ -8,6 +8,9 @@ const NAV_ITEMS = [
   { to: "/monitor", label: "Monitoring" },
   { to: "/compliance", label: "Compliance" },
   { to: "/aml", label: "AML" },
+  { to: "/detection", label: "Detection" },
+  { to: "/rules", label: "Rules" },
+  { to: "/integrations", label: "Integrations" },
   { to: "/admin", label: "Admin" },
 ];
 

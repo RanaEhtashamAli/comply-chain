@@ -49,6 +49,32 @@ try:
         except Exception as exc:
             logger.warning("Could not log scan to audit chain: %s", exc)
 
+    def _observe_detectors(tx_data: dict, result: dict) -> None:
+        """Feed velocity and drift. Best-effort: detection must not fail a scan."""
+        try:
+            from .detection import observe_scan
+            observe_scan(tx_data, result)
+        except Exception as exc:
+            logger.warning("Detector observation failed: %s", exc)
+
+    def _apply_rules(tx_data: dict) -> dict:
+        """
+        Evaluate the stored rule set, if one exists. This is what makes
+        RULE_TRIGGERED events fire for real traffic rather than only when
+        someone calls /rules/evaluate by hand.
+        """
+        try:
+            from .rules import active_engine
+            engine = active_engine()
+            if engine is None:
+                return {}
+            from dataclasses import asdict, is_dataclass
+            outcome = engine.evaluate(tx_data)
+            return {"rules": asdict(outcome) if is_dataclass(outcome) else outcome}
+        except Exception as exc:
+            logger.warning("Rule evaluation failed: %s", exc)
+            return {}
+
     def _feed_aml_graph(tx_data: dict) -> None:
         """
         Add the scanned transaction to the cross-transaction AML graph.
@@ -64,6 +90,19 @@ try:
         except Exception as exc:
             logger.warning("Could not add scan to AML graph: %s", exc)
 
+    @router.post("/fincen-check")
+    def fincen_check(req: ScanRequest):
+        """
+        GLBAScanner.check_fincen_compliance on its own — CTR/SAR/wire-monitoring
+        determinations without running the full scan pipeline.
+        """
+        from ...threat_scanner import GLBAScanner
+
+        try:
+            return GLBAScanner().check_fincen_compliance(req.tx_data)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"FinCEN check failed: {exc}")
+
     @router.post("")
     def scan(req: ScanRequest):
         from ...threat_scanner import GLBAScanner
@@ -71,7 +110,8 @@ try:
         result = GLBAScanner().scan(req.tx_data)
         _audit_scan(req.tx_data, result)
         _feed_aml_graph(req.tx_data)
-        return result
+        _observe_detectors(req.tx_data, result)
+        return {**result, **_apply_rules(req.tx_data)}
 
     @router.post("/explain")
     def scan_explain(req: ScanRequest):
@@ -81,8 +121,9 @@ try:
         result = GLBAScanner().scan(req.tx_data)
         _audit_scan(req.tx_data, result)
         _feed_aml_graph(req.tx_data)
+        _observe_detectors(req.tx_data, result)
         explanation = ExplanationEngine().explain(result, req.tx_data)
-        return {**result, "explanation": explanation.to_dict()}
+        return {**result, **_apply_rules(req.tx_data), "explanation": explanation.to_dict()}
 
 except ImportError:
     pass

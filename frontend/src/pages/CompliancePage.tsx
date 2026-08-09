@@ -507,10 +507,87 @@ function ManagedDataCard() {
   );
 }
 
+function MfaCard() {
+  const [userId, setUserId] = useState("");
+  const [enrolment, setEnrolment] = useState<{ secret: string; provisioning_uri: string } | null>(null);
+  const [status, setStatus] = useState<{ enrolled: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function enroll() {
+    setError(null); setStatus(null);
+    try {
+      const res = await api.post<{ secret: string; provisioning_uri: string }>(
+        "/mfa/enroll", { user_id: userId }
+      );
+      setEnrolment(res.data);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Enrolment failed"));
+    }
+  }
+
+  async function check() {
+    setError(null); setEnrolment(null);
+    try {
+      const res = await api.get<{ enrolled: boolean }>(`/mfa/users/${encodeURIComponent(userId)}`);
+      setStatus(res.data);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not read MFA status"));
+    }
+  }
+
+  async function disable() {
+    if (!window.confirm(`Disable MFA for ${userId}?`)) return;
+    setError(null);
+    try {
+      await api.delete(`/mfa/users/${encodeURIComponent(userId)}`);
+      await check();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not disable MFA"));
+    }
+  }
+
+  return (
+    <Card className="mb-6">
+      <h2 className="font-semibold text-slate-900 mb-1">Multi-factor authentication — §314.4(c)(5)</h2>
+      <p className="text-xs text-slate-500 mb-3">
+        This is one of the controls the live compliance check assesses. Until now
+        there was no way to enrol anyone, so the control could only ever fail.
+      </p>
+      <div className="flex flex-wrap gap-3 items-end mb-3">
+        <label className="text-sm text-slate-700 space-y-1">
+          <span className="block">User ID</span>
+          <Input value={userId} onChange={(e) => setUserId(e.target.value)} />
+        </label>
+        <Button onClick={enroll} disabled={!userId}>Enrol</Button>
+        <Button variant="secondary" onClick={check} disabled={!userId}>Check status</Button>
+        <Button variant="secondary" onClick={disable} disabled={!userId}>Disable</Button>
+      </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {status && (
+        <p className="text-sm text-slate-700">
+          {userId} is {status.enrolled ? "enrolled" : "not enrolled"}.
+        </p>
+      )}
+      {enrolment && (
+        <div className="text-sm text-slate-700">
+          <p className="text-amber-700 mb-1">
+            Copy this now — the secret is not retrievable again.
+          </p>
+          <p className="font-mono text-xs break-all">{enrolment.secret}</p>
+          <p className="font-mono text-xs break-all text-slate-500 mt-1">
+            {enrolment.provisioning_uri}
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export function CompliancePage() {
   return (
     <div className="p-4 sm:p-6 max-w-5xl">
       <h1 className="text-2xl font-semibold text-slate-900 mb-4">Compliance programme</h1>
+      <MfaCard />
       <VendorsCard />
       <TrainingCard />
       <ChangesCard />

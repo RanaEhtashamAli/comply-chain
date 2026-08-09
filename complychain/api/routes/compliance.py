@@ -351,5 +351,105 @@ try:
             },
         }
 
+    class TransactionCheckRequest(BaseModel):
+        amount: float
+        transaction_type: str = "wire"
+        institution_name: str = "ComplyChain Institution"
+
+    @router.post("/transaction-check")
+    def transaction_check(req: TransactionCheckRequest):
+        """GLBAEngine.check_transaction_compliance — thresholds for one transaction."""
+        from ...compliance.glba_engine import GLBAEngine
+        try:
+            return GLBAEngine(req.institution_name).check_transaction_compliance(
+                req.amount, req.transaction_type
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Transaction check failed: {exc}")
+
+    @router.get("/matrix")
+    def compliance_matrix(institution_name: str = "ComplyChain Institution"):
+        """
+        The control matrix. assess_compliance() must run first or every control
+        reads PENDING, which is the constructor default rather than a verdict.
+        """
+        from ...compliance.glba_engine import GLBAEngine
+        engine = GLBAEngine(institution_name)
+        engine.assess_compliance()
+        return engine.generate_compliance_matrix()
+
+    class RetentionRequest(BaseModel):
+        subpath: Optional[str] = None
+        max_age_days: int
+        pattern: str = "*"
+        dry_run: bool = True
+        confirm: Optional[str] = None
+
+    @router.post("/data-disposal/enforce-retention")
+    def enforce_retention(req: RetentionRequest):
+        """
+        Bulk retention enforcement, sandboxed exactly as single-file disposal is.
+
+        Defaults to dry_run: this deletes an unbounded number of files, so the
+        safe mode is the default and the destructive mode needs the same typed
+        confirmation.
+        """
+        from ...compliance.data_disposal import DataDisposal
+
+        if not req.dry_run and req.confirm != "DISPOSE":
+            raise HTTPException(
+                status_code=400,
+                detail='Live retention enforcement is irreversible. Send {"confirm": "DISPOSE"} or use dry_run.',
+            )
+        if req.max_age_days < 0:
+            raise HTTPException(status_code=400, detail="max_age_days must not be negative.")
+
+        try:
+            target = resolve_managed_path(req.subpath)
+        except SandboxViolation as exc:
+            raise _sandbox_error(exc)
+        if not target.is_dir():
+            raise HTTPException(status_code=400, detail="Retention target must be a directory.")
+
+        try:
+            affected = DataDisposal().enforce_retention(
+                target, max_age_days=req.max_age_days, pattern=req.pattern, dry_run=req.dry_run
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Retention enforcement failed: {exc}")
+
+        return {
+            "dry_run": req.dry_run,
+            "count": len(affected),
+            "files": [relative_to_root(p) for p in affected],
+        }
+
+    class ConfigChangeRequest(BaseModel):
+        key: str
+        before: Any = None
+        after: Any = None
+        changed_by: str
+        ticket_id: Optional[str] = None
+
+    @router.post("/changes/config")
+    def record_config_change(req: ConfigChangeRequest):
+        change_id = _changes().record_config_change(
+            key=req.key, before=req.before, after=req.after,
+            changed_by=req.changed_by, ticket_id=req.ticket_id,
+        )
+        return {"change_id": change_id}
+
+    class KeyRotationChangeRequest(BaseModel):
+        algorithm: str
+        changed_by: str
+        ticket_id: Optional[str] = None
+
+    @router.post("/changes/key-rotation")
+    def record_key_rotation(req: KeyRotationChangeRequest):
+        change_id = _changes().record_key_rotation(
+            algorithm=req.algorithm, changed_by=req.changed_by, ticket_id=req.ticket_id,
+        )
+        return {"change_id": change_id}
+
 except ImportError:
     pass

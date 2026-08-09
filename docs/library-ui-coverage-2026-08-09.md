@@ -1,6 +1,8 @@
 # Library → API → UI coverage: complete audit
 
 **Date:** 2026-08-09
+**Status: all 10 gap areas closed** — see the closure note at the end.
+
 **Method:** AST enumeration of every public class, function and method under
 `complychain/` (excluding `tests/` and the `api/` layer itself), cross-referenced
 against every reference in `complychain/api/`. Not a hand-picked sample — 115
@@ -183,3 +185,44 @@ exposed. Verified, not assumed:
    **retention enforcement (A8, needs the sandbox)**, **scanner internals (A9)**.
 6. **Section B fill-ins** — mostly small; `get_available_algorithms` is the one
    that removes a hardcoded list from the UI.
+
+
+---
+
+## Closure (2026-08-09)
+
+Every area listed above is now reachable through the API and surfaced in the UI.
+Re-ran the same audit that produced this document: 38 symbols across the 10 gap
+areas, all reachable.
+
+| Area | Endpoints | UI |
+|---|---|---|
+| A1 MFA | `/mfa/enroll`, `/mfa/users/{id}`, `/mfa/verify`, `/mfa/verification` | Compliance page |
+| A2 Detectors | `/detection/velocity/*`, `/detection/drift`, `/detection/ensemble/*` | Detection page |
+| A3 SIEM | `/siem/formats`, `/siem/export/scan`, `/siem/export/assessment`, `/siem/syslog` | Integrations page |
+| A4 Events | `/events/subscribers`, `/events/bus`, `/events/types`, `/events/test` | Integrations page |
+| A5 Rules | `GET/PUT/DELETE /rules`, `/rules/evaluate` | Rules page |
+| A6 Trend | `/regulations/{id}/trend` | — (API only) |
+| A7 GLBA txn | `/compliance/transaction-check`, `/compliance/matrix` | Admin page |
+| A8 Retention | `/compliance/data-disposal/enforce-retention` | Compliance page |
+| A9 Scanner | `/scan/fincen-check` | — (API only) |
+| B fill-ins | `/keys/algorithms`, `/key-rotation/needs-rotation`, `/audit/coverage`, `/compliance/changes/config`, `/compliance/changes/key-rotation` | Various |
+
+Three things worth recording about how they were built:
+
+- **Detectors persist rather than resetting.** Velocity rehydrates from the AML
+  edge store — its state is the same (entity, amount, timestamp) triples that
+  store already holds, so it needed no second copy. Drift keeps a bounded score
+  history on the volume. A detector that forgets is worse than none: it reports
+  "nothing suspicious" with equal confidence whether it has seen ten thousand
+  transactions or zero.
+- **Rules and detection are wired into `/scan`**, not just exposed as endpoints.
+  A stored rule set is evaluated on every scan, which is what finally makes
+  `RULE_TRIGGERED` fire for real traffic.
+- **Retention enforcement defaults to `dry_run`** and requires the same typed
+  `DISPOSE` confirmation and sandbox as single-file disposal. It deletes an
+  unbounded number of files, so the safe mode is the default.
+
+`/regulations/{id}/trend` and `/scan/fincen-check` are API-only by choice — both
+return data the existing pages already cover in another form, and neither
+warranted a control of its own.

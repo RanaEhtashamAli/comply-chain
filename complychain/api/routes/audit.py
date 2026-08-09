@@ -18,6 +18,17 @@ try:
         result = AuditChainVerifier().verify()
         return result.to_dict()
 
+    @router.get("/coverage")
+    def audit_coverage():
+        """GLBAAuditor.calculate_coverage / calculate_merkle_root, previously uncallable."""
+        from ...audit_system import GLBAAuditor
+        auditor = GLBAAuditor()
+        return {
+            "coverage": auditor.calculate_coverage(),
+            "merkle_root": auditor.calculate_merkle_root(),
+            "entries": len(auditor.audit_log),
+        }
+
     @router.get("/chain")
     def audit_chain():
         import json
