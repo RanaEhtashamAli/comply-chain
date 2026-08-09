@@ -105,6 +105,28 @@ try:
         scheduler = _get_scheduler()
         return [_job_to_dict(j) for j in scheduler.list_jobs()]
 
+    @router.get("/status")
+    def monitor_status():
+        """
+        Whether the scheduler is actually running.
+
+        Listing jobs did not answer this: a job persisted on the volume is
+        listed whether or not anything is left alive to fire it, so a dead
+        scheduler and a healthy one looked identical from the UI.
+        """
+        scheduler = _get_scheduler()
+        jobs = scheduler.list_jobs()
+        runs = [j.last_run for j in jobs if j.last_run]
+        return {
+            "running": scheduler.is_running,
+            "job_count": len(jobs),
+            # A scheduler that is up but has never fired is its own state, and
+            # distinguishable only by this. ScheduledJob carries no next_run,
+            # so reporting one would mean inventing a field that is always null.
+            "jobs_ever_run": len(runs),
+            "last_run": max(runs).isoformat() if runs else None,
+        }
+
     @router.delete("/{job_id}", status_code=204)
     def delete_monitor(job_id: str):
         scheduler = _get_scheduler()

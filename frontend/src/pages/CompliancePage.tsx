@@ -295,9 +295,28 @@ function TrainingCard() {
 
       {summary && (
         <>
-          <p className="text-xs text-slate-500 mb-2">
-            {summary.completed}/{summary.total_assigned} complete · {summary.compliance_pct}% ·{" "}
-            {summary.overdue} overdue
+          {/*
+            Two different numbers, deliberately shown together. compliance_pct
+            is progress through assigned courses; someone assigned one course
+            and completing it reads 100% while four required courses were never
+            assigned. The verdict below is the one that decides the control.
+          */}
+          <p className="text-xs text-slate-500 mb-1">
+            Assigned: {summary.completed}/{summary.total_assigned} complete ·{" "}
+            {summary.compliance_pct}% · {summary.overdue} overdue
+          </p>
+          <p className="text-xs mb-2">
+            <span className="text-slate-500">
+              Required curriculum: {summary.required_completed}/{summary.required_total} ·{" "}
+              {summary.required_pct}% ·{" "}
+            </span>
+            <span
+              className={
+                summary.is_compliant ? "text-green-700 font-medium" : "text-amber-700 font-medium"
+              }
+            >
+              {summary.is_compliant ? "compliant" : "not compliant"}
+            </span>
           </p>
           {summary.records.length === 0 ? (
             <p className="text-sm text-slate-500">Nothing assigned yet.</p>

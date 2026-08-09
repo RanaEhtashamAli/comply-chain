@@ -146,6 +146,16 @@ class TrainingManager:
         total = len(records)
         completed = sum(1 for r in records if r.status == 'completed')
         overdue = sum(1 for r in records if r.is_overdue())
+        # compliance_pct measures progress through what was *assigned*, which
+        # is not the same question as whether the employee is compliant: someone
+        # assigned one course and completing it scored 100% while four of the
+        # five required courses had never been assigned at all. Report both, and
+        # name them so they cannot be mistaken for each other.
+        required_completed = sum(
+            1 for course in REQUIRED_COURSES
+            if (rec := self._records.get(self._key(employee_id, course)))
+            and rec.status == 'completed'
+        )
         return {
             'employee_id': employee_id,
             'total_assigned': total,
@@ -153,6 +163,10 @@ class TrainingManager:
             'pending': total - completed - overdue,
             'overdue': overdue,
             'compliance_pct': round(completed / total * 100, 1) if total else 0.0,
+            'required_total': len(REQUIRED_COURSES),
+            'required_completed': required_completed,
+            'required_pct': round(required_completed / len(REQUIRED_COURSES) * 100, 1),
+            'is_compliant': self.is_compliant(employee_id),
             'records': [r.to_dict() for r in records],
         }
 

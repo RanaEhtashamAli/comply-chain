@@ -3,7 +3,7 @@ import { api, getApiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
-import type { CreateMonitorRequest, MonitorJob } from "@/types";
+import type { CreateMonitorRequest, MonitorJob, MonitorStatus } from "@/types";
 
 const DEFAULT_FORM: CreateMonitorRequest = {
   regulation: "",
@@ -24,6 +24,7 @@ export function MonitorPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
+  const [status, setStatus] = useState<MonitorStatus | null>(null);
 
   async function refreshJobs() {
     try {
@@ -31,6 +32,15 @@ export function MonitorPage() {
       setJobs(res.data);
     } catch {
       // Leave the existing job list as-is on a transient load failure.
+    }
+    try {
+      // Jobs persist on the volume, so the list looks identical whether or
+      // not a scheduler is alive to fire them. This is the only thing that
+      // distinguishes the two.
+      const res = await api.get<MonitorStatus>("/monitor/status");
+      setStatus(res.data);
+    } catch {
+      setStatus(null);
     }
   }
 
@@ -167,6 +177,18 @@ export function MonitorPage() {
       </Card>
       <Card>
         <h2 className="font-semibold text-slate-900 mb-2">Scheduled jobs</h2>
+        {status && (
+          <p className="text-xs mb-2">
+            <span className={status.running ? "text-green-700" : "text-red-600"}>
+              Scheduler {status.running ? "running" : "not running"}
+            </span>
+            <span className="text-slate-500">
+              {" · "}
+              {status.jobs_ever_run} of {status.job_count} job(s) have run
+              {status.last_run ? ` · last ${status.last_run.slice(0, 19).replace("T", " ")}` : ""}
+            </span>
+          </p>
+        )}
         {jobs.length === 0 && <p className="text-slate-500 text-sm">No jobs scheduled.</p>}
         {jobs.length > 0 && (
           <table className="min-w-full text-sm block overflow-x-auto sm:table">

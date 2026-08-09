@@ -6,6 +6,7 @@ import { Input, Textarea } from "@/components/ui/Input";
 import type {
   BenchmarkResult,
   ComplianceCheckResult,
+  GlbaSections,
   ComplianceRow,
   SanctionsStatus,
   TrainModelResult,
@@ -236,6 +237,7 @@ function BenchmarkCard() {
 
 function LiveComplianceCheckCard() {
   const [result, setResult] = useState<ComplianceCheckResult | null>(null);
+  const [sections, setSections] = useState<GlbaSections | null>(null);
   const [matrix, setMatrix] = useState<{ controls: Record<string, { section: string; title: string; status: string }> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -252,6 +254,38 @@ function LiveComplianceCheckCard() {
       setError(getApiErrorMessage(err, "Compliance check failed"));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function downloadText() {
+    setError(null);
+    try {
+      const res = await api.post(
+        "/compliance/check",
+        { institution_name: "ComplyChain Institution", fmt: "text" },
+        { responseType: "blob" }
+      );
+      const url = URL.createObjectURL(res.data as Blob);
+      try {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "glba-compliance-report.txt";
+        a.click();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not render the report as text"));
+    }
+  }
+
+  async function loadSections() {
+    setError(null);
+    try {
+      const res = await api.get<GlbaSections>("/compliance/glba/sections");
+      setSections(res.data);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not load the section map"));
     }
   }
 
@@ -289,7 +323,39 @@ function LiveComplianceCheckCard() {
         <Button variant="secondary" onClick={loadMatrix}>
           Load control matrix
         </Button>
+        <Button variant="secondary" onClick={downloadText}>
+          Download as text
+        </Button>
+        <Button variant="secondary" onClick={loadSections}>
+          §314.4 section map
+        </Button>
       </div>
+      {sections && (
+        <div className="mt-3">
+          {!sections.requirements_table_complete && (
+            <p className="text-sm text-red-600 mb-2">
+              This build's requirements table does not cover all thirteen §314.4
+              sections — a defect in the software, not in your compliance posture.
+            </p>
+          )}
+          <table className="min-w-full text-sm block overflow-x-auto sm:table">
+            <thead>
+              <tr className="border-b border-slate-200">
+                <th className="text-left py-2 pr-4 font-medium text-slate-700">Control</th>
+                <th className="text-left py-2 pr-4 font-medium text-slate-700">Section</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(sections.sections).map(([control, section]) => (
+                <tr key={control} className="border-b border-slate-100">
+                  <td className="py-2 pr-4 text-slate-700">{control}</td>
+                  <td className="py-2 pr-4 text-slate-700">{section}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {matrix && (
         <pre className="bg-slate-50 p-3 rounded text-xs overflow-x-auto mt-3">
           {JSON.stringify(matrix.controls, null, 2)}

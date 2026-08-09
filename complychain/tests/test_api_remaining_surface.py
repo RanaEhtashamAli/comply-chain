@@ -301,3 +301,80 @@ def test_cors_allows_every_verb_the_api_serves():
     allowed_line = next(l for l in app_src.splitlines() if "allow_methods=" in l)
     missing = sorted(v for v in verbs if v not in allowed_line)
     assert not missing, f"CORS allow_methods is missing verbs the API serves: {missing}"
+
+
+# --- Final five: library capability with no API path -------------------------
+
+def test_glba_section_mapping_is_exposed(client):
+    body = client.get("/compliance/glba/sections").json()
+    assert body["count"] == 13
+    assert body["sections"]["multi_factor_auth"] == "§314.4(c)(5)"
+    # A false here means this build's requirements table has drifted from the
+    # thirteen sections the rule defines.
+    assert body["requirements_table_complete"] is True
+
+
+def test_compliance_check_renders_text(client):
+    res = client.post("/compliance/check", json={"institution_name": "Text Bank", "fmt": "text"})
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("text/plain")
+    assert "GLBA Compliance Report" in res.text
+    assert "Text Bank" in res.text
+    assert "§314.4" in res.text
+
+
+def test_compliance_check_rejects_an_unknown_format(client):
+    assert client.post("/compliance/check", json={"fmt": "yaml"}).status_code == 400
+
+
+def test_compliance_check_still_defaults_to_json(client):
+    body = client.post("/compliance/check", json={}).json()
+    assert len(body["controls"]) == 13
+
+
+def test_monitor_status_reports_whether_the_scheduler_is_alive(client):
+    pytest.importorskip("apscheduler")
+    body = client.get("/monitor/status").json()
+    assert body["running"] is True
+    assert body["job_count"] == 0
+    assert body["jobs_ever_run"] == 0
+    assert body["last_run"] is None
+
+
+def test_employee_summary_separates_assigned_progress_from_compliance(client):
+    """
+    compliance_pct measures progress through assignments. Completing one
+    assigned course scored 100% while four required courses were never
+    assigned, so the page reported a compliant-looking number for someone who
+    was not compliant.
+    """
+    from complychain.compliance.training import REQUIRED_COURSES
+
+    client.post("/compliance/training/assign", json={
+        "employee_id": "emp-1", "course_id": REQUIRED_COURSES[0],
+    })
+    client.post("/compliance/training/complete", json={
+        "employee_id": "emp-1", "course_id": REQUIRED_COURSES[0],
+    })
+
+    body = client.get("/compliance/training/employees/emp-1").json()
+    assert body["compliance_pct"] == 100.0, "one of one assigned course is complete"
+    assert body["is_compliant"] is False, "four required courses were never assigned"
+    assert body["required_completed"] == 1
+    assert body["required_total"] == len(REQUIRED_COURSES)
+    assert body["required_pct"] == 20.0
+    assert body["required_courses"] == list(REQUIRED_COURSES)
+
+
+def test_employee_becomes_compliant_after_all_required_courses(client):
+    from complychain.compliance.training import REQUIRED_COURSES
+
+    # No course_id means "assign the whole required curriculum".
+    client.post("/compliance/training/assign", json={"employee_id": "emp-2"})
+    for course in REQUIRED_COURSES:
+        client.post("/compliance/training/complete", json={
+            "employee_id": "emp-2", "course_id": course,
+        })
+    body = client.get("/compliance/training/employees/emp-2").json()
+    assert body["is_compliant"] is True
+    assert body["required_pct"] == 100.0

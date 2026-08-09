@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 try:
     from fastapi import APIRouter, HTTPException
+    from fastapi.responses import PlainTextResponse
     from pydantic import BaseModel
     from typing import Any, Dict, List, Optional
 
@@ -168,7 +169,15 @@ try:
 
     @router.get("/training/employees/{employee_id}")
     def employee_summary(employee_id: str):
-        return _training().employee_summary(employee_id)
+        """
+        Progress through assigned courses *and* completion of the required
+        set. The two differ: an employee assigned one course and completing it
+        is at 100% of their assignments and still not compliant.
+        """
+        from ...compliance.training import REQUIRED_COURSES
+        summary = _training().employee_summary(employee_id)
+        summary["required_courses"] = list(REQUIRED_COURSES)
+        return summary
 
     # -----------------------------------------------------------------
     # Change management — §314.4(c)(7)
@@ -339,8 +348,34 @@ try:
     # Live compliance assessment
     # -----------------------------------------------------------------
 
+    @router.get("/glba/sections")
+    def glba_sections():
+        """
+        The control_id -> §314.4 section mapping, plus the library's own check
+        that its requirements table covers all thirteen sections.
+
+        Both functions existed and were called by nothing, so a client had no
+        way to map a control back to the regulation it comes from.
+        """
+        from ...compliance.glba_engine import (
+            get_glba_section_mapping,
+            validate_glba_requirements,
+        )
+        mapping = get_glba_section_mapping()
+        return {
+            "sections": mapping,
+            "count": len(mapping),
+            # False would mean the shipped requirements table has drifted from
+            # the thirteen sections the rule defines — a defect in this build,
+            # not in the user's compliance posture.
+            "requirements_table_complete": validate_glba_requirements(),
+        }
+
     class ComplianceCheckRequest(BaseModel):
         institution_name: str = "ComplyChain Institution"
+        # 'text' renders the report through format_glba_report, which produced
+        # a human-readable assessment that nothing ever called.
+        fmt: str = "json"
 
     @router.post("/check")
     def compliance_check(req: ComplianceCheckRequest):
@@ -353,13 +388,20 @@ try:
         the capability existed but was wired to nothing (the CLI's
         `compliance check` is a stub that prints a message and exits 0).
         """
-        from ...compliance.glba_engine import GLBAEngine
+        from ...compliance.glba_engine import GLBAEngine, format_glba_report
+
+        fmt = (req.fmt or "json").lower()
+        if fmt not in ("json", "text"):
+            raise HTTPException(status_code=400, detail=f"Unsupported format '{req.fmt}'. Use 'json' or 'text'.")
 
         try:
             report = GLBAEngine(req.institution_name).assess_compliance()
         except Exception as exc:
             logger.exception("Compliance assessment failed")
             raise HTTPException(status_code=500, detail=f"Compliance assessment failed: {exc}")
+
+        if fmt == "text":
+            return PlainTextResponse(format_glba_report(report))
 
         return {
             "institution_name": report.institution_name,

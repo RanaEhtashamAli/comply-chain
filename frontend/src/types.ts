@@ -168,7 +168,13 @@ export interface EmployeeSummary {
   completed: number;
   pending: number;
   overdue: number;
+  /** Progress through what was assigned — not the same as being compliant. */
   compliance_pct: number;
+  required_total: number;
+  required_completed: number;
+  required_pct: number;
+  is_compliant: boolean;
+  required_courses: string[];
   records: TrainingRecord[];
 }
 
@@ -246,4 +252,18 @@ export interface AmlPattern {
 export interface AmlPatterns {
   pattern_count: number;
   patterns: AmlPattern[];
+}
+
+export interface GlbaSections {
+  sections: Record<string, string>;
+  count: number;
+  /** False means this build's requirements table has drifted from the rule. */
+  requirements_table_complete: boolean;
+}
+
+export interface MonitorStatus {
+  running: boolean;
+  job_count: number;
+  jobs_ever_run: number;
+  last_run: string | null;
 }
