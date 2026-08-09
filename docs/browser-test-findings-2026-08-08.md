@@ -70,7 +70,7 @@ observation is recorded at the end.
 | H2 | High | API | REST API skips the persistence the CLI performs — three UI features can never show data |
 | H3 | High | Monitoring | A rejected job is still registered and later persisted |
 | H4 | High | Audit | Auditor wrote the chain to a different directory than the readers read |
-| H5 | High | Deployment | Deployed state is not persisted across restarts — CONFIRMED (open) |
+| H5 | High | Deployment | Deployed state is not persisted across restarts |
 | M1 | Medium | Crypto | Quantum-safe crypto silently falls back to RSA-4096; benchmark mislabels it |
 | M2 | Medium | SAR | Subject information is always "Unknown" — the SAR is not filable |
 | M3 | Medium | SAR | XML `TotalAmount` attribute is always `0` |
@@ -81,6 +81,8 @@ observation is recorded at the end.
 | M8 | Medium | API | Unhandled 500s reach the browser as opaque CORS errors |
 | M9 | Medium | Evidence | sign=true can silently produce an unsigned manifest |
 | M10 | High | Crypto | PEM import ignored the algorithm the key declares |
+
+**All 21 findings are fixed, deployed and verified in production.**
 | L1 | Low | Routing | No catch-all route — unknown URLs render a blank pane |
 | L2 | Low | Layout | 5 of 6 pages overflow horizontally on mobile |
 | L3 | Low | Audit | An uninitialised chain is reported as "broken" |
@@ -405,7 +407,7 @@ For a package whose purpose is to be handed to an auditor, "unsigned but looks
 signed" is the wrong failure mode. It should either fail loudly, or report
 `"signed": false` with the reason so the UI can say so.
 
-### H5 — Deployed state is not persisted across restarts (CONFIRMED)
+### H5 — Deployed state is not persisted across restarts (FIXED)
 
 Every piece of durable state the API writes lives under `$HOME/.complychain/`,
 which in the `python:3.12-slim` image running as root is `/root/.complychain/`:
@@ -445,8 +447,32 @@ with a restart wiping it to zero, after which the next test run wrote 26 fresh
 entries. The key generated earlier, which had persisted comfortably for two
 minutes, was gone with it.
 
-This is the difference between an audit log and a cache, and right now it is a
-cache.
+This is the difference between an audit log and a cache, and it was a cache.
+
+**Root cause.** `complychain-api-volume` was mounted at `/audit_chain` the whole
+time and nothing ever wrote to it. `/audit_chain` is the convention from
+`Dockerfile.oqs` (`ENV AUDIT_CHAIN_DIR=/audit_chain`), but `Dockerfile.api` never
+adopted it and the package reads `COMPLYCHAIN_AUDIT_DIR`, not `AUDIT_CHAIN_DIR`.
+Every state directory therefore fell back to `$HOME/.complychain/*` on the
+container's ephemeral layer, beside a perfectly good volume sitting empty.
+
+**Fixed** in `a619c19`: all nine state directories point under `/audit_chain`,
+set explicitly rather than relying on `$HOME`. `admin.py` also wrote trained
+models to a bare relative `Path("models")`, resolved against the working
+directory and equally ephemeral; it now honours `COMPLYCHAIN_MODEL_PATH`.
+
+**Verified in production** by restarting the service and comparing a baseline
+recorded beforehand:
+
+| | baseline | after restart |
+|---|---|---|
+| audit entries | 25 (chain valid) | 25, still valid |
+| key algorithm | ML-DSA-65 | ML-DSA-65, round trip passing |
+| rotation history | 1 | 1 |
+| assessment history | 24 | 24 |
+| monitoring jobs | 1 | 1 |
+
+Every value survived. The audit chain is an audit chain again.
 
 **Why it matters most of all the findings.** An audit trail that resets is not an
 audit trail, and a signing key that disappears takes with it the ability to verify
