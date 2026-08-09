@@ -5,11 +5,18 @@ import { Card } from "@/components/ui/Card";
 import { Textarea } from "@/components/ui/Input";
 import type { SarFilingType, SarFormat } from "@/types";
 
+// The old placeholder advertised "currency", which the scanner never reads —
+// so a cash transaction entered as {"currency": "CASH"} scored no CTR
+// requirement and looked clean. These are the fields that actually drive the
+// risk score.
 const PLACEHOLDER = `{
   "amount": 15000,
-  "currency": "USD",
+  "currency_type": "CASH",
   "sender": "acct-1",
-  "receiver": "acct-2"
+  "receiver": "acct-2",
+  "cross_border": true,
+  "device_fingerprint": "dev-abc123",
+  "transfer_type": "wire"
 }`;
 
 function downloadBlob(data: Blob, filename: string) {
@@ -121,6 +128,15 @@ export function ScannerPage() {
               required
             />
           </label>
+          <p className="text-xs text-slate-500">
+            Scored fields: <code>amount</code>, <code>currency_type</code> (
+            <code>CASH</code> triggers CTR), <code>cross_border</code>,{" "}
+            <code>device_fingerprint</code>, <code>transfer_type</code>,{" "}
+            <code>sender</code>, <code>receiver</code>, <code>hour</code>,{" "}
+            <code>day_of_week</code>, <code>transaction_count</code>,{" "}
+            <code>time_period_hours</code>. Anything else is stored with the
+            transaction but does not affect the score.
+          </p>
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={explain} onChange={(e) => setExplain(e.target.checked)} />
             Explain result

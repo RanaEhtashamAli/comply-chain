@@ -20,6 +20,32 @@ from .constants import (
 logger = logging.getLogger(__name__)
 
 
+# Field names callers actually use, mapped to the ones the scanner reads.
+# The API and UI have always spoken sender/receiver — the AML feed and the SAR
+# generator already translate — while the scanner read 'beneficiary', so a
+# receiver supplied by the UI was silently absent from the scan.
+#
+# 'currency' is deliberately NOT mapped to 'currency_type': the first is a
+# currency code (USD), the second an instrument (CASH), and conflating them
+# would make {"currency": "USD"} mean a cash transaction. The UI now prompts
+# for currency_type instead.
+_TX_FIELD_ALIASES = {
+    'receiver': 'beneficiary',
+    'originator': 'sender',
+}
+
+
+def _normalise_tx_fields(tx_data: dict) -> dict:
+    """Fill canonical field names from their common aliases, without clobbering."""
+    if not isinstance(tx_data, dict):
+        return tx_data
+    normalised = dict(tx_data)
+    for alias, canonical in _TX_FIELD_ALIASES.items():
+        if canonical not in normalised and alias in normalised:
+            normalised[canonical] = normalised[alias]
+    return normalised
+
+
 class SecurityError(Exception):
     """Security violation detected in training data."""
     pass
@@ -161,6 +187,7 @@ class GLBAScanner:
           §314.4(b)    — Risk-based assessment
           §314.4(c)(1) — Access control check (device fingerprint)
         """
+        tx_data = _normalise_tx_fields(tx_data)
         risk_score = 0
         threat_flags: List[str] = []
 

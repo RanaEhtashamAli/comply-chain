@@ -370,3 +370,32 @@ def test_validate_training_source_test_mode_empty_cache():
     result = scanner.validate_training_source(samples)
     assert isinstance(result, bool)
     assert len(scanner._sanction_cache) > 0
+
+def test_receiver_is_read_as_beneficiary():
+    """
+    The UI and API speak sender/receiver; the scanner read 'beneficiary', so a
+    receiver supplied through the UI was simply absent from the scan.
+    """
+    scanner = GLBAScanner()
+    aliased = scanner.scan({"amount": 5000, "sender": "a", "receiver": "b"})
+    canonical = scanner.scan({"amount": 5000, "sender": "a", "beneficiary": "b"})
+    assert aliased["threat_flags"] == canonical["threat_flags"]
+    assert aliased["risk_score"] == canonical["risk_score"]
+
+
+def test_an_explicit_beneficiary_is_not_overwritten_by_receiver():
+    from complychain.threat_scanner import _normalise_tx_fields
+    out = _normalise_tx_fields({"receiver": "alias", "beneficiary": "explicit"})
+    assert out["beneficiary"] == "explicit"
+
+
+def test_currency_is_not_treated_as_currency_type():
+    """
+    'currency' is a currency code and 'currency_type' an instrument; mapping
+    one to the other would make a USD wire look like a cash transaction.
+    """
+    scanner = GLBAScanner()
+    usd = scanner.scan({"amount": 50000, "currency": "USD"})
+    cash = scanner.scan({"amount": 50000, "currency_type": "CASH"})
+    assert usd["fincen_compliance"]["ctr_required"] is False
+    assert cash["fincen_compliance"]["ctr_required"] is True
