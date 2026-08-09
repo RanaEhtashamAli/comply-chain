@@ -4,17 +4,29 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Textarea } from "@/components/ui/Input";
 
+// risk_weight is what moves the score. severity is metadata: a rule with
+// severity HIGH and no risk_weight matches and adds nothing, which the old
+// sample taught by omission.
 const SAMPLE = `rules:
   - name: high_value
     condition: "amount > 10000"
+    risk_weight: 40
+    flag: HIGH_VALUE
     severity: HIGH
   - name: cross_border_wire
     condition: "is_cross_border and is_wire_transfer"
+    risk_weight: 25
+    flag: CROSS_BORDER_WIRE
     severity: MEDIUM`;
 
 export function RulesPage() {
   const [yamlContent, setYamlContent] = useState("");
-  const [stored, setStored] = useState<{ stored: boolean; rule_count: number; saved_at?: string } | null>(null);
+  const [stored, setStored] = useState<{
+    stored: boolean;
+    rule_count: number;
+    saved_at?: string;
+    zero_weight_rules?: string[];
+  } | null>(null);
   const [txRaw, setTxRaw] = useState('{"amount": 50000, "is_cross_border": true, "is_wire_transfer": true}');
   const [result, setResult] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +34,19 @@ export function RulesPage() {
 
   async function refresh() {
     try {
-      const res = await api.get<{ stored: boolean; rule_count: number; yaml_content: string | null; saved_at?: string }>("/rules");
-      setStored({ stored: res.data.stored, rule_count: res.data.rule_count, saved_at: res.data.saved_at });
+      const res = await api.get<{
+        stored: boolean;
+        rule_count: number;
+        yaml_content: string | null;
+        saved_at?: string;
+        zero_weight_rules?: string[];
+      }>("/rules");
+      setStored({
+        stored: res.data.stored,
+        rule_count: res.data.rule_count,
+        saved_at: res.data.saved_at,
+        zero_weight_rules: res.data.zero_weight_rules,
+      });
       if (res.data.yaml_content) setYamlContent(res.data.yaml_content);
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "Could not load rules"));
@@ -75,6 +98,15 @@ export function RulesPage() {
           <p className="text-xs text-slate-500 mb-2">
             {stored.stored ? `${stored.rule_count} rule(s) active` : "No rule set stored"}
             {stored.saved_at && ` · saved ${stored.saved_at.slice(0, 19).replace("T", " ")}`}
+          </p>
+        )}
+        {stored?.zero_weight_rules && stored.zero_weight_rules.length > 0 && (
+          // Matching without scoring is almost never what someone means, and
+          // it is invisible otherwise: the rule fires, added_risk stays 0.
+          <p className="text-xs text-amber-700 mb-2">
+            No <code>risk_weight</code> on {stored.zero_weight_rules.join(", ")} — these
+            match and raise their flag, but add nothing to the risk score.
+            <code> severity</code> is metadata; <code>risk_weight</code> is what scores.
           </p>
         )}
         <Textarea rows={10} placeholder={SAMPLE} value={yamlContent} onChange={(e) => setYamlContent(e.target.value)} />

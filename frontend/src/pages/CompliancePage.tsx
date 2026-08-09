@@ -226,6 +226,18 @@ function TrainingCard() {
     }
   }
 
+  // Assigning or completing changes the organisation-wide numbers as well as
+  // the employee's. Refreshing only the employee left the programme line
+  // reading its pre-change value until the next full page load.
+  async function refreshReport() {
+    try {
+      const r = await api.get("/compliance/training/report");
+      setReport(r.data);
+    } catch {
+      // Leave the previous figure rather than blanking it on a transient error.
+    }
+  }
+
   async function load(id: string) {
     if (!id) return;
     try {
@@ -241,7 +253,7 @@ function TrainingCard() {
     setError(null);
     try {
       await api.post("/compliance/training/assign", { employee_id: employeeId });
-      await load(employeeId);
+      await Promise.all([load(employeeId), refreshReport()]);
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "Could not assign training"));
     } finally {
@@ -255,7 +267,7 @@ function TrainingCard() {
         employee_id: employeeId,
         course_id: courseId,
       });
-      await load(employeeId);
+      await Promise.all([load(employeeId), refreshReport()]);
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "Could not record completion"));
     }

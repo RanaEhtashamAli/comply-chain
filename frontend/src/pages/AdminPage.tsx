@@ -96,7 +96,7 @@ function RuleValidatorCard() {
       <h2 className="font-semibold text-slate-900 mb-3">Rule validator</h2>
       <Textarea
         rows={8}
-        placeholder={'rules:\n  - name: high_value\n    condition: "amount > 10000"\n    severity: HIGH'}
+        placeholder={'rules:\n  - name: high_value\n    condition: "amount > 10000"\n    risk_weight: 40\n    flag: HIGH_VALUE\n    severity: HIGH'}
         value={yamlContent}
         onChange={(e) => setYamlContent(e.target.value)}
       />

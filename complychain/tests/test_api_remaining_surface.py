@@ -378,3 +378,29 @@ def test_employee_becomes_compliant_after_all_required_courses(client):
     body = client.get("/compliance/training/employees/emp-2").json()
     assert body["is_compliant"] is True
     assert body["required_pct"] == 100.0
+
+
+def test_rules_report_which_rules_score_nothing(client):
+    """
+    risk_weight defaults to 0 and severity is metadata, so a rule written with
+    only a severity matches and adds nothing. added_risk of 0 is the only
+    symptom otherwise.
+    """
+    weightless = 'rules:\n  - name: no_weight\n    condition: "amount > 1"\n    severity: HIGH\n'
+    body = client.put("/rules", json={"yaml_content": weightless}).json()
+    assert body["zero_weight_rules"] == ["no_weight"]
+    assert client.get("/rules").json()["zero_weight_rules"] == ["no_weight"]
+
+    weighted = ('rules:\n  - name: scored\n    condition: "amount > 1"\n'
+                '    risk_weight: 40\n    severity: HIGH\n')
+    assert client.put("/rules", json={"yaml_content": weighted}).json()["zero_weight_rules"] == []
+
+
+def test_a_weighted_rule_actually_moves_the_score(client):
+    client.put("/rules", json={
+        "yaml_content": 'rules:\n  - name: scored\n    condition: "amount > 1"\n'
+                        '    risk_weight: 40\n    flag: SCORED\n    severity: HIGH\n',
+    })
+    result = client.post("/rules/evaluate", json={"tx_data": {"amount": 5000}}).json()["result"]
+    assert result["added_risk"] == 40
+    assert "SCORED" in result["extra_flags"]

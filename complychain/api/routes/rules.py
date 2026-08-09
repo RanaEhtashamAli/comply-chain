@@ -76,11 +76,17 @@ try:
         if not doc:
             return {"stored": False, "yaml_content": None, "rule_count": 0}
         engine = active_engine()
+        rules = list(engine._rules) if engine else []
         return {
             "stored": True,
             "yaml_content": doc.get("yaml"),
-            "rule_count": len(engine._rules) if engine else 0,
+            "rule_count": len(rules),
             "saved_at": doc.get("saved_at"),
+            # risk_weight defaults to 0 and severity is metadata only, so a rule
+            # written without a weight matches and contributes nothing to the
+            # score. Name them rather than leave the caller to infer it from an
+            # added_risk of 0.
+            "zero_weight_rules": [r.name for r in rules if not r.risk_weight],
         }
 
     @router.put("")
@@ -100,7 +106,11 @@ try:
             "yaml": req.yaml_content,
             "saved_at": datetime.now(tz=timezone.utc).isoformat(),
         })
-        return {"stored": True, "rule_count": len(engine._rules)}
+        return {
+            "stored": True,
+            "rule_count": len(engine._rules),
+            "zero_weight_rules": [r.name for r in engine._rules if not r.risk_weight],
+        }
 
     @router.delete("")
     def delete_rules():
