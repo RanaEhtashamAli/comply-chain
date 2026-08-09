@@ -94,7 +94,12 @@ try:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=allowed_origins,
-            allow_methods=["GET", "POST", "DELETE"],
+            # PUT was missing, so the browser's preflight for PUT /rules and
+            # PUT /events/subscribers failed and the requests never left the
+            # page — with no server-side trace, because they never arrived.
+            # Enumerated rather than "*" so a verb the API does not serve
+            # cannot be preflighted successfully.
+            allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
             allow_headers=["X-ComplyChain-API-Key", "Content-Type"],
             # Without this the browser hides these from JS, so the evidence
             # export could not tell the user its package came back unsigned.

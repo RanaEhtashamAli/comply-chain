@@ -276,3 +276,28 @@ def test_change_convenience_recorders(client):
     assert client.post("/compliance/changes/key-rotation", json={
         "algorithm": "ML-DSA-65", "changed_by": "jo"}).status_code == 200
     assert len(client.get("/compliance/changes").json()) == 2
+
+
+# --- CORS ------------------------------------------------------------------
+
+def test_cors_allows_every_verb_the_api_serves():
+    """
+    A verb the API serves but CORS does not allow fails the browser's preflight
+    and never reaches the server, leaving no trace to debug. PUT was missing,
+    which silently broke saving rules and event subscribers from the UI.
+    """
+    import ast
+    import pathlib
+
+    routes_dir = pathlib.Path("complychain/api/routes")
+    verbs = set()
+    for f in routes_dir.glob("*.py"):
+        for node in ast.walk(ast.parse(f.read_text())):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr in {"get", "post", "put", "delete", "patch"}:
+                    verbs.add(node.func.attr.upper())
+
+    app_src = (pathlib.Path("complychain/api/app.py")).read_text()
+    allowed_line = next(l for l in app_src.splitlines() if "allow_methods=" in l)
+    missing = sorted(v for v in verbs if v not in allowed_line)
+    assert not missing, f"CORS allow_methods is missing verbs the API serves: {missing}"
