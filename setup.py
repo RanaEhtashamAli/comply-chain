@@ -14,6 +14,9 @@ setup(
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/RanaEhtashamAli/comply-chain",
+    # Note: pyproject.toml carries a [project] table, so setuptools reads its
+    # metadata and ignores what is set here. Keep the two in step, or remove
+    # this block, rather than editing it expecting an effect.
     project_urls={
         "Bug Tracker": "https://github.com/RanaEhtashamAli/comply-chain/issues",
         "Documentation": "https://github.com/RanaEhtashamAli/comply-chain/wiki",

@@ -4,6 +4,7 @@
 
 ComplyChain is an open-source Python library for financial compliance engineering. It covers GLBA §314.4, PCI-DSS 4.0, DORA, SOC 2, and HIPAA — with post-quantum cryptography (ML-DSA-65 / NIST FIPS 204), graph-based AML detection, SAR narrative generation, ML-based anomaly detection, Merkle-chained audit trails, a configurable rule engine, SIEM export, evidence packaging, key rotation, and a webhook event system.
 
+- 🚀 Live app: [complychain.dev](https://complychain.dev/detection)
 - 📦 PyPI: [`pip install complychain`](https://pypi.org/project/complychain/)
 - 🌐 GitHub: [github.com/RanaEhtashamAli/comply-chain](https://github.com/RanaEhtashamAli/comply-chain)
 - 📄 [White Paper (PDF)](./docs/ComplyChain%20White%20Paper.pdf)

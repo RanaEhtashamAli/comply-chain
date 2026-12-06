@@ -123,7 +123,10 @@ complychain = "complychain.cli:app"
 
 [project.urls]
 Homepage = "https://github.com/RanaEhtashamAli/comply-chain"
-Documentation = "https://complychain.readthedocs.io"
+# readthedocs was never set up for this project and the URL 404s; the wiki is
+# the documentation that actually exists.
+Documentation = "https://github.com/RanaEhtashamAli/comply-chain/wiki"
+"Live App" = "https://complychain.dev/detection"
 Repository = "https://github.com/RanaEhtashamAli/comply-chain"
 "Bug Tracker" = "https://github.com/RanaEhtashamAli/comply-chain/issues"
 "Security Policy" = "https://github.com/RanaEhtashamAli/comply-chain/security/policy"
