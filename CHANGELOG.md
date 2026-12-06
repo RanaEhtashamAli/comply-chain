@@ -5,6 +5,52 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-12-06
+
+Everything below landed after 3.0.0 was published and is in the shipped
+`complychain` package. Frontend, Docker and deploy work from the same period
+is not part of this distribution.
+
+### Added
+
+- REST API endpoints covering the rest of the library surface: `/sign` and
+  `/verify`, `/keys/*` and `/key-rotation/*`, `/generate-sar`,
+  `/audit/report` and `/audit/evidence`, `/monitor` (persisted across
+  restarts), `/sanctions-status`, `/compliance/show`, `/rules/validate`,
+  `/benchmark`, and `/train-model` with an isolated model path.
+- `KeyRotationManager.generate()` and `import_key()`.
+- `MonitoringScheduler.restore_job()`, so persisted jobs are rehydrated on
+  startup.
+- CORS middleware, including PUT, so rules and subscribers can be saved from
+  a browser client.
+- ML-DSA-65 support, honouring the algorithm a PEM declares.
+- MFA, change-management and training controls assessed from the
+  application's own state, and surfaced to the SOC 2, HIPAA and PCI-DSS
+  assessments.
+- `pyotp` is now a runtime dependency: MFA enrolment cannot work without it.
+
+### Fixed
+
+- `KeyRotationManager.rotate()` crashed.
+- Evidence packages could be emitted unsigned, and sanctions status could
+  report a false result.
+- SIEM export, transaction-type handling and report downloads.
+- Signing-error messages are kept ASCII so the HTTP header is readable.
+- Durable state is written to the mounted volume rather than ephemeral disk.
+- `receiver` is read as the beneficiary, and the scanner no longer advertises
+  fields it does not use.
+- A rule that scores nothing now warns instead of passing silently.
+
+### Documentation
+
+- Added the live app link, and repointed `Documentation` away from
+  `https://complychain.readthedocs.io`, which returns 404 and was never set
+  up, to the GitHub wiki.
+
+> Note: the 2.0.0 and 3.0.0 releases are on PyPI but were never recorded
+> here, so this file jumps from 1.0.0 to 3.1.0. Their contents are in the
+> git history rather than reconstructed after the fact.
+
 ## [1.0.0] - 2024-01-07
 
 ### Added
