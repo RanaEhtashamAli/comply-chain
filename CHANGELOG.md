@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.1] - 2026-12-11
+
+### Fixed
+
+- **RSA-4096 signing was 64x slower than it needed to be.** `sign()` called
+  `load_pem_private_key` on every invocation. For a 4096-bit key that parse
+  costs roughly 310ms, against a signing primitive of 5.4ms: 297ms per
+  signature, 98% of it re-parsing the same key. The parsed key is now cached,
+  with invalidation keyed on the identity of the key bytes so that
+  `generate_keys`, `load_keys` and PEM import all invalidate it without
+  needing to know the cache exists. **297ms to 4.6ms.**
+
+  Two regression tests cover it. The important one rotates the key underneath
+  a signer that has already signed and asserts the new signature verifies
+  under the new public key and *not* under the old: if that invalidation ever
+  breaks, the signer would keep signing with a rotated-out key and report
+  success while verifiers rejected the result.
+
+  This affects the RSA fallback path only. ML-DSA-65 signing was already
+  0.10ms and is unchanged.
+
+### Documentation
+
+- Research paper V3 published, superseding the V2 Zenodo record. It corrects
+  a reference citing Dilithium3 as NIST FIPS 203 (FIPS 203 is ML-KEM; ML-DSA
+  is FIPS 204), reports the audit verification defect fixed in 3.2.0 and why
+  a verifier tested only against well-formed input establishes nothing, and
+  withdraws two performance figures that measured the implementation where
+  they purported to measure the algorithms.
+  Concept DOI: 10.5281/zenodo.16193772
+
 ## [3.2.0] - 2026-12-11
 
 ### Fixed

@@ -7,7 +7,7 @@ long_description = (this_directory / "README.md").read_text(encoding="utf-8")
 
 setup(
     name="complychain",
-    version="3.2.0",
+    version="3.2.1",
     author="Rana Ehtasham Ali",
     author_email="ranaehtashamali1@gmail.com",
     description="Enterprise-grade GLBA compliance toolkit with quantum-safe cryptography",

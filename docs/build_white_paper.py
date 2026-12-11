@@ -204,7 +204,7 @@ def build() -> None:
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.HexColor("#777777"))
         canvas.drawString(0.9 * inch, 0.55 * inch,
-                          "ComplyChain 3.2.0 — White Paper")
+                          "ComplyChain 3.2.1 — White Paper")
         canvas.drawRightString(LETTER[0] - 0.9 * inch, 0.55 * inch,
                                "Page %d" % doc.page)
         canvas.restoreState()
@@ -213,7 +213,7 @@ def build() -> None:
         str(OUT), pagesize=LETTER,
         leftMargin=0.9 * inch, rightMargin=0.9 * inch,
         topMargin=0.85 * inch, bottomMargin=0.85 * inch,
-        title="ComplyChain White Paper 3.2.0",
+        title="ComplyChain White Paper 3.2.1",
         author="Rana Ehtasham Ali",
         subject="Post-quantum compliance tooling for financial institutions",
     ).build(flow, onFirstPage=footer, onLaterPages=footer)
