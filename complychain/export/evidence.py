@@ -161,9 +161,11 @@ class EvidencePackage:
         audit_dir = Path(os.environ.get(
             "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
         ))
-        chain_file = audit_dir / "audit_chain.json"
-        if chain_file.exists():
-            return chain_file.read_bytes()
+        # Serialize from read_chain rather than copying the snapshot, which
+        # lags behind the append-only log and would ship stale evidence.
+        from ..audit_system import chain_exists, read_chain
+        if chain_exists(audit_dir):
+            return json.dumps(read_chain(audit_dir), indent=2, default=str).encode()
         return None
 
     def _sign_manifest(self, hashes: Dict[str, str]) -> Tuple[Optional[str], Optional[str]]:

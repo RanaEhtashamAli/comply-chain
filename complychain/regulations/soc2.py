@@ -139,7 +139,8 @@ class SOC2Regulation(BaseRegulation):
             "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
         ))
         has_ml = (model_dir / "isolation_forest.pkl").exists()
-        has_audit = (audit_dir / "audit_chain.json").exists()
+        from complychain.audit_system import chain_exists
+        has_audit = chain_exists(audit_dir)
 
         if has_ml and has_audit:
             return _S.COMPLIANT, []

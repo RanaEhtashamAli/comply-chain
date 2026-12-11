@@ -167,11 +167,11 @@ def test_audit_verifier_tampered_entry(tmp_path):
     from complychain.audit_system import GLBAAuditor
     auditor = GLBAAuditor(chain_dir=tmp_path)
     auditor.log_transaction({"amount": 100}, b"sig1")
-    # Corrupt the chain file
-    chain_file = tmp_path / "audit_chain.json"
-    data = json.loads(chain_file.read_text())
-    data["entries"][0]["prev_hash"] = "0" * 63 + "1"
-    chain_file.write_text(json.dumps(data))
+    # Corrupt the append-only log, which is the authoritative store.
+    chain_file = tmp_path / "audit_chain.jsonl"
+    entry = json.loads(chain_file.read_text().strip())
+    entry["prev_hash"] = "0" * 63 + "1"
+    chain_file.write_text(json.dumps(entry) + "\n")
     result = AuditChainVerifier(audit_dir=tmp_path).verify()
     assert result.ok is False
     assert 0 in result.tampered_entries
@@ -319,3 +319,150 @@ def test_mfa_verifier_empty_list(tmp_path):
     result = MFAVerifier(mfa_dir=mfa_dir).verify()
     assert result.ok is True
     assert result.total_users == 0
+
+
+# ---------------------------------------------------------------------------
+# AuditChainVerifier — content tamper detection
+#
+# The verifier used to compute expected_hash and throw it away, and it read
+# merkle_root out of the very entry it was auditing. Editing a transaction
+# amount was therefore invisible: verify() returned ok=True with no findings.
+# ---------------------------------------------------------------------------
+
+import json as _json
+from complychain.audit_system import GLBAAuditor as _GLBAAuditor
+from complychain.verification import AuditChainVerifier as _AuditChainVerifier
+
+
+def _build_chain(tmp_path, n=3):
+    """Build a chain and return the append-only log, which is what is read."""
+    auditor = _GLBAAuditor(chain_dir=tmp_path)
+    for i in range(n):
+        auditor.log_transaction({"amount": 100 + i, "beneficiary": f"E{i}"}, b"sig")
+    auditor.flush_legacy_chain()
+    return tmp_path / "audit_chain.jsonl"
+
+
+def _rewrite(chain_file, mutate):
+    """Apply `mutate` to the chain in the legacy {'entries': [...]} shape and
+    write it back in the file's own format."""
+    if chain_file.suffix == ".jsonl":
+        entries = [_json.loads(line) for line in
+                   chain_file.read_text().splitlines() if line.strip()]
+        data = {"entries": entries}
+        mutate(data)
+        chain_file.write_text(
+            "".join(_json.dumps(e) + "\n" for e in data["entries"])
+        )
+    else:
+        data = _json.loads(chain_file.read_text())
+        mutate(data)
+        chain_file.write_text(_json.dumps(data, indent=2))
+
+
+def test_clean_chain_verifies(tmp_path):
+    _build_chain(tmp_path)
+    assert _AuditChainVerifier(audit_dir=tmp_path).verify().ok is True
+
+
+def test_edited_transaction_amount_is_detected(tmp_path):
+    chain_file = _build_chain(tmp_path)
+
+    def mutate(data):
+        data["entries"][0]["tx"]["amount"] = 9999999
+
+    _rewrite(chain_file, mutate)
+    result = _AuditChainVerifier(audit_dir=tmp_path).verify()
+    assert result.ok is False
+    assert 0 in result.content_tampered
+
+
+def test_tampering_with_the_final_entry_is_detected(tmp_path):
+    """No later entry's prev_hash covers the last one, so only a recomputed
+    hash can catch this."""
+    chain_file = _build_chain(tmp_path)
+    last = 2
+
+    def mutate(data):
+        data["entries"][last]["tx"]["beneficiary"] = "ATTACKER"
+
+    _rewrite(chain_file, mutate)
+    result = _AuditChainVerifier(audit_dir=tmp_path).verify()
+    assert result.ok is False
+    assert last in result.content_tampered
+
+
+def test_forged_merkle_root_is_detected(tmp_path):
+    chain_file = _build_chain(tmp_path)
+
+    def mutate(data):
+        data["entries"][1]["merkle_root"] = "0" * 64
+
+    _rewrite(chain_file, mutate)
+    assert _AuditChainVerifier(audit_dir=tmp_path).verify().ok is False
+
+
+def test_reordered_entries_are_detected(tmp_path):
+    chain_file = _build_chain(tmp_path)
+
+    def mutate(data):
+        data["entries"][0], data["entries"][1] = data["entries"][1], data["entries"][0]
+
+    _rewrite(chain_file, mutate)
+    assert _AuditChainVerifier(audit_dir=tmp_path).verify().ok is False
+
+
+def test_broken_prev_hash_link_still_detected(tmp_path):
+    chain_file = _build_chain(tmp_path)
+
+    def mutate(data):
+        data["entries"][1]["prev_hash"] = "f" * 64
+
+    _rewrite(chain_file, mutate)
+    result = _AuditChainVerifier(audit_dir=tmp_path).verify()
+    assert result.ok is False
+    assert 1 in result.tampered_entries
+
+
+def test_empty_chain_is_ok(tmp_path):
+    (tmp_path / "audit_chain.json").write_text(_json.dumps({"entries": []}))
+    assert _AuditChainVerifier(audit_dir=tmp_path).verify().ok is True
+
+
+def test_content_tampered_is_reported_in_to_dict(tmp_path):
+    chain_file = _build_chain(tmp_path)
+
+    def mutate(data):
+        data["entries"][0]["tx"]["amount"] = -1
+
+    _rewrite(chain_file, mutate)
+    payload = _AuditChainVerifier(audit_dir=tmp_path).verify().to_dict()
+    # The Merkle root is cumulative, so altering entry 0 invalidates the root
+    # recorded by every later entry too. Reporting the whole tail is correct:
+    # after that edit, no subsequent root is one the payloads can produce.
+    assert payload["content_tampered"] == [0, 1, 2]
+    assert payload["ok"] is False
+    assert payload["tampered_entries"] == [], (
+        "prev_hash linkage is still intact — only the content check catches this"
+    )
+
+
+def test_tampering_is_detected_in_a_legacy_snapshot_with_no_jsonl(tmp_path):
+    """A deployment upgrading from 3.1.0 has only audit_chain.json."""
+    _build_chain(tmp_path)
+    (tmp_path / "audit_chain.jsonl").unlink()
+    snapshot = tmp_path / "audit_chain.json"
+
+    def mutate(data):
+        data["entries"][0]["tx"]["amount"] = 4242
+
+    _rewrite(snapshot, mutate)
+    result = _AuditChainVerifier(audit_dir=tmp_path).verify()
+    assert result.ok is False
+    assert 0 in result.content_tampered
+
+
+def test_legacy_snapshot_with_no_jsonl_still_verifies_clean(tmp_path):
+    _build_chain(tmp_path)
+    (tmp_path / "audit_chain.jsonl").unlink()
+    assert _AuditChainVerifier(audit_dir=tmp_path).verify().ok is True

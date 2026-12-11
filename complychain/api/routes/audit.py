@@ -37,11 +37,13 @@ try:
         audit_dir = Path(os.environ.get(
             "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
         ))
-        chain_file = audit_dir / "audit_chain.json"
-        if not chain_file.exists():
+        # read_chain prefers the append-only log; the audit_chain.json
+        # snapshot is only refreshed on flush and is routinely stale.
+        from ...audit_system import chain_exists, read_chain
+        if not chain_exists(audit_dir):
             return {"entries": []}
         try:
-            return json.loads(chain_file.read_text())
+            return read_chain(audit_dir)
         except Exception:
             return {"entries": [], "error": "Could not parse audit_chain.json"}
 

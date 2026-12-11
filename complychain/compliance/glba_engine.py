@@ -339,11 +339,10 @@ class GLBAEngine:
                 'COMPLYCHAIN_AUDIT_DIR',
                 Path.home() / '.complychain' / 'audit'
             ))
-            chain_file = audit_dir / 'audit_chain.json'
-            if chain_file.exists():
+            from complychain.audit_system import chain_exists, read_chain
+            if chain_exists(audit_dir):
                 try:
-                    data = json.loads(chain_file.read_text())
-                    if data.get('entries'):
+                    if read_chain(audit_dir).get('entries'):
                         return ComplianceStatus.COMPLIANT, findings
                 except Exception:
                     pass
