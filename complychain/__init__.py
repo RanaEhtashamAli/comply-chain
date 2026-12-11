@@ -1,4 +1,14 @@
 # complychain: GLBA-focused compliance toolkit
+from importlib.metadata import PackageNotFoundError, version as _dist_version
+
+try:
+    # Single source of truth: the installed distribution metadata, which
+    # comes from pyproject.toml. Hardcoding it here and in api/app.py is how
+    # the REST layer ended up advertising 3.0.0 while the package was 3.1.0.
+    __version__ = _dist_version("complychain")
+except PackageNotFoundError:  # running from a source tree, not installed
+    __version__ = "0.0.0+unknown"
+
 from .threat_scanner import GLBAScanner, SanctionsVerificationStatus
 from .audit_system import GLBAAuditor
 from .crypto_engine import QuantumSafeSigner

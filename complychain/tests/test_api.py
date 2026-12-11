@@ -713,3 +713,106 @@ def test_train_model_invalid_json_400(client):
     bad_file = io.BytesIO(b"not json")
     r = client.post("/train-model", files={"training_data": ("train.json", bad_file, "application/json")})
     assert r.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# API key authentication
+#
+# The comparison was `provided != required_key`, which short-circuits on the
+# first differing byte and leaks key material through response timing. And
+# with COMPLYCHAIN_API_KEY unset every route is served unauthenticated --
+# including /keys, /admin and SAR generation -- with nothing logged.
+# ---------------------------------------------------------------------------
+
+import logging as _logging
+from fastapi.testclient import TestClient as _TestClient
+from complychain.api import create_app as _create_app
+
+_KEY_HEADER = "X-ComplyChain-API-Key"
+
+
+def test_correct_key_is_accepted(monkeypatch):
+    monkeypatch.setenv("COMPLYCHAIN_API_KEY", "secretlong")
+    client = _TestClient(_create_app())
+    assert client.get("/health", headers={_KEY_HEADER: "secretlong"}).status_code == 200
+
+
+def test_wrong_key_is_rejected(monkeypatch):
+    monkeypatch.setenv("COMPLYCHAIN_API_KEY", "secretlong")
+    client = _TestClient(_create_app())
+    assert client.get("/health", headers={_KEY_HEADER: "wrong"}).status_code == 401
+
+
+def test_a_prefix_of_the_key_is_rejected(monkeypatch):
+    monkeypatch.setenv("COMPLYCHAIN_API_KEY", "secretlong")
+    client = _TestClient(_create_app())
+    assert client.get("/health", headers={_KEY_HEADER: "secret"}).status_code == 401
+
+
+def test_missing_key_is_rejected(monkeypatch):
+    monkeypatch.setenv("COMPLYCHAIN_API_KEY", "secretlong")
+    client = _TestClient(_create_app())
+    assert client.get("/health").status_code == 401
+
+
+def test_keys_match_rejects_a_non_ascii_key_without_raising():
+    """compare_digest raises TypeError on a str holding non-ASCII. Comparing
+    encoded bytes keeps a hostile header on the ordinary "wrong key" path
+    instead of turning it into a 500 that confirms it reached the check.
+
+    Tested directly rather than over HTTP: the test client refuses to encode
+    a non-ASCII header at all, so the request never reaches the middleware.
+    """
+    from complychain.api.auth import keys_match
+    assert keys_match("s\u00e9cret", "secretlong") is False
+
+
+def test_keys_match_handles_a_missing_header():
+    from complychain.api.auth import keys_match
+    assert keys_match(None, "secretlong") is False
+
+
+def test_keys_match_accepts_the_exact_key():
+    from complychain.api.auth import keys_match
+    assert keys_match("secretlong", "secretlong") is True
+
+
+def test_unauthenticated_startup_logs_a_warning(monkeypatch, caplog):
+    monkeypatch.delenv("COMPLYCHAIN_API_KEY", raising=False)
+    with caplog.at_level(_logging.WARNING):
+        _create_app()
+    assert any("COMPLYCHAIN_API_KEY" in record.message for record in caplog.records)
+
+
+def test_no_warning_when_a_key_is_configured(monkeypatch, caplog):
+    monkeypatch.setenv("COMPLYCHAIN_API_KEY", "secretlong")
+    with caplog.at_level(_logging.WARNING):
+        _create_app()
+    assert not any("COMPLYCHAIN_API_KEY" in r.message for r in caplog.records)
+
+
+def test_auth_disabled_still_serves(monkeypatch):
+    monkeypatch.delenv("COMPLYCHAIN_API_KEY", raising=False)
+    client = _TestClient(_create_app())
+    assert client.get("/health").status_code == 200
+
+
+def test_key_comparison_is_constant_time():
+    """Guards the implementation, not just the behaviour: a `!=` here passes
+    every status-code test above while still leaking timing."""
+    import inspect
+    from complychain.api import auth
+    source = inspect.getsource(auth)
+    assert "compare_digest" in source, "API key comparison must be constant-time"
+
+
+def test_package_exposes_its_version():
+    import complychain
+    from importlib.metadata import version
+    assert complychain.__version__ == version("complychain")
+
+
+def test_api_advertises_the_package_version():
+    """api/app.py hardcoded 3.0.0 while the package shipped as 3.1.0."""
+    import complychain
+    assert _create_app().version == complychain.__version__

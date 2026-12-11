@@ -2,7 +2,17 @@
 
 import stat
 import pytest
+import complychain.crypto_engine as _ce
 from complychain.crypto_engine import QuantumSafeSigner, KeyStoreError
+
+# These two tests drive the ML-DSA backend specifically. They used to pass
+# only because the developer's venv happened to have liboqs-python; in a
+# clean environment -- which is what CI is -- one raised AttributeError on
+# ce.oqs and the other asserted None == "ML-DSA-65". The RSA-4096 fallback
+# has its own coverage, so skip rather than weaken the assertions.
+requires_liboqs = pytest.mark.skipif(
+    not _ce.OQS_AVAILABLE, reason="requires liboqs (ML-DSA backend)"
+)
 
 
 def test_key_generation():
@@ -208,6 +218,7 @@ def test_unknown_algorithm_falls_back_to_rsa():
 # generate_keys() failure branch — lines 151-153
 # ---------------------------------------------------------------------------
 
+@requires_liboqs
 def test_generate_keys_failure_raises_runtimeerror(monkeypatch):
     """Lines 151-153: exception inside generate_keys is wrapped in RuntimeError."""
     import complychain.crypto_engine as ce
@@ -285,6 +296,7 @@ def test_load_keys_generic_decrypt_error(tmp_path, monkeypatch):
 # load_keys() legacy "Dilithium3" algorithm renamed to ML-DSA-65 — line 287
 # ---------------------------------------------------------------------------
 
+@requires_liboqs
 def test_load_keys_legacy_dilithium3_algorithm(tmp_path):
     """Line 287: keystore with algorithm='Dilithium3' is loaded as ML-DSA-65."""
     import json
@@ -303,3 +315,36 @@ def test_load_keys_legacy_dilithium3_algorithm(tmp_path):
     signer2.load_keys(key_dir, "pw")
     assert signer2.algorithm == "ML-DSA-65"
     assert signer2._oqs_algorithm == "ML-DSA-65"
+
+
+def test_import_guard_does_not_catch_bare_exception():
+    """The liboqs probe caught (ImportError, RuntimeError, Exception).
+
+    The third subsumes the other two and swallows every error the import can
+    raise, so a genuine fault in the module silently became "no liboqs, use
+    RSA" with no trace of what actually went wrong.
+    """
+    import ast
+    import inspect
+    import complychain.crypto_engine as crypto_engine
+
+    tree = ast.parse(inspect.getsource(crypto_engine))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ExceptHandler) or node.type is None:
+            continue
+        if isinstance(node.type, ast.Tuple):
+            names = [e.id for e in node.type.elts if isinstance(e, ast.Name)]
+        elif isinstance(node.type, ast.Name):
+            names = [node.type.id]
+        else:
+            names = []
+        if "Exception" not in names:
+            continue
+        # Catching Exception to log it and re-raise is fine: the caller still
+        # sees the failure. What is not fine is catching it and carrying on,
+        # which is what the liboqs probe did.
+        reraises = any(isinstance(n, ast.Raise) for n in ast.walk(node))
+        assert reraises, (
+            f"crypto_engine.py line {node.lineno}: catches Exception and "
+            f"swallows it"
+        )

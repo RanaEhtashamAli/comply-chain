@@ -15,6 +15,8 @@ Usage:
 import logging
 import os
 
+from complychain import __version__
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -70,10 +72,22 @@ try:
                 "REST interface for ComplyChain compliance toolkit. "
                 "Covers GLBA, PCI-DSS, DORA, SOC 2, HIPAA."
             ),
-            version="3.0.0",
+            version=__version__,
             docs_url="/docs",
             redoc_url="/redoc",
         )
+
+        # Authentication is opt-in, so an operator who never sets the variable
+        # serves key management, admin and SAR generation to anyone who can
+        # reach the port. Failing open is a defensible default for local work;
+        # failing open *silently* is not.
+        if not os.environ.get("COMPLYCHAIN_API_KEY"):
+            logger.warning(
+                "COMPLYCHAIN_API_KEY is not set - the API is serving every "
+                "route unauthenticated, including /keys, /admin and SAR "
+                "generation. Set COMPLYCHAIN_API_KEY to require the "
+                "X-ComplyChain-API-Key header."
+            )
 
         # Starlette wraps middleware in the reverse order added, so the
         # last one added ends up outermost and runs first per request.

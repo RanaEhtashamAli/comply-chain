@@ -22,7 +22,7 @@ from typing import Optional
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from cryptography.hazmat.primitives import serialization
-from cryptography.exceptions import InvalidTag
+from cryptography.exceptions import InvalidTag, InvalidSignature
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.primitives import hashes
 
@@ -36,7 +36,14 @@ try:
         raise ImportError("oqs.Signature not available")
     OQS_AVAILABLE = True
     logging.getLogger(__name__).info("liboqs available — FIPS 204 / ML-DSA (Dilithium3) enabled")
-except (ImportError, RuntimeError, Exception):
+except (ImportError, OSError, AttributeError, RuntimeError):
+    # Each of these is a real way the probe fails: ImportError when
+    # liboqs-python is absent, OSError when the wrapper cannot load the
+    # liboqs C library, AttributeError reaching into a partially-initialised
+    # module, and RuntimeError from liboqs' own setup. A bare `Exception` was
+    # caught here too, which swallowed every other fault in the module and
+    # reported it as "no liboqs, falling back to RSA" with no trace of the
+    # real cause.
     OQS_AVAILABLE = False
     logging.getLogger(__name__).warning(
         "liboqs not available — falling back to RSA-4096. "
@@ -223,7 +230,11 @@ class QuantumSafeSigner:
                         hashes.SHA256(),
                     )
                     return True
-                except Exception:
+                except InvalidSignature:
+                    # A bad signature is a False, not an error. Catching bare
+                    # Exception here also reported a corrupt or wrong-type key
+                    # as "signature invalid"; those now reach the handler
+                    # below and surface as a RuntimeError naming the cause.
                     return False
         except Exception as e:
             raise RuntimeError(f"Verification failed: {e}")
