@@ -46,6 +46,12 @@ is not part of this distribution.
 - Added the live app link, and repointed `Documentation` away from
   `https://complychain.readthedocs.io`, which returns 404 and was never set
   up, to the GitHub wiki.
+- Corrected three inaccurate claims in the 1.0.0 entry below, left in place
+  since that release. Dilithium3 / ML-DSA-65 is specified in **NIST FIPS 204**,
+  not FIPS 203 (which is ML-KEM, a key encapsulation mechanism, not a
+  signature scheme); and the project has never held a **FIPS 140-3 Level 1**
+  validation. It implements FIPS 204 as specified, via liboqs, and is not a
+  CMVP-validated module. The original wording is preserved in git history.
 
 > Note: the 2.0.0 and 3.0.0 releases are on PyPI but were never recorded
 > here, so this file jumps from 1.0.0 to 3.1.0. Their contents are in the
@@ -55,7 +61,8 @@ is not part of this distribution.
 
 ### Added
 - **Enterprise-grade GLBA compliance toolkit** with quantum-safe cryptography
-- **Quantum-safe cryptography** using NIST FIPS 203 Dilithium3 Level 3
+- **Quantum-safe cryptography** using NIST FIPS 204 ML-DSA-65 (Dilithium3),
+  NIST security category 3
 - **ML-based threat detection** with Isolation Forest anomaly detection
 - **Blockchain-style audit trails** with Merkle root verification
 - **Modern CLI interface** using Typer with rich output
@@ -67,7 +74,9 @@ is not part of this distribution.
 - **Performance benchmarking** with cost analysis vs. legacy vendors
 
 ### Security
-- **FIPS 140-3 Level 1** security certification
+- Key zeroization and secure memory handling modelled on FIPS 140-3 Level 1
+  practices. This is **not** a CMVP-validated cryptographic module and carries
+  no FIPS 140-3 validation.
 - **OWASP 2024** security parameters (SCRYPT_N=16384, SCRYPT_R=8)
 - **Weak key detection** and pattern analysis
 - **Atomic file operations** preventing corruption
@@ -132,7 +141,7 @@ is not part of this distribution.
 
 ### Version 1.0.0 (Current)
 - **Production-ready** enterprise compliance toolkit
-- **Quantum-safe security** with NIST FIPS 203
+- **Quantum-safe security** with NIST FIPS 204 (ML-DSA-65)
 - **Comprehensive testing** and documentation
 - **Modern development practices** and CI/CD
 

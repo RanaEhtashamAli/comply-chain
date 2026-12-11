@@ -148,6 +148,7 @@ complychain/cli.zip
 
 # Audit chain (instance-specific runtime data)
 audit_chain/
+audit_chain.json
 ~/.complychain/
 
 # Debug scripts (optional, comment out if you want to keep these in git)
