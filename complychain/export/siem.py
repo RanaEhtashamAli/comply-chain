@@ -27,8 +27,17 @@ _VENDOR = "ComplyChain"
 _PRODUCT = "ComplyChain"
 
 _SEVERITY_MAP: dict[int, int] = {
-    0:  0,  10: 1,  20: 2,  30: 3,  40: 4,
-    50: 5,  60: 6,  70: 7,  80: 8,  90: 9,  100: 10,
+    0: 0,
+    10: 1,
+    20: 2,
+    30: 3,
+    40: 4,
+    50: 5,
+    60: 6,
+    70: 7,
+    80: 8,
+    90: 9,
+    100: 10,
 }
 
 
@@ -45,7 +54,13 @@ def _ts_iso(ts: Optional[float] = None) -> str:
 
 
 def _escape_cef(value: str) -> str:
-    return str(value).replace("\\", "\\\\").replace("|", "\\|").replace("=", "\\=").replace("\n", " ")
+    return (
+        str(value)
+        .replace("\\", "\\\\")
+        .replace("|", "\\|")
+        .replace("=", "\\=")
+        .replace("\n", " ")
+    )
 
 
 def _cef_key(name: str) -> str:
@@ -73,7 +88,13 @@ def _extension_pairs(payload: dict[str, Any]) -> list:
     """
     pairs = []
     for key, value in payload.items():
-        if key in _HANDLED_KEYS or value is None or value == "" or value == [] or value == {}:
+        if (
+            key in _HANDLED_KEYS
+            or value is None
+            or value == ""
+            or value == []
+            or value == {}
+        ):
             continue
         if key == "payload" and isinstance(value, dict):
             # Event detail nests one level down. risk_score is already lifted
@@ -146,7 +167,8 @@ class SIEMExporter:
             "overall_status": d.get("overall_status", ""),
             "risk_score": risk,
             "non_compliant_controls": [
-                ctrl_id for ctrl_id, ctrl in d.get("controls", {}).items()
+                ctrl_id
+                for ctrl_id, ctrl in d.get("controls", {}).items()
                 if ctrl.get("status") == "NON_COMPLIANT"
             ],
         }
@@ -159,8 +181,14 @@ class SIEMExporter:
         protocol: str = "udp",
     ) -> None:
         """Attach a SysLogHandler to the root logger for SIEM streaming."""
-        socktype = __import__("socket").SOCK_DGRAM if protocol == "udp" else __import__("socket").SOCK_STREAM
-        handler = logging.handlers.SysLogHandler(address=(host, port), socktype=socktype)
+        socktype = (
+            __import__("socket").SOCK_DGRAM
+            if protocol == "udp"
+            else __import__("socket").SOCK_STREAM
+        )
+        handler = logging.handlers.SysLogHandler(
+            address=(host, port), socktype=socktype
+        )
         handler.setFormatter(logging.Formatter("%(message)s"))
         logging.getLogger("complychain").addHandler(handler)
 
@@ -176,7 +204,9 @@ class SIEMExporter:
             return self._to_cef(payload, name)
         if fmt == "leef":
             return self._to_leef(payload, name)
-        raise ValueError(f"Unsupported SIEM format: '{fmt}'. Use 'json', 'cef', or 'leef'.")
+        raise ValueError(
+            f"Unsupported SIEM format: '{fmt}'. Use 'json', 'cef', or 'leef'."
+        )
 
     def _to_json(self, payload: dict[str, Any]) -> str:
         risk = payload.get("risk_score", 0) or 0
@@ -190,7 +220,9 @@ class SIEMExporter:
             outcome = "failure" if risk >= 70 else "success"
         out: dict[str, Any] = {
             "@timestamp": _ts_iso(payload.get("timestamp")),
-            "log": {"level": "warning" if risk >= 50 or outcome == "failure" else "info"},
+            "log": {
+                "level": "warning" if risk >= 50 or outcome == "failure" else "info"
+            },
             "event": {
                 "action": payload.get("event_type", "unknown"),
                 "outcome": outcome,

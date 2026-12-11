@@ -59,6 +59,7 @@ def test_manifest_has_version(tmp_path):
 
 def test_manifest_hashes_match_files(tmp_path):
     import hashlib
+
     out = tmp_path / "evidence.zip"
     EvidencePackage().build(output_path=out, sign=False)
     with zipfile.ZipFile(out) as zf:
@@ -128,6 +129,7 @@ def test_no_sign_manifest_signature_none(tmp_path):
 
 def test_default_output_path(tmp_path, monkeypatch):
     import tempfile
+
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
     path = EvidencePackage().build(sign=False)
     assert path.exists()
@@ -138,6 +140,7 @@ def test_audit_chain_included_when_exists(tmp_path, monkeypatch):
     audit_dir = tmp_path / "audit"
     audit_dir.mkdir()
     from complychain.audit_system import GLBAAuditor
+
     auditor = GLBAAuditor(chain_dir=audit_dir)
     auditor.log_transaction({"amount": 1000}, b"sig")
     monkeypatch.setenv("COMPLYCHAIN_AUDIT_DIR", str(audit_dir))

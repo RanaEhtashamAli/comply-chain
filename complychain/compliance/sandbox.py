@@ -30,9 +30,7 @@ class SandboxViolation(ValueError):
 
 def managed_root() -> Path:
     """The one directory the HTTP layer is allowed to read or delete inside."""
-    root = Path(
-        os.environ.get("COMPLYCHAIN_MANAGED_DATA_DIR", DEFAULT_MANAGED_ROOT)
-    )
+    root = Path(os.environ.get("COMPLYCHAIN_MANAGED_DATA_DIR", DEFAULT_MANAGED_ROOT))
     root.mkdir(parents=True, exist_ok=True)
     return root.resolve()
 
@@ -90,7 +88,9 @@ def resolve_managed_path(subpath: Optional[str], *, must_exist: bool = True) -> 
         )
 
     if must_exist and not candidate.exists():
-        raise SandboxViolation("No such file or directory inside the managed data directory.")
+        raise SandboxViolation(
+            "No such file or directory inside the managed data directory."
+        )
 
     return candidate
 

@@ -16,6 +16,7 @@ from complychain.threat_scanner import GLBAScanner
 # GLBAScanner — concurrent scan()
 # ---------------------------------------------------------------------------
 
+
 def test_scanner_concurrent_scans(tmp_path, monkeypatch):
     """scan() can be called from 10 threads without errors or data corruption."""
     monkeypatch.setenv("COMPLYCHAIN_AUDIT_DIR", str(tmp_path))
@@ -26,11 +27,13 @@ def test_scanner_concurrent_scans(tmp_path, monkeypatch):
 
     def worker(i):
         try:
-            r = scanner.scan({
-                "amount": 1000 * i,
-                "beneficiary": f"Beneficiary{i}",
-                "sender": f"Sender{i}",
-            })
+            r = scanner.scan(
+                {
+                    "amount": 1000 * i,
+                    "beneficiary": f"Beneficiary{i}",
+                    "sender": f"Sender{i}",
+                }
+            )
             with lock:
                 results.append(r)
         except Exception as e:
@@ -76,6 +79,7 @@ def test_scanner_concurrent_sanction_cache_reads(tmp_path):
 # ---------------------------------------------------------------------------
 # GLBAAuditor — concurrent log_transaction()
 # ---------------------------------------------------------------------------
+
 
 def test_auditor_concurrent_writes(tmp_path, monkeypatch):
     """log_transaction() is safe to call from 10 threads simultaneously."""
@@ -129,6 +133,7 @@ def test_auditor_chain_integrity_after_concurrent_writes(tmp_path, monkeypatch):
 # ConfigManager — concurrent get() / set()
 # ---------------------------------------------------------------------------
 
+
 def test_config_concurrent_reads():
     """Concurrent get() calls do not raise exceptions."""
     config = ConfigManager()
@@ -169,7 +174,9 @@ def test_config_concurrent_reads_and_writes():
     threads = []
     for i in range(5):
         threads.append(threading.Thread(target=reader, args=(f"concurrent.key_{i}",)))
-        threads.append(threading.Thread(target=writer, args=(f"concurrent.key_{i}", f"val_{i}")))
+        threads.append(
+            threading.Thread(target=writer, args=(f"concurrent.key_{i}", f"val_{i}"))
+        )
 
     for t in threads:
         t.start()
@@ -195,12 +202,15 @@ def test_config_singleton_returns_same_instance():
     for t in threads:
         t.join()
 
-    assert len(set(results)) == 1, "ConfigManager singleton identity violated under concurrent access"
+    assert (
+        len(set(results)) == 1
+    ), "ConfigManager singleton identity violated under concurrent access"
 
 
 # ---------------------------------------------------------------------------
 # MLEngine — concurrent predict()
 # ---------------------------------------------------------------------------
+
 
 def test_ml_engine_concurrent_predictions(tmp_path):
     """predict() returns correct types from multiple threads after training."""
@@ -217,11 +227,13 @@ def test_ml_engine_concurrent_predictions(tmp_path):
 
     def worker(i):
         try:
-            r = engine.predict({
-                "amount": i * 500,
-                "beneficiary": f"Concurrent{i}",
-                "sender": f"Sender{i}",
-            })
+            r = engine.predict(
+                {
+                    "amount": i * 500,
+                    "beneficiary": f"Concurrent{i}",
+                    "sender": f"Sender{i}",
+                }
+            )
             with lock:
                 results.append(r)
         except Exception as e:
@@ -254,7 +266,9 @@ def test_ml_engine_concurrent_train_and_predict(tmp_path):
 
     def predictor(i):
         try:
-            engine.predict({"amount": i * 200, "beneficiary": f"P{i}", "sender": f"Q{i}"})
+            engine.predict(
+                {"amount": i * 200, "beneficiary": f"P{i}", "sender": f"Q{i}"}
+            )
         except Exception as e:
             errors.append(("predict", i, e))
 

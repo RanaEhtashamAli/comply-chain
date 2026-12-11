@@ -5,9 +5,24 @@ End-to-end integration tests: scan → sign → audit → report pipeline.
 from complychain import GLBAAuditor, GLBAScanner, QuantumSafeSigner
 
 SAMPLE_TRANSACTIONS = [
-    {'amount': 5_000,  'beneficiary': 'Alice Corp', 'sender': 'Bob LLC',  'cross_border': False},
-    {'amount': 15_000, 'beneficiary': 'Carol Inc',  'sender': 'Dave & Co','cross_border': True},
-    {'amount': 500,    'beneficiary': 'Eve Trust',  'sender': 'Frank Ltd', 'cross_border': False},
+    {
+        "amount": 5_000,
+        "beneficiary": "Alice Corp",
+        "sender": "Bob LLC",
+        "cross_border": False,
+    },
+    {
+        "amount": 15_000,
+        "beneficiary": "Carol Inc",
+        "sender": "Dave & Co",
+        "cross_border": True,
+    },
+    {
+        "amount": 500,
+        "beneficiary": "Eve Trust",
+        "sender": "Frank Ltd",
+        "cross_border": False,
+    },
 ]
 
 
@@ -20,9 +35,9 @@ def test_full_pipeline(tmp_path):
 
     for tx in SAMPLE_TRANSACTIONS:
         result = scanner.scan(tx)
-        assert 'risk_score' in result
-        assert 'threat_flags' in result
-        assert 'sanctions_status' in result
+        assert "risk_score" in result
+        assert "threat_flags" in result
+        assert "sanctions_status" in result
 
         payload = str(tx).encode()
         sig = signer.sign(payload)
@@ -47,31 +62,33 @@ def test_audit_chain_integrity_across_transactions(tmp_path):
     for i in range(1, len(auditor.audit_log)):
         prev = auditor.audit_log[i - 1]
         curr = auditor.audit_log[i]
-        assert curr['prev_hash'] == prev['hash']
+        assert curr["prev_hash"] == prev["hash"]
 
 
 def test_scan_result_has_sanctions_status():
     """Every scan result must declare its sanctions verification status."""
     scanner = GLBAScanner()
-    result = scanner.scan({'amount': 1_000, 'beneficiary': 'Test', 'sender': 'Test2'})
-    assert 'sanctions_data_verified' in result
-    assert 'sanctions_status' in result
-    assert result['sanctions_status'] in ('verified', 'cached', 'fallback', 'test_mode')
+    result = scanner.scan({"amount": 1_000, "beneficiary": "Test", "sender": "Test2"})
+    assert "sanctions_data_verified" in result
+    assert "sanctions_status" in result
+    assert result["sanctions_status"] in ("verified", "cached", "fallback", "test_mode")
 
 
 def test_high_value_transaction_flags():
     """Transactions above CTR_THRESHOLD must be flagged."""
     scanner = GLBAScanner()
-    result = scanner.scan({'amount': 15_000, 'beneficiary': 'X', 'sender': 'Y'})
-    assert 'HIGH_VALUE_TRANSACTION' in result['threat_flags']
+    result = scanner.scan({"amount": 15_000, "beneficiary": "X", "sender": "Y"})
+    assert "HIGH_VALUE_TRANSACTION" in result["threat_flags"]
 
 
 def test_sanctioned_entity_flagged():
     """Transactions involving sanctioned entities must be caught."""
     scanner = GLBAScanner()
-    result = scanner.scan({'amount': 1_000, 'beneficiary': 'AL-QAIDA FUND', 'sender': 'Y'})
-    fincen = result['fincen_compliance']
-    assert fincen['sanctions_match'] is True
+    result = scanner.scan(
+        {"amount": 1_000, "beneficiary": "AL-QAIDA FUND", "sender": "Y"}
+    )
+    fincen = result["fincen_compliance"]
+    assert fincen["sanctions_match"] is True
 
 
 def test_key_persistence_and_reuse(tmp_path):

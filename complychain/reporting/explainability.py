@@ -51,15 +51,15 @@ _FLAG_META: dict[str, dict[str, str]] = {
 }
 
 _FLAG_TO_WEIGHT_KEY: dict[str, str] = {
-    "HIGH_VALUE_TRANSACTION":       "high_value_tx",
-    "CROSS_BORDER_TRANSFER":        "cross_border",
-    "WIRE_TRANSFER_MONITORING":     "wire_transfer",
-    "STRUCTURING_SUSPECTED":        "structuring",
-    "CURRENCY_TRANSACTION_REPORTING":"currency_transaction",
-    "ML_ANOMALY_DETECTED":          "high_value_tx",  # no dedicated key; approximate
-    "SANCTIONS_MATCH":              "sanctioned_entities",
-    "PEP_EXPOSURE":                 "pep_exposure",
-    "MISSING_DEVICE_ID":            "cross_border",   # approximate
+    "HIGH_VALUE_TRANSACTION": "high_value_tx",
+    "CROSS_BORDER_TRANSFER": "cross_border",
+    "WIRE_TRANSFER_MONITORING": "wire_transfer",
+    "STRUCTURING_SUSPECTED": "structuring",
+    "CURRENCY_TRANSACTION_REPORTING": "currency_transaction",
+    "ML_ANOMALY_DETECTED": "high_value_tx",  # no dedicated key; approximate
+    "SANCTIONS_MATCH": "sanctioned_entities",
+    "PEP_EXPOSURE": "pep_exposure",
+    "MISSING_DEVICE_ID": "cross_border",  # approximate
 }
 
 
@@ -67,7 +67,7 @@ _FLAG_TO_WEIGHT_KEY: dict[str, str] = {
 class ExplanationFactor:
     factor_name: str
     flag: str
-    contribution: float      # 0.0–1.0 share of total raw weight
+    contribution: float  # 0.0–1.0 share of total raw weight
     description: str
     evidence: dict[str, Any] = field(default_factory=dict)
     remediation: str = ""
@@ -140,14 +140,16 @@ class ExplanationEngine:
             meta = self._flag_meta(flag, fincen)
             evidence = self._extract_evidence(flag, tx_data, fincen)
 
-            factors.append(ExplanationFactor(
-                factor_name=flag.replace("_", " ").title(),
-                flag=flag,
-                contribution=raw_weight,  # normalise after totalling
-                description=meta.get("description", f"Flag: {flag}"),
-                evidence=evidence,
-                remediation=meta.get("remediation", ""),
-            ))
+            factors.append(
+                ExplanationFactor(
+                    factor_name=flag.replace("_", " ").title(),
+                    flag=flag,
+                    contribution=raw_weight,  # normalise after totalling
+                    description=meta.get("description", f"Flag: {flag}"),
+                    evidence=evidence,
+                    remediation=meta.get("remediation", ""),
+                )
+            )
 
         # Normalise contributions to 0–1
         if total_raw > 0:
@@ -182,7 +184,9 @@ class ExplanationEngine:
             return self._HIGH_VALUE_NON_CASH
         return _FLAG_META.get(flag, {})
 
-    def _extract_evidence(self, flag: str, tx_data: dict, fincen: dict) -> dict[str, Any]:
+    def _extract_evidence(
+        self, flag: str, tx_data: dict, fincen: dict
+    ) -> dict[str, Any]:
         amount = tx_data.get("amount", 0)
         evidence: dict[str, Any] = {"amount": amount}
         if flag == "HIGH_VALUE_TRANSACTION":
@@ -194,7 +198,9 @@ class ExplanationEngine:
             evidence["beneficiary"] = tx_data.get("beneficiary", "unknown")
             evidence["originator"] = tx_data.get("originator", "unknown")
         elif flag == "CROSS_BORDER_TRANSFER":
-            evidence["destination_country"] = tx_data.get("destination_country", "unknown")
+            evidence["destination_country"] = tx_data.get(
+                "destination_country", "unknown"
+            )
         return evidence
 
     def _build_narrative(
@@ -219,9 +225,7 @@ class ExplanationEngine:
             lines.append(f"Additional contributing factors: {secondary}.")
 
         if amount:
-            lines.append(
-                f"Transaction amount: ${amount:,.2f} ({tx_type})."
-            )
+            lines.append(f"Transaction amount: ${amount:,.2f} ({tx_type}).")
 
         return " ".join(lines)
 

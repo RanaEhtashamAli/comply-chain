@@ -85,6 +85,7 @@ def test_unsupported_format_raises():
 
 def test_export_event_json():
     from complychain.events import Event, EventType
+
     event = Event(EventType.THREAT_DETECTED, {"risk_score": 90})
     line = SIEMExporter().export_event(event, fmt="json")
     d = json.loads(line)
@@ -93,6 +94,7 @@ def test_export_event_json():
 
 def test_export_event_cef():
     from complychain.events import Event, EventType
+
     event = Event(EventType.THREAT_DETECTED, {"risk_score": 0})
     line = SIEMExporter().export_event(event, fmt="cef")
     assert "CEF:0|" in line
@@ -104,6 +106,7 @@ def test_event_risk_is_read_from_the_payload():
     formatters look, so a high-risk event exported at risk=0 severity=0.
     """
     from complychain.events import Event, EventType
+
     event = Event(EventType.THREAT_DETECTED, {"risk_score": 85})
 
     cef = SIEMExporter().export_event(event, fmt="cef")
@@ -119,6 +122,7 @@ def test_event_risk_is_read_from_the_payload():
 
 def test_event_detail_survives_cef_export():
     from complychain.events import Event, EventType
+
     event = Event(EventType.THREAT_DETECTED, {"risk_score": 85, "source": "ui"})
     line = SIEMExporter().export_event(event, fmt="cef")
     assert "source=ui" in line
@@ -127,6 +131,7 @@ def test_event_detail_survives_cef_export():
 
 def _glba_report():
     from complychain.regulations import GLBARegulation, InstitutionProfile
+
     return GLBARegulation().assess(InstitutionProfile(name="Test Bank"))
 
 
@@ -198,6 +203,7 @@ def test_compliant_assessment_is_a_success_in_json():
 def test_leef_omits_flags_when_there_are_none():
     """An empty flags= reads as 'scanned, nothing found' to a QRadar rule."""
     from complychain.events import Event, EventType
+
     line = SIEMExporter().export_event(Event(EventType.KEY_ROTATED, {}), fmt="leef")
     assert "flags=" not in line
 
@@ -208,7 +214,12 @@ def test_scan_anomaly_score_is_not_dropped():
 
 
 def test_zero_risk_cef_severity_zero():
-    result = {**_SCAN_RESULT, "risk_score": 0, "threat_flags": [], "fincen_compliance": {}}
+    result = {
+        **_SCAN_RESULT,
+        "risk_score": 0,
+        "threat_flags": [],
+        "fincen_compliance": {},
+    }
     line = SIEMExporter().export_scan_result(result, fmt="cef")
     # severity field is the 7th pipe-separated field
     parts = line.split("|")

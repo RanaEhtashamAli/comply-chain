@@ -14,6 +14,7 @@ try:
     @router.get("/health/detailed")
     def health_detailed():
         from ...verification import AuditChainVerifier, KeyVerifier, MFAVerifier
+
         return {
             "status": "ok",
             "version": "3.0.0",

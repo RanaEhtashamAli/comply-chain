@@ -1,4 +1,5 @@
 """Pydantic v2 request/response schemas for the ComplyChain REST API."""
+
 from typing import Any, Optional
 
 try:

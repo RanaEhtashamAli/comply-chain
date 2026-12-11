@@ -12,14 +12,16 @@ def isolated_audit_chain(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def patch_scanner_for_speed(monkeypatch):
     """Bypass all live sanctions API calls in every test."""
+
     def _fallback(self):
         self._sanction_cache = self._get_ofac_fallback_data()
         from complychain.threat_scanner import SanctionsVerificationStatus
+
         self._sanctions_status = SanctionsVerificationStatus.TEST_MODE
         return self._sanction_cache
 
-    monkeypatch.setattr(GLBAScanner, 'load_sanction_list', _fallback)
-    monkeypatch.setattr(GLBAScanner, '_load_ofac_sdn_list',   lambda self: set())
-    monkeypatch.setattr(GLBAScanner, '_load_fincen_bsa_data', lambda self, k: set())
-    monkeypatch.setattr(GLBAScanner, '_load_unsc_sanctions',  lambda self: set())
-    monkeypatch.setattr(GLBAScanner, '_load_uk_sanctions',    lambda self: set())
+    monkeypatch.setattr(GLBAScanner, "load_sanction_list", _fallback)
+    monkeypatch.setattr(GLBAScanner, "_load_ofac_sdn_list", lambda self: set())
+    monkeypatch.setattr(GLBAScanner, "_load_fincen_bsa_data", lambda self, k: set())
+    monkeypatch.setattr(GLBAScanner, "_load_unsc_sanctions", lambda self: set())
+    monkeypatch.setattr(GLBAScanner, "_load_uk_sanctions", lambda self: set())

@@ -14,8 +14,11 @@ runner = CliRunner()
 # generate-sar
 # ---------------------------------------------------------------------------
 
+
 def test_generate_sar_missing_scan_result():
-    result = runner.invoke(app, ["generate-sar", "--scan-result", "/nonexistent/path.json"])
+    result = runner.invoke(
+        app, ["generate-sar", "--scan-result", "/nonexistent/path.json"]
+    )
     assert result.exit_code != 0
 
 
@@ -32,12 +35,18 @@ def test_generate_sar_json_output(tmp_path):
     scan_file.write_text(json.dumps(scan))
     tx_file.write_text(json.dumps(tx))
 
-    result = runner.invoke(app, [
-        "generate-sar",
-        "--scan-result", str(scan_file),
-        "--transaction", str(tx_file),
-        "--output", str(out_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "generate-sar",
+            "--scan-result",
+            str(scan_file),
+            "--transaction",
+            str(tx_file),
+            "--output",
+            str(out_file),
+        ],
+    )
     assert result.exit_code == 0
     data = json.loads(out_file.read_text())
     assert "sar_id" in data
@@ -49,11 +58,16 @@ def test_generate_sar_xml_output(tmp_path):
     out_file = tmp_path / "sar.xml"
     scan_file.write_text(json.dumps(scan))
 
-    result = runner.invoke(app, [
-        "generate-sar",
-        "--scan-result", str(scan_file),
-        "--output", str(out_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "generate-sar",
+            "--scan-result",
+            str(scan_file),
+            "--output",
+            str(out_file),
+        ],
+    )
     assert result.exit_code == 0
     assert "EFilingBatchXML" in out_file.read_text()
 
@@ -64,11 +78,16 @@ def test_generate_sar_pdf_output(tmp_path):
     out_file = tmp_path / "sar.pdf"
     scan_file.write_text(json.dumps(scan))
 
-    result = runner.invoke(app, [
-        "generate-sar",
-        "--scan-result", str(scan_file),
-        "--output", str(out_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "generate-sar",
+            "--scan-result",
+            str(scan_file),
+            "--output",
+            str(out_file),
+        ],
+    )
     assert result.exit_code == 0
     assert out_file.read_bytes()[:4] == b"%PDF"
 
@@ -79,12 +98,18 @@ def test_generate_sar_custom_filing_type(tmp_path):
     out_file = tmp_path / "sar.json"
     scan_file.write_text(json.dumps(scan))
 
-    result = runner.invoke(app, [
-        "generate-sar",
-        "--scan-result", str(scan_file),
-        "--output", str(out_file),
-        "--filing-type", "CORRECT",
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "generate-sar",
+            "--scan-result",
+            str(scan_file),
+            "--output",
+            str(out_file),
+            "--filing-type",
+            "CORRECT",
+        ],
+    )
     assert result.exit_code == 0
     assert json.loads(out_file.read_text())["filing_type"] == "CORRECT"
 
@@ -93,8 +118,10 @@ def test_generate_sar_custom_filing_type(tmp_path):
 # serve
 # ---------------------------------------------------------------------------
 
+
 def test_serve_no_fastapi_exits_nonzero():
     import sys
+
     with patch.dict(sys.modules, {"uvicorn": None}):
         result = runner.invoke(app, ["serve", "--port", "9999"])
     assert result.exit_code != 0
@@ -103,6 +130,7 @@ def test_serve_no_fastapi_exits_nonzero():
 # ---------------------------------------------------------------------------
 # rules validate
 # ---------------------------------------------------------------------------
+
 
 def test_rules_validate_valid_file(tmp_path):
     rules = tmp_path / "rules.yaml"
@@ -141,6 +169,7 @@ rules:
 # monitor commands
 # ---------------------------------------------------------------------------
 
+
 def test_monitor_list():
     result = runner.invoke(app, ["monitor", "list"])
     assert result.exit_code == 0
@@ -152,13 +181,21 @@ def test_monitor_stop():
 
 
 def test_monitor_start_no_apscheduler():
-    with patch("complychain.monitoring.scheduler.MonitoringScheduler.start",
-               side_effect=ImportError("apscheduler not installed")):
-        result = runner.invoke(app, [
-            "monitor", "start",
-            "--regulation", "glba",
-            "--name", "Test Bank",
-        ])
+    with patch(
+        "complychain.monitoring.scheduler.MonitoringScheduler.start",
+        side_effect=ImportError("apscheduler not installed"),
+    ):
+        result = runner.invoke(
+            app,
+            [
+                "monitor",
+                "start",
+                "--regulation",
+                "glba",
+                "--name",
+                "Test Bank",
+            ],
+        )
     assert result.exit_code != 0
 
 
@@ -166,25 +203,35 @@ def test_monitor_start_no_apscheduler():
 # export-evidence
 # ---------------------------------------------------------------------------
 
+
 def test_export_evidence_creates_zip(tmp_path):
     out = tmp_path / "evidence.zip"
-    result = runner.invoke(app, [
-        "export-evidence",
-        "--output", str(out),
-        "--no-sign",
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "export-evidence",
+            "--output",
+            str(out),
+            "--no-sign",
+        ],
+    )
     assert result.exit_code == 0
     assert out.exists()
 
 
 def test_export_evidence_specific_regulation(tmp_path):
     out = tmp_path / "evidence.zip"
-    result = runner.invoke(app, [
-        "export-evidence",
-        "--output", str(out),
-        "--regulations", "glba",
-        "--no-sign",
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "export-evidence",
+            "--output",
+            str(out),
+            "--regulations",
+            "glba",
+            "--no-sign",
+        ],
+    )
     assert result.exit_code == 0
     assert out.exists()
 
@@ -192,6 +239,7 @@ def test_export_evidence_specific_regulation(tmp_path):
 # ---------------------------------------------------------------------------
 # key-rotation check
 # ---------------------------------------------------------------------------
+
 
 def test_key_rotation_check_runs():
     result = runner.invoke(app, ["key-rotation", "check"])
@@ -204,12 +252,18 @@ def test_key_rotation_check_runs():
 # key-rotation rotate
 # ---------------------------------------------------------------------------
 
+
 def test_key_rotation_rotate_dry_run(tmp_path):
-    result = runner.invoke(app, [
-        "key-rotation", "rotate",
-        "--dry-run",
-        "--backup-dir", str(tmp_path / "backups"),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "key-rotation",
+            "rotate",
+            "--dry-run",
+            "--backup-dir",
+            str(tmp_path / "backups"),
+        ],
+    )
     assert result.exit_code == 0
     assert "dry run" in result.output.lower() or "rotation" in result.output.lower()
 
@@ -218,11 +272,17 @@ def test_key_rotation_rotate_dry_run(tmp_path):
 # key-rotation history
 # ---------------------------------------------------------------------------
 
+
 def test_key_rotation_history_empty(tmp_path):
-    result = runner.invoke(app, [
-        "key-rotation", "history",
-        "--backup-dir", str(tmp_path / "no_backups"),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "key-rotation",
+            "history",
+            "--backup-dir",
+            str(tmp_path / "no_backups"),
+        ],
+    )
     assert result.exit_code == 0
     assert "no rotation" in result.output.lower() or "0" in result.output
 
@@ -238,7 +298,9 @@ def test_key_rotation_history_with_entries(tmp_path):
     }
     (entry / "rotation_manifest.json").write_text(json.dumps(manifest))
 
-    result = runner.invoke(app, ["key-rotation", "history", "--backup-dir", str(backup_dir)])
+    result = runner.invoke(
+        app, ["key-rotation", "history", "--backup-dir", str(backup_dir)]
+    )
     assert result.exit_code == 0
     assert "20260704_120000" in result.output
 
@@ -247,21 +309,34 @@ def test_key_rotation_history_with_entries(tmp_path):
 # regulations history and diff (previously uncovered)
 # ---------------------------------------------------------------------------
 
+
 def test_regulations_history_no_data():
-    result = runner.invoke(app, [
-        "regulations", "history",
-        "--regulation", "glba",
-        "--days", "1",
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "regulations",
+            "history",
+            "--regulation",
+            "glba",
+            "--days",
+            "1",
+        ],
+    )
     assert result.exit_code == 0
 
 
 def test_regulations_history_json_format():
-    result = runner.invoke(app, [
-        "regulations", "history",
-        "--regulation", "glba",
-        "--format", "json",
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "regulations",
+            "history",
+            "--regulation",
+            "glba",
+            "--format",
+            "json",
+        ],
+    )
     assert result.exit_code == 0
 
 

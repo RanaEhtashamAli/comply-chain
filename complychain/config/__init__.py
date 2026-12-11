@@ -39,7 +39,7 @@ class ConfigManager:
             "compliance": {
                 "mode": "strict",
                 "glba_sections": {
-                    "314.4(b)":    "Risk Assessment",
+                    "314.4(b)": "Risk Assessment",
                     "314.4(c)(1)": "Access Controls",
                     "314.4(c)(2)": "Data Inventory and Classification",
                     "314.4(c)(3)": "Data Encryption (FIPS 204 / ML-DSA)",
@@ -48,33 +48,29 @@ class ConfigManager:
                     "314.4(c)(6)": "Customer Information Disposal",
                     "314.4(c)(7)": "Change Management Procedures",
                     "314.4(c)(8)": "Audit Trails and Activity Monitoring",
-                    "314.4(d)":    "Testing and Monitoring",
-                    "314.4(e)":    "Employee Security Training",
-                    "314.4(f)":    "Vendor Management and Oversight",
-                    "314.4(h)":    "Incident Response Plan"
-                }
+                    "314.4(d)": "Testing and Monitoring",
+                    "314.4(e)": "Employee Security Training",
+                    "314.4(f)": "Vendor Management and Oversight",
+                    "314.4(h)": "Incident Response Plan",
+                },
             },
             "crypto": {
                 "algorithm": "Dilithium3",
                 "fallback_algorithm": "RSA-4096",
                 "key_size": 4096,
-                "quantum_safe_enabled": True
+                "quantum_safe_enabled": True,
             },
             "audit": {
                 "log_level": "INFO",
                 "retention_days": 365,
-                "encryption_enabled": True
+                "encryption_enabled": True,
             },
-            "scanner": {
-                "ml_enabled": True,
-                "threshold": 0.8,
-                "batch_size": 100
-            },
+            "scanner": {"ml_enabled": True, "threshold": 0.8, "batch_size": 100},
             "logging": {
                 "level": "INFO",
                 "file": None,
-                "quantum_backend_monitoring": True
-            }
+                "quantum_backend_monitoring": True,
+            },
         }
 
     def load_config(self, config_file: Optional[Path] = None) -> dict[str, Any]:
@@ -93,7 +89,7 @@ class ConfigManager:
                 Path("config.yaml"),
                 Path("~/.complychain/config.yaml").expanduser(),
                 Path("/etc/complychain/config.yaml"),
-                Path(__file__).parent.parent.parent / "config.yaml"
+                Path(__file__).parent.parent.parent / "config.yaml",
             ]
 
             for location in config_locations:
@@ -129,7 +125,7 @@ class ConfigManager:
         with self._lock:
             if self._config is None:
                 return default
-            keys = key.split('.')
+            keys = key.split(".")
             value = self._config
             try:
                 for k in keys:
@@ -146,7 +142,7 @@ class ConfigManager:
         with self._lock:
             if self._config is None:
                 self._load_default_config()
-            keys = key.split('.')
+            keys = key.split(".")
             config = self._config
             for k in keys[:-1]:
                 if k not in config or not isinstance(config[k], dict):
@@ -166,7 +162,7 @@ class ConfigManager:
 
         config_file.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(config_file, 'w') as f:
+        with open(config_file, "w") as f:
             yaml.dump(self._config, f, default_flow_style=False, indent=2)
 
     def reload(self):

@@ -47,24 +47,25 @@ try:
     # -----------------------------------------------------------------
 
     _GLBA_SECTIONS = [
-        ("§314.4(b)",    "Risk Assessment",                    "glba_engine"),
-        ("§314.4(c)(1)", "Access Controls",                    "threat_scanner"),
-        ("§314.4(c)(2)", "Data Inventory",                     "—"),
-        ("§314.4(c)(3)", "Data Encryption (FIPS 204)",         "crypto_engine"),
-        ("§314.4(c)(4)", "Secure Development Practices",       "pyproject.toml"),
-        ("§314.4(c)(5)", "Multi-Factor Authentication",        "—"),
-        ("§314.4(c)(6)", "Data Disposal",                      "—"),
-        ("§314.4(c)(7)", "Change Management",                  "—"),
-        ("§314.4(c)(8)", "Audit Trails & Activity Monitoring",  "audit_system"),
-        ("§314.4(d)",    "Testing and Monitoring",              "ml_engine"),
-        ("§314.4(e)",    "Employee Training",                   "—"),
-        ("§314.4(f)",    "Vendor Management",                   "—"),
-        ("§314.4(h)",    "Incident Response Plan",               "audit_system"),
+        ("§314.4(b)", "Risk Assessment", "glba_engine"),
+        ("§314.4(c)(1)", "Access Controls", "threat_scanner"),
+        ("§314.4(c)(2)", "Data Inventory", "—"),
+        ("§314.4(c)(3)", "Data Encryption (FIPS 204)", "crypto_engine"),
+        ("§314.4(c)(4)", "Secure Development Practices", "pyproject.toml"),
+        ("§314.4(c)(5)", "Multi-Factor Authentication", "—"),
+        ("§314.4(c)(6)", "Data Disposal", "—"),
+        ("§314.4(c)(7)", "Change Management", "—"),
+        ("§314.4(c)(8)", "Audit Trails & Activity Monitoring", "audit_system"),
+        ("§314.4(d)", "Testing and Monitoring", "ml_engine"),
+        ("§314.4(e)", "Employee Training", "—"),
+        ("§314.4(f)", "Vendor Management", "—"),
+        ("§314.4(h)", "Incident Response Plan", "audit_system"),
     ]
 
     @router.get("/compliance/show")
     def compliance_show():
         from ...config import get_config
+
         config = get_config()
         return [
             {
@@ -97,9 +98,15 @@ try:
             try:
                 engine = RuleEngine.load(tmp_path)
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}") from exc
+                raise HTTPException(
+                    status_code=400, detail=f"Could not parse YAML: {exc}"
+                ) from exc
             errors = engine.validate()
-            return {"valid": not errors, "rule_count": len(engine._rules), "errors": errors}
+            return {
+                "valid": not errors,
+                "rule_count": len(engine._rules),
+                "errors": errors,
+            }
         finally:
             tmp_path.unlink(missing_ok=True)
 
@@ -169,9 +176,13 @@ try:
         try:
             samples = json.loads(await training_data.read())
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid training_data JSON: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Invalid training_data JSON: {exc}"
+            ) from exc
         if not isinstance(samples, list):
-            raise HTTPException(status_code=400, detail="Training data must be a JSON array.")
+            raise HTTPException(
+                status_code=400, detail="Training data must be a JSON array."
+            )
 
         valid = GLBAScanner().validate_training_source(samples)
         return {
@@ -194,14 +205,18 @@ try:
         try:
             train_json = json.loads(await training_data.read())
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid training_data JSON: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Invalid training_data JSON: {exc}"
+            ) from exc
 
         val_json = None
         if validation_data is not None:
             try:
                 val_json = json.loads(await validation_data.read())
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Invalid validation_data JSON: {exc}") from exc
+                raise HTTPException(
+                    status_code=400, detail=f"Invalid validation_data JSON: {exc}"
+                ) from exc
 
         ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
         # Was a bare relative Path("models"), which resolved against the process
@@ -219,7 +234,9 @@ try:
             engine = MLEngine(model_path=model_path)
             metrics = engine.train(train_json, val_json)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Training failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Training failed: {exc}"
+            ) from exc
 
         return {"metrics": metrics, "model_path": str(model_path)}
 

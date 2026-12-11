@@ -97,7 +97,9 @@ def test_common_beneficiary_detected():
     g = AMLGraph()
     for i in range(6):
         g.add_transaction(_tx(f"src_{i}", "carol", 1000))
-    patterns = [p for p in g.detect_patterns() if p.pattern_type == "COMMON_BENEFICIARY"]
+    patterns = [
+        p for p in g.detect_patterns() if p.pattern_type == "COMMON_BENEFICIARY"
+    ]
     assert len(patterns) > 0
 
 
@@ -105,7 +107,9 @@ def test_common_beneficiary_entities_include_beneficiary():
     g = AMLGraph()
     for i in range(6):
         g.add_transaction(_tx(f"src_{i}", "carol", 1000))
-    patterns = [p for p in g.detect_patterns() if p.pattern_type == "COMMON_BENEFICIARY"]
+    patterns = [
+        p for p in g.detect_patterns() if p.pattern_type == "COMMON_BENEFICIARY"
+    ]
     assert any("carol" in p.entities for p in patterns)
 
 

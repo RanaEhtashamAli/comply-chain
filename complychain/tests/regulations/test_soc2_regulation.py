@@ -10,12 +10,15 @@ from complychain.regulations.base import ComplianceStatus, InstitutionProfile
 from complychain.regulations.soc2 import SOC2Regulation
 
 _SAAS = InstitutionProfile(name="Acme SaaS", jurisdiction="US", entity_type="saas")
-_NON_SOC2 = InstitutionProfile(name="Non-entity", jurisdiction="US", entity_type="retail")
+_NON_SOC2 = InstitutionProfile(
+    name="Non-entity", jurisdiction="US", entity_type="retail"
+)
 
 
 # ---------------------------------------------------------------------------
 # Metadata and applicability
 # ---------------------------------------------------------------------------
+
 
 def test_regulation_metadata():
     reg = SOC2Regulation()
@@ -24,9 +27,16 @@ def test_regulation_metadata():
     assert reg.version == "2017"
 
 
-@pytest.mark.parametrize("entity_type", [
-    "fintech", "bank", "credit_union", "payment_processor", "saas",
-])
+@pytest.mark.parametrize(
+    "entity_type",
+    [
+        "fintech",
+        "bank",
+        "credit_union",
+        "payment_processor",
+        "saas",
+    ],
+)
 def test_applicable_soc2_entity_types(entity_type):
     profile = InstitutionProfile(name="X", jurisdiction="US", entity_type=entity_type)
     assert SOC2Regulation().is_applicable(profile) is True
@@ -45,6 +55,7 @@ def test_not_applicable_report():
 # ---------------------------------------------------------------------------
 # CC4 — Monitoring: ML model + audit chain (ACTIVE)
 # ---------------------------------------------------------------------------
+
 
 def test_cc4_compliant_with_model_and_audit(tmp_path, monkeypatch):
     model_dir = tmp_path / "models"
@@ -70,20 +81,24 @@ def test_cc4_non_compliant_neither(tmp_path, monkeypatch):
 # CC6 — Access Controls: keystore + MFA (ACTIVE)
 # ---------------------------------------------------------------------------
 
+
 def _write_real_keys(key_dir):
     """Generate a real ML-DSA-65 key pair into key_dir for deep verification tests."""
     import json
     from datetime import datetime
 
     from complychain.crypto_engine import QuantumSafeSigner
+
     key_dir.mkdir(exist_ok=True)
     signer = QuantumSafeSigner()
     signer.generate_keys()
     (key_dir / "public_key_ml-dsa-65.pem").write_text(signer.export_public_key_pem())
     (key_dir / "private_key_ml-dsa-65.pem").write_text(signer.export_private_key_pem())
-    (key_dir / "keystore.json").write_text(json.dumps(
-        {"algorithm": "ML-DSA-65", "created_at": datetime.utcnow().isoformat()}
-    ))
+    (key_dir / "keystore.json").write_text(
+        json.dumps(
+            {"algorithm": "ML-DSA-65", "created_at": datetime.utcnow().isoformat()}
+        )
+    )
 
 
 def _write_valid_mfa_store(mfa_dir):
@@ -91,10 +106,11 @@ def _write_valid_mfa_store(mfa_dir):
     import json
 
     import pyotp
+
     mfa_dir.mkdir(exist_ok=True)
-    (mfa_dir / "mfa_secrets.json").write_text(json.dumps([
-        {"user_id": "alice", "secret": pyotp.random_base32()}
-    ]))
+    (mfa_dir / "mfa_secrets.json").write_text(
+        json.dumps([{"user_id": "alice", "secret": pyotp.random_base32()}])
+    )
 
 
 def test_cc6_compliant(tmp_path, monkeypatch):
@@ -120,8 +136,10 @@ def test_cc6_non_compliant_nothing_configured(tmp_path, monkeypatch):
 # CC7 — System Operations: audit chain entries (ACTIVE)
 # ---------------------------------------------------------------------------
 
+
 def test_cc7_compliant_with_entries(tmp_path, monkeypatch):
     from complychain.audit_system import GLBAAuditor
+
     audit_dir = tmp_path / "audit"
     audit_dir.mkdir()
     auditor = GLBAAuditor(chain_dir=audit_dir)
@@ -143,6 +161,7 @@ def test_cc7_partial_no_audit_file(tmp_path, monkeypatch):
 # CC1 — training date
 # ---------------------------------------------------------------------------
 
+
 def test_cc1_compliant_recent_training(monkeypatch):
     recent = (date.today() - timedelta(days=100)).isoformat()
     monkeypatch.setenv("COMPLYCHAIN_TRAINING_LAST_DATE", recent)
@@ -160,6 +179,7 @@ def test_cc1_non_compliant_no_date(monkeypatch):
 # Report structure
 # ---------------------------------------------------------------------------
 
+
 def test_assess_returns_9_controls():
     r = SOC2Regulation().assess(_SAAS)
     assert len(r.controls) == 9
@@ -176,6 +196,7 @@ def test_assess_report_to_dict_roundtrip():
 # CC1 — stale training (PARTIAL branch)
 # ---------------------------------------------------------------------------
 
+
 def test_cc1_partial_stale_training(monkeypatch):
     stale = (date.today() - timedelta(days=400)).isoformat()
     monkeypatch.setenv("COMPLYCHAIN_TRAINING_LAST_DATE", stale)
@@ -186,6 +207,7 @@ def test_cc1_partial_stale_training(monkeypatch):
 # ---------------------------------------------------------------------------
 # CC2 — data inventory (COMPLIANT and PARTIAL)
 # ---------------------------------------------------------------------------
+
 
 def test_cc2_compliant_file_exists(tmp_path, monkeypatch):
     inv = tmp_path / "inventory.csv"
@@ -205,6 +227,7 @@ def test_cc2_partial_env_set_file_missing(tmp_path, monkeypatch):
 # CC3 — risk assessment (COMPLIANT and PARTIAL)
 # ---------------------------------------------------------------------------
 
+
 def test_cc3_compliant_recent_date(monkeypatch):
     recent = (date.today() - timedelta(days=30)).isoformat()
     monkeypatch.setenv("COMPLYCHAIN_RISK_ASSESSMENT_DATE", recent)
@@ -223,6 +246,7 @@ def test_cc3_partial_stale_date(monkeypatch):
 # CC5 — access controls (COMPLIANT branch)
 # ---------------------------------------------------------------------------
 
+
 def test_cc5_compliant(monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_ACCESS_CONTROLS_ENABLED", "true")
     r = SOC2Regulation().assess(_SAAS)
@@ -232,6 +256,7 @@ def test_cc5_compliant(monkeypatch):
 # ---------------------------------------------------------------------------
 # CC6 — PARTIAL: only MFA missing (keystore present, MFA disabled)
 # ---------------------------------------------------------------------------
+
 
 def test_cc6_partial_keystore_ok_mfa_missing(tmp_path, monkeypatch):
     key_dir = tmp_path / "keys"
@@ -246,6 +271,7 @@ def test_cc6_partial_keystore_ok_mfa_missing(tmp_path, monkeypatch):
 # CC7 — corrupted audit chain triggers OSError/JSONDecodeError path
 # ---------------------------------------------------------------------------
 
+
 def test_cc7_partial_corrupted_json(tmp_path, monkeypatch):
     audit_dir = tmp_path / "audit"
     audit_dir.mkdir()
@@ -258,6 +284,7 @@ def test_cc7_partial_corrupted_json(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # CC8 — change log (COMPLIANT and PARTIAL)
 # ---------------------------------------------------------------------------
+
 
 def test_cc8_compliant_file_exists(tmp_path, monkeypatch):
     log = tmp_path / "changes.log"
@@ -277,6 +304,7 @@ def test_cc8_partial_env_set_file_missing(tmp_path, monkeypatch):
 # CC9 — vendor risk (COMPLIANT via contracts path + VendorManager PARTIAL)
 # ---------------------------------------------------------------------------
 
+
 def test_cc9_compliant_contracts_path(tmp_path, monkeypatch):
     contracts = tmp_path / "contracts.pdf"
     contracts.write_text("contracts")
@@ -291,6 +319,7 @@ def test_cc9_compliant_via_vendor_manager(tmp_path, monkeypatch):
     mock_vm = MagicMock()
     mock_vm.is_compliant.return_value = True
     import complychain.compliance.vendor_management as _vm_mod
+
     with patch.object(_vm_mod, "VendorManager", return_value=mock_vm):
         r = SOC2Regulation().assess(_SAAS)
     assert r.controls["CC9"].status == ComplianceStatus.COMPLIANT
@@ -304,6 +333,7 @@ def test_cc9_partial_overdue_vendors(tmp_path, monkeypatch):
     mock_vm.list_vendors.return_value = ["vendor_a"]
     mock_vm.get_overdue_assessments.return_value = ["vendor_a"]
     import complychain.compliance.vendor_management as _vm_mod
+
     with patch.object(_vm_mod, "VendorManager", return_value=mock_vm):
         r = SOC2Regulation().assess(_SAAS)
     assert r.controls["CC9"].status == ComplianceStatus.PARTIAL

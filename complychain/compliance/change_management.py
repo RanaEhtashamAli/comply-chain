@@ -29,7 +29,9 @@ class ChangeRecord:
         after: Optional[Any] = None,
         ticket_id: Optional[str] = None,
     ):
-        self.change_type = change_type   # 'config' | 'deploy' | 'key_rotation' | 'policy'
+        self.change_type = (
+            change_type  # 'config' | 'deploy' | 'key_rotation' | 'policy'
+        )
         self.component = component
         self.description = description
         self.changed_by = changed_by
@@ -41,15 +43,15 @@ class ChangeRecord:
 
     def to_dict(self) -> dict:
         return {
-            'change_type': self.change_type,
-            'component': self.component,
-            'description': self.description,
-            'changed_by': self.changed_by,
-            'before': self.before,
-            'after': self.after,
-            'ticket_id': self.ticket_id,
-            'timestamp': self.timestamp,
-            'hostname': self.hostname,
+            "change_type": self.change_type,
+            "component": self.component,
+            "description": self.description,
+            "changed_by": self.changed_by,
+            "before": self.before,
+            "after": self.after,
+            "ticket_id": self.ticket_id,
+            "timestamp": self.timestamp,
+            "hostname": self.hostname,
         }
 
 
@@ -67,15 +69,17 @@ class ChangeManager:
         log_dir: Directory for the local change log JSON file.
     """
 
-    LOG_FILENAME = 'change_log.json'
+    LOG_FILENAME = "change_log.json"
 
     def __init__(self, auditor=None, log_dir: Optional[Path] = None):
         self._auditor = auditor
         # Path('') is Path('.'), which is truthy, so this `or` never fell
         # through and the change log landed in the working directory. See
         # audit_system.py, where the same defect lost the audit chain.
-        _env_dir = os.environ.get('COMPLYCHAIN_CHANGE_LOG_DIR', '').strip()
-        default_dir = Path(_env_dir) if _env_dir else Path.home() / '.complychain' / 'changes'
+        _env_dir = os.environ.get("COMPLYCHAIN_CHANGE_LOG_DIR", "").strip()
+        default_dir = (
+            Path(_env_dir) if _env_dir else Path.home() / ".complychain" / "changes"
+        )
         self._log_dir = Path(log_dir) if log_dir else default_dir
         self._log_file = self._log_dir / self.LOG_FILENAME
         self._records: list[dict] = []
@@ -110,11 +114,13 @@ class ChangeManager:
             ticket_id=ticket_id,
         )
         change_id = f"{record.timestamp}_{component}"
-        entry = {'change_id': change_id, **record.to_dict()}
+        entry = {"change_id": change_id, **record.to_dict()}
         self._records.append(entry)
         self._save()
         self._audit(entry)
-        logger.info(f"Change recorded [{change_type}] {component}: {description} (by {changed_by})")
+        logger.info(
+            f"Change recorded [{change_type}] {component}: {description} (by {changed_by})"
+        )
         return change_id
 
     def record_config_change(
@@ -127,7 +133,7 @@ class ChangeManager:
     ) -> str:
         """Convenience wrapper for configuration changes."""
         return self.record(
-            change_type='config',
+            change_type="config",
             component=key,
             description=f"Config key '{key}' changed",
             changed_by=changed_by,
@@ -136,10 +142,12 @@ class ChangeManager:
             ticket_id=ticket_id,
         )
 
-    def record_key_rotation(self, algorithm: str, changed_by: str, ticket_id: Optional[str] = None) -> str:
+    def record_key_rotation(
+        self, algorithm: str, changed_by: str, ticket_id: Optional[str] = None
+    ) -> str:
         """Convenience wrapper for cryptographic key rotation events."""
         return self.record(
-            change_type='key_rotation',
+            change_type="key_rotation",
             component=f"crypto:{algorithm}",
             description=f"{algorithm} key rotated",
             changed_by=changed_by,
@@ -156,7 +164,7 @@ class ChangeManager:
 
     def get_by_component(self, component: str) -> list[dict]:
         """Return all changes for a specific component."""
-        return [r for r in self._records if r.get('component') == component]
+        return [r for r in self._records if r.get("component") == component]
 
     # ------------------------------------------------------------------
     # Persistence
@@ -182,7 +190,7 @@ class ChangeManager:
         try:
             self._auditor.log_transaction(
                 tx_data=entry,
-                signature=b'change_management_event',
+                signature=b"change_management_event",
             )
         except Exception as e:
             logger.warning(f"Could not log change event to audit chain: {e}")

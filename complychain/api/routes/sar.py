@@ -1,4 +1,5 @@
 """Suspicious Activity Report (SAR) generation endpoint."""
+
 from typing import Any
 
 try:
@@ -31,10 +32,13 @@ try:
             )
 
         from ...reporting import SARGenerator
+
         try:
             sar = SARGenerator().generate(req.scan_result, req.tx_data, req.filing_type)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"SAR generation failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"SAR generation failed: {exc}"
+            ) from exc
 
         if fmt == "pdf":
             content = sar.to_pdf()
@@ -42,12 +46,15 @@ try:
             content = sar.to_xml().encode("utf-8")
         else:
             import json
+
             content = json.dumps(sar.to_dict(), indent=2, default=str).encode("utf-8")
 
         return Response(
             content=content,
             media_type=_MEDIA_TYPES[fmt],
-            headers={"Content-Disposition": f'attachment; filename="sar_{sar.sar_id}.{fmt}"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="sar_{sar.sar_id}.{fmt}"'
+            },
         )
 
 except ImportError:

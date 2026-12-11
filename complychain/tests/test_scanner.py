@@ -9,6 +9,7 @@ from complychain.threat_scanner import (
 # Basic scan
 # ---------------------------------------------------------------------------
 
+
 def test_scan_basic():
     scanner = GLBAScanner()
     tx_data = {"amount": 1000, "currency": "USD", "sender": "A", "receiver": "B"}
@@ -56,27 +57,32 @@ def test_scan_cash_currency_transaction():
 
 def test_scan_structuring_suspected():
     scanner = GLBAScanner()
-    result = scanner.scan({
-        "amount": 5000,
-        "transaction_count": 5,
-    })
+    result = scanner.scan(
+        {
+            "amount": 5000,
+            "transaction_count": 5,
+        }
+    )
     assert "STRUCTURING_SUSPECTED" in result["threat_flags"]
 
 
 def test_scan_risk_score_capped_at_100():
     scanner = GLBAScanner()
-    result = scanner.scan({
-        "amount": 15000,
-        "cross_border": True,
-        "currency_type": "CASH",
-        "transaction_count": 5,
-    })
+    result = scanner.scan(
+        {
+            "amount": 15000,
+            "cross_border": True,
+            "currency_type": "CASH",
+            "transaction_count": 5,
+        }
+    )
     assert result["risk_score"] <= 100
 
 
 # ---------------------------------------------------------------------------
 # sanction_cache property
 # ---------------------------------------------------------------------------
+
 
 def test_sanction_cache_getter():
     scanner = GLBAScanner()
@@ -94,40 +100,49 @@ def test_sanction_cache_setter():
 # FinCEN compliance checks
 # ---------------------------------------------------------------------------
 
+
 def test_check_fincen_compliance_cash_ctr():
     scanner = GLBAScanner()
-    result = scanner.check_fincen_compliance({
-        "amount": 12000,
-        "currency_type": "CASH",
-    })
+    result = scanner.check_fincen_compliance(
+        {
+            "amount": 12000,
+            "currency_type": "CASH",
+        }
+    )
     assert result["ctr_required"] is True
 
 
 def test_check_fincen_compliance_sar():
     scanner = GLBAScanner()
-    result = scanner.check_fincen_compliance({
-        "amount": 6000,
-        "risk_flags": ["STRUCTURING_SUSPECTED"],
-    })
+    result = scanner.check_fincen_compliance(
+        {
+            "amount": 6000,
+            "risk_flags": ["STRUCTURING_SUSPECTED"],
+        }
+    )
     assert result["sar_required"] is True
 
 
 def test_check_fincen_compliance_wire_monitoring():
     scanner = GLBAScanner()
-    result = scanner.check_fincen_compliance({
-        "amount": 5000,
-        "transfer_type": "WIRE",
-    })
+    result = scanner.check_fincen_compliance(
+        {
+            "amount": 5000,
+            "transfer_type": "WIRE",
+        }
+    )
     assert result["wire_monitoring"] is True
 
 
 def test_check_fincen_compliance_structuring_detected():
     scanner = GLBAScanner()
-    result = scanner.check_fincen_compliance({
-        "amount": 5000,
-        "transaction_count": 5,
-        "time_period_hours": 12,
-    })
+    result = scanner.check_fincen_compliance(
+        {
+            "amount": 5000,
+            "transaction_count": 5,
+            "time_period_hours": 12,
+        }
+    )
     assert result["structuring_detected"] is True
 
 
@@ -142,6 +157,7 @@ def test_check_fincen_compliance_clean():
 # ---------------------------------------------------------------------------
 # validate_training_source
 # ---------------------------------------------------------------------------
+
 
 def test_validate_training_source_valid():
     scanner = GLBAScanner()
@@ -188,14 +204,30 @@ def test_validate_training_source_zero_min_amount():
 # train_model — basic IsolationForest path
 # ---------------------------------------------------------------------------
 
+
 def test_train_model_basic_path(monkeypatch):
     scanner = GLBAScanner()
     monkeypatch.setattr(scanner, "_ml_engine", None)
     monkeypatch.setattr(scanner, "_use_advanced_ml", False)
     samples = [
-        {"amount": 1000, "beneficiary": "Alice", "sender": "Bob", "cross_border": False},
-        {"amount": 2000, "beneficiary": "Carol", "sender": "Dave", "cross_border": True},
-        {"amount": 3000, "beneficiary": "Eve",   "sender": "Frank", "cross_border": False},
+        {
+            "amount": 1000,
+            "beneficiary": "Alice",
+            "sender": "Bob",
+            "cross_border": False,
+        },
+        {
+            "amount": 2000,
+            "beneficiary": "Carol",
+            "sender": "Dave",
+            "cross_border": True,
+        },
+        {
+            "amount": 3000,
+            "beneficiary": "Eve",
+            "sender": "Frank",
+            "cross_border": False,
+        },
     ]
     scanner.train_model(samples)
     assert scanner._basic_trained is True
@@ -219,12 +251,18 @@ def test_train_model_rejects_untrusted_source():
 # _run_ml_detection with basic trained model
 # ---------------------------------------------------------------------------
 
+
 def test_run_ml_detection_basic_model(monkeypatch):
     scanner = GLBAScanner()
     monkeypatch.setattr(scanner, "_ml_engine", None)
     monkeypatch.setattr(scanner, "_use_advanced_ml", False)
     samples = [
-        {"amount": 1000 * i, "beneficiary": f"B{i}", "sender": f"S{i}", "cross_border": False}
+        {
+            "amount": 1000 * i,
+            "beneficiary": f"B{i}",
+            "sender": f"S{i}",
+            "cross_border": False,
+        }
         for i in range(1, 6)
     ]
     scanner.train_model(samples)
@@ -235,6 +273,7 @@ def test_run_ml_detection_basic_model(monkeypatch):
 # ---------------------------------------------------------------------------
 # Fallback data methods
 # ---------------------------------------------------------------------------
+
 
 def test_get_ofac_fallback_data():
     scanner = GLBAScanner()
@@ -266,6 +305,7 @@ def test_get_uk_fallback_data():
 # _get_compliance_requirements
 # ---------------------------------------------------------------------------
 
+
 def test_compliance_requirements_high_value():
     scanner = GLBAScanner()
     reqs = scanner._get_compliance_requirements({"amount": 15000})
@@ -274,33 +314,33 @@ def test_compliance_requirements_high_value():
 
 def test_compliance_requirements_device_fingerprint():
     scanner = GLBAScanner()
-    reqs = scanner._get_compliance_requirements({
-        "amount": 100, "device_fingerprint": "fp123"
-    })
+    reqs = scanner._get_compliance_requirements(
+        {"amount": 100, "device_fingerprint": "fp123"}
+    )
     assert "GLBA_314_4_c_1_DEVICE_ACCESS_CONTROL" in reqs
 
 
 def test_compliance_requirements_wire():
     scanner = GLBAScanner()
-    reqs = scanner._get_compliance_requirements({
-        "amount": 5000, "transfer_type": "WIRE"
-    })
+    reqs = scanner._get_compliance_requirements(
+        {"amount": 5000, "transfer_type": "WIRE"}
+    )
     assert "FINCEN_WIRE_MONITORING" in reqs
 
 
 def test_compliance_requirements_ctr():
     scanner = GLBAScanner()
-    reqs = scanner._get_compliance_requirements({
-        "amount": 12000, "currency_type": "CASH"
-    })
+    reqs = scanner._get_compliance_requirements(
+        {"amount": 12000, "currency_type": "CASH"}
+    )
     assert "FINCEN_CTR_REQUIRED" in reqs
 
 
 def test_compliance_requirements_sanctions_match():
     scanner = GLBAScanner()
-    reqs = scanner._get_compliance_requirements({
-        "amount": 100, "beneficiary": "AL-QAIDA ENTITY"
-    })
+    reqs = scanner._get_compliance_requirements(
+        {"amount": 100, "beneficiary": "AL-QAIDA ENTITY"}
+    )
     assert "OFAC_SANCTIONS_SCREENING" in reqs
 
 
@@ -308,19 +348,25 @@ def test_compliance_requirements_sanctions_match():
 # _check_sanctions_match
 # ---------------------------------------------------------------------------
 
+
 def test_sanctions_match_known_entity():
     scanner = GLBAScanner()
-    assert scanner._check_sanctions_match({"beneficiary": "AL-QAIDA NETWORK", "sender": "clean"})
+    assert scanner._check_sanctions_match(
+        {"beneficiary": "AL-QAIDA NETWORK", "sender": "clean"}
+    )
 
 
 def test_sanctions_no_match():
     scanner = GLBAScanner()
-    assert not scanner._check_sanctions_match({"beneficiary": "John Smith", "sender": "Jane Doe"})
+    assert not scanner._check_sanctions_match(
+        {"beneficiary": "John Smith", "sender": "Jane Doe"}
+    )
 
 
 # ---------------------------------------------------------------------------
 # ML anomaly path in scan() — lines 187-188
 # ---------------------------------------------------------------------------
+
 
 def test_scan_ml_anomaly_detected_flag(monkeypatch):
     """Lines 187-188: ML_ANOMALY_DETECTED flag added when _run_ml_detection returns True."""
@@ -335,16 +381,20 @@ def test_scan_ml_anomaly_detected_flag(monkeypatch):
 # _run_ml_detection error and untrained paths — lines 212-213, 232
 # ---------------------------------------------------------------------------
 
+
 def test_run_ml_detection_advanced_ml_exception(monkeypatch):
     """Lines 212-213: exception from MLEngine.predict() is silently caught; falls through."""
     from unittest.mock import MagicMock
+
     scanner = GLBAScanner()
     broken_ml = MagicMock()
     broken_ml.predict.side_effect = RuntimeError("predict failed")
     monkeypatch.setattr(scanner, "_ml_engine", broken_ml)
     monkeypatch.setattr(scanner, "_use_advanced_ml", True)
     monkeypatch.setattr(scanner, "_basic_trained", False)
-    result = scanner._run_ml_detection({"amount": 100, "beneficiary": "B", "sender": "S"})
+    result = scanner._run_ml_detection(
+        {"amount": 100, "beneficiary": "B", "sender": "S"}
+    )
     assert result is False
 
 
@@ -362,6 +412,7 @@ def test_run_ml_detection_no_model_returns_false(monkeypatch):
 # validate_training_source test_mode empty-cache path — lines 491-493
 # ---------------------------------------------------------------------------
 
+
 def test_validate_training_source_test_mode_empty_cache():
     """Lines 491-493: test_mode=True with empty cache loads OFAC fallback in-place."""
     scanner = GLBAScanner()
@@ -373,6 +424,7 @@ def test_validate_training_source_test_mode_empty_cache():
     result = scanner.validate_training_source(samples)
     assert isinstance(result, bool)
     assert len(scanner._sanction_cache) > 0
+
 
 def test_receiver_is_read_as_beneficiary():
     """
@@ -388,6 +440,7 @@ def test_receiver_is_read_as_beneficiary():
 
 def test_an_explicit_beneficiary_is_not_overwritten_by_receiver():
     from complychain.threat_scanner import _normalise_tx_fields
+
     out = _normalise_tx_fields({"receiver": "alias", "beneficiary": "explicit"})
     assert out["beneficiary"] == "explicit"
 

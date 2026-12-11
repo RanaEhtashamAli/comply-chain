@@ -1,4 +1,5 @@
 """Audit chain status, compliance report, and evidence export endpoints."""
+
 from typing import Optional
 
 try:
@@ -16,6 +17,7 @@ try:
     @router.get("/status")
     def audit_status():
         from ...verification import AuditChainVerifier
+
         result = AuditChainVerifier().verify()
         return result.to_dict()
 
@@ -23,6 +25,7 @@ try:
     def audit_coverage():
         """GLBAAuditor.calculate_coverage / calculate_merkle_root, previously uncallable."""
         from ...audit_system import GLBAAuditor
+
         auditor = GLBAAuditor()
         return {
             "coverage": auditor.calculate_coverage(),
@@ -34,12 +37,16 @@ try:
     def audit_chain():
         import os
         from pathlib import Path
-        audit_dir = Path(os.environ.get(
-            "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
-        ))
+
+        audit_dir = Path(
+            os.environ.get(
+                "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
+            )
+        )
         # read_chain prefers the append-only log; the audit_chain.json
         # snapshot is only refreshed on flush and is routinely stale.
         from ...audit_system import chain_exists, read_chain
+
         if not chain_exists(audit_dir):
             return {"entries": []}
         try:
@@ -50,14 +57,19 @@ try:
     @router.get("/report")
     def audit_report(report_type: str):
         from ...audit_system import GLBAAuditor
+
         try:
             pdf_bytes = GLBAAuditor().generate_report(report_type)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Report generation failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"Report generation failed: {exc}"
+            ) from exc
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="glba_{report_type}_report.pdf"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="glba_{report_type}_report.pdf"'
+            },
         )
 
     @router.post("/evidence")
@@ -78,7 +90,9 @@ try:
                 )
                 content = result_path.read_bytes()
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Evidence export failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"Evidence export failed: {exc}"
+            ) from exc
 
         # Surface signing outcome in headers. The body is a ZIP, so a browser
         # client would otherwise have to unpack it just to discover that the
@@ -91,16 +105,18 @@ try:
         try:
             with zipfile.ZipFile(io.BytesIO(content)) as zf:
                 manifest = json.loads(zf.read("manifest.json"))
-            headers["X-ComplyChain-Signed"] = "true" if manifest.get("signed") else "false"
+            headers["X-ComplyChain-Signed"] = (
+                "true" if manifest.get("signed") else "false"
+            )
             if manifest.get("signing_error"):
                 # HTTP header values are latin-1; the reason text may contain
                 # characters outside it (an em dash, say), which would otherwise
                 # raise while building the response and turn a successful export
                 # into a 500.
                 reason = str(manifest["signing_error"])[:400]
-                headers["X-ComplyChain-Signing-Error"] = (
-                    reason.encode("latin-1", "replace").decode("latin-1")
-                )
+                headers["X-ComplyChain-Signing-Error"] = reason.encode(
+                    "latin-1", "replace"
+                ).decode("latin-1")
         except Exception:
             # Reporting the signing state is a convenience; never fail the export
             # over it.

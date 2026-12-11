@@ -18,6 +18,7 @@ class ComplianceStatus(Enum):
     Intentionally distinct from complychain.compliance.glba_engine.ComplianceStatus
     to avoid coupling. GLBARegulation maps between the two.
     """
+
     COMPLIANT = "COMPLIANT"
     NON_COMPLIANT = "NON_COMPLIANT"
     PARTIAL = "PARTIAL"
@@ -28,6 +29,7 @@ class ComplianceStatus(Enum):
 @dataclass
 class InstitutionProfile:
     """Describes the regulated entity so each regulation can filter applicability."""
+
     name: str
     jurisdiction: str = "US"
     entity_type: str = "fintech"
@@ -40,6 +42,7 @@ class InstitutionProfile:
 @dataclass
 class ControlResult:
     """Result of assessing a single compliance control."""
+
     control_id: str
     title: str
     status: ComplianceStatus
@@ -50,6 +53,7 @@ class ControlResult:
 @dataclass
 class RegulationReport:
     """Full compliance report for one regulation."""
+
     regulation_id: str
     regulation_name: str
     institution_name: str
@@ -123,9 +127,15 @@ class BaseRegulation(ABC):
         controls: dict[str, ControlResult],
     ) -> RegulationReport:
         """Build a RegulationReport from a completed controls dict."""
-        compliant = sum(1 for c in controls.values() if c.status == ComplianceStatus.COMPLIANT)
-        partial   = sum(1 for c in controls.values() if c.status == ComplianceStatus.PARTIAL)
-        non_compl = sum(1 for c in controls.values() if c.status == ComplianceStatus.NON_COMPLIANT)
+        compliant = sum(
+            1 for c in controls.values() if c.status == ComplianceStatus.COMPLIANT
+        )
+        partial = sum(
+            1 for c in controls.values() if c.status == ComplianceStatus.PARTIAL
+        )
+        non_compl = sum(
+            1 for c in controls.values() if c.status == ComplianceStatus.NON_COMPLIANT
+        )
         total = len(controls)
 
         risk_score = (non_compl + 0.5 * partial) / total if total else 0.0
@@ -156,7 +166,9 @@ class BaseRegulation(ABC):
             applicable=True,
         )
 
-    def _make_non_applicable_report(self, profile: InstitutionProfile) -> RegulationReport:
+    def _make_non_applicable_report(
+        self, profile: InstitutionProfile
+    ) -> RegulationReport:
         return RegulationReport(
             regulation_id=self.regulation_id,
             regulation_name=self.regulation_name,
@@ -173,6 +185,7 @@ class BaseRegulation(ABC):
     def _days_since(env_var: str) -> Optional[int]:
         """Return days elapsed since the ISO date stored in env_var, or None."""
         import os
+
         val = os.environ.get(env_var)
         if not val:
             return None
@@ -184,12 +197,14 @@ class BaseRegulation(ABC):
     @staticmethod
     def _env_true(env_var: str) -> bool:
         import os
+
         return os.environ.get(env_var, "").lower() in ("1", "true", "yes")
 
     @staticmethod
     def _env_path_exists(env_var: str) -> bool:
         import os
         from pathlib import Path
+
         val = os.environ.get(env_var)
         return bool(val and Path(val).exists())
 
@@ -211,6 +226,7 @@ class BaseRegulation(ABC):
             return True
         try:
             from ..compliance.mfa import MFAManager
+
             return any(r.enabled for r in MFAManager()._records.values())
         except Exception:
             return False
@@ -221,6 +237,7 @@ class BaseRegulation(ABC):
             return True
         try:
             from ..compliance.change_management import ChangeManager
+
             return bool(ChangeManager().get_recent(limit=1))
         except Exception:
             return False
@@ -232,6 +249,7 @@ class BaseRegulation(ABC):
             return True
         try:
             from ..compliance.training import TrainingManager
+
             report = TrainingManager().compliance_report()
             return bool(
                 report["total_employees"]

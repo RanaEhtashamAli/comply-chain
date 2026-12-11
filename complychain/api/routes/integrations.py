@@ -36,8 +36,10 @@ try:
     # -----------------------------------------------------------------
 
     def _config() -> dict[str, Any]:
-        return json_store.load(_SUBSCRIBERS_DOC, {"webhook_urls": [], "webhook_secret": None,
-                                                  "slack_webhook_url": None})
+        return json_store.load(
+            _SUBSCRIBERS_DOC,
+            {"webhook_urls": [], "webhook_secret": None, "slack_webhook_url": None},
+        )
 
     def _rebuild_emitters() -> dict[str, Any]:
         """
@@ -70,7 +72,9 @@ try:
                 _emitters["webhook"] = emitter
 
             if cfg.get("slack_webhook_url"):
-                emitter = SlackEmitter(webhook_url=cfg["slack_webhook_url"], bus=default_bus)
+                emitter = SlackEmitter(
+                    webhook_url=cfg["slack_webhook_url"], bus=default_bus
+                )
                 emitter.start()
                 _emitters["slack"] = emitter
 
@@ -109,21 +113,28 @@ try:
 
     @router.put("/events/subscribers")
     def put_subscribers(req: SubscribersRequest):
-        json_store.save(_SUBSCRIBERS_DOC, {
-            "webhook_urls": req.webhook_urls,
-            "webhook_secret": req.webhook_secret,
-            "slack_webhook_url": req.slack_webhook_url,
-        })
+        json_store.save(
+            _SUBSCRIBERS_DOC,
+            {
+                "webhook_urls": req.webhook_urls,
+                "webhook_secret": req.webhook_secret,
+                "slack_webhook_url": req.slack_webhook_url,
+            },
+        )
         try:
             _rebuild_emitters()
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not start emitters: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Could not start emitters: {exc}"
+            ) from exc
         return _redact(_config())
 
     @router.delete("/events/subscribers")
     def delete_subscribers():
-        json_store.save(_SUBSCRIBERS_DOC, {"webhook_urls": [], "webhook_secret": None,
-                                           "slack_webhook_url": None})
+        json_store.save(
+            _SUBSCRIBERS_DOC,
+            {"webhook_urls": [], "webhook_secret": None, "slack_webhook_url": None},
+        )
         _rebuild_emitters()
         return _redact(_config())
 
@@ -140,10 +151,7 @@ try:
         ensure_emitters_started()
         if not isinstance(default_bus, EventBus):
             raise HTTPException(status_code=500, detail="Event bus is not an EventBus.")
-        counts = {
-            et.value: len(default_bus._handlers.get(et, []))
-            for et in EventType
-        }
+        counts = {et.value: len(default_bus._handlers.get(et, [])) for et in EventType}
         return {
             "subscribers_by_event_type": counts,
             "total_subscribers": sum(counts.values()),
@@ -153,6 +161,7 @@ try:
     @router.get("/events/types")
     def event_types():
         from ...events.types import EventType
+
         return {"event_types": [e.value for e in EventType]}
 
     class TestEventRequest(BaseModel):
@@ -209,11 +218,14 @@ try:
     @router.post("/siem/export/scan")
     def siem_export_scan(req: SiemScanRequest):
         from ...export.siem import SIEMExporter
+
         fmt = _check_fmt(req.fmt)
         try:
             payload = SIEMExporter().export_scan_result(req.scan_result, fmt=fmt)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"SIEM export failed: {exc}"
+            ) from exc
         return Response(content=payload, media_type="text/plain")
 
     class SiemAssessmentRequest(BaseModel):
@@ -229,12 +241,16 @@ try:
         fmt = _check_fmt(req.fmt)
         regulation = default_registry.get(req.regulation)
         if regulation is None:
-            raise HTTPException(status_code=400, detail=f"Unknown regulation '{req.regulation}'.")
+            raise HTTPException(
+                status_code=400, detail=f"Unknown regulation '{req.regulation}'."
+            )
         report = regulation.assess(InstitutionProfile(name=req.institution_name))
         try:
             payload = SIEMExporter().export_assessment(report, fmt=fmt)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"SIEM export failed: {exc}"
+            ) from exc
         return Response(content=payload, media_type="text/plain")
 
     class SiemEventRequest(BaseModel):
@@ -258,22 +274,36 @@ try:
                 detail=f"Unknown event type '{req.event_type}'. See GET /events/types.",
             ) from exc3
         try:
-            payload = SIEMExporter().export_event(Event(event_type, req.payload), fmt=fmt)
+            payload = SIEMExporter().export_event(
+                Event(event_type, req.payload), fmt=fmt
+            )
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"SIEM export failed: {exc}"
+            ) from exc
         return Response(content=payload, media_type="text/plain")
 
     @router.post("/siem/syslog")
     def siem_syslog(req: SiemSyslogRequest):
         """Attach a syslog handler so future events stream to a SIEM collector."""
         from ...export.siem import SIEMExporter
+
         if req.protocol.lower() not in ("udp", "tcp"):
             raise HTTPException(status_code=400, detail="protocol must be udp or tcp.")
         try:
-            SIEMExporter().stream_to_syslog(req.host, port=req.port, protocol=req.protocol.lower())
+            SIEMExporter().stream_to_syslog(
+                req.host, port=req.port, protocol=req.protocol.lower()
+            )
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not attach syslog handler: {exc}") from exc
-        return {"ok": True, "host": req.host, "port": req.port, "protocol": req.protocol.lower()}
+            raise HTTPException(
+                status_code=400, detail=f"Could not attach syslog handler: {exc}"
+            ) from exc
+        return {
+            "ok": True,
+            "host": req.host,
+            "port": req.port,
+            "protocol": req.protocol.lower(),
+        }
 
 except ImportError:
     pass

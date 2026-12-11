@@ -8,9 +8,7 @@ from complychain.persistence import AssessmentDiff, AssessmentStore
 from complychain.regulations.base import InstitutionProfile
 from complychain.regulations.glba import GLBARegulation
 
-_PROFILE = InstitutionProfile(
-    name="Test Bank", jurisdiction="US", entity_type="bank"
-)
+_PROFILE = InstitutionProfile(name="Test Bank", jurisdiction="US", entity_type="bank")
 
 
 def _make_store(tmp_path) -> AssessmentStore:
@@ -24,6 +22,7 @@ def _make_report():
 # ---------------------------------------------------------------------------
 # Construction
 # ---------------------------------------------------------------------------
+
 
 def test_store_creates_db_file(tmp_path):
     db = tmp_path / "test.db"
@@ -40,6 +39,7 @@ def test_store_uses_env_var(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # save() / latest()
 # ---------------------------------------------------------------------------
+
 
 def test_save_returns_run_id(tmp_path):
     store = _make_store(tmp_path)
@@ -85,6 +85,7 @@ def test_latest_record_fields(tmp_path):
 # previous()
 # ---------------------------------------------------------------------------
 
+
 def test_previous_returns_none_when_only_one(tmp_path):
     store = _make_store(tmp_path)
     store.save(_make_report(), run_id="run-1")
@@ -103,6 +104,7 @@ def test_previous_returns_second_most_recent(tmp_path):
 # ---------------------------------------------------------------------------
 # query()
 # ---------------------------------------------------------------------------
+
 
 def test_query_returns_all_recent(tmp_path):
     store = _make_store(tmp_path)
@@ -140,6 +142,7 @@ def test_query_returns_newest_first(tmp_path):
 # risk_trend()
 # ---------------------------------------------------------------------------
 
+
 def test_risk_trend_returns_ordered_list(tmp_path):
     store = _make_store(tmp_path)
     for _ in range(3):
@@ -161,6 +164,7 @@ def test_risk_trend_empty_when_none(tmp_path):
 # ---------------------------------------------------------------------------
 # diff()
 # ---------------------------------------------------------------------------
+
 
 def test_diff_returns_none_when_less_than_two(tmp_path):
     store = _make_store(tmp_path)

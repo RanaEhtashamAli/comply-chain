@@ -16,10 +16,17 @@ from .base import (
 
 _S = ComplianceStatus
 
-_SOC2_ENTITY_TYPES = frozenset({
-    "fintech", "bank", "credit_union", "payment_processor",
-    "saas", "mortgage_company", "investment_firm",
-})
+_SOC2_ENTITY_TYPES = frozenset(
+    {
+        "fintech",
+        "bank",
+        "credit_union",
+        "payment_processor",
+        "saas",
+        "mortgage_company",
+        "investment_firm",
+    }
+)
 
 _TITLES: dict[str, str] = {
     "CC1": "CC1 — Control Environment",
@@ -136,21 +143,28 @@ class SOC2Regulation(BaseRegulation):
         """CC4: Monitoring Activities — ongoing evaluation of controls.
         ACTIVE: verify ML anomaly model has been trained (exists on disk).
         """
-        model_dir = Path(os.environ.get(
-            "COMPLYCHAIN_MODEL_PATH", str(Path.home() / ".complychain" / "models")
-        ))
-        audit_dir = Path(os.environ.get(
-            "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
-        ))
+        model_dir = Path(
+            os.environ.get(
+                "COMPLYCHAIN_MODEL_PATH", str(Path.home() / ".complychain" / "models")
+            )
+        )
+        audit_dir = Path(
+            os.environ.get(
+                "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
+            )
+        )
         has_ml = (model_dir / "isolation_forest.pkl").exists()
         from complychain.audit_system import chain_exists
+
         has_audit = chain_exists(audit_dir)
 
         if has_ml and has_audit:
             return _S.COMPLIANT, []
         findings = []
         if not has_ml:
-            findings.append("Train the ML anomaly detection model: complychain train-model <data.json>")
+            findings.append(
+                "Train the ML anomaly detection model: complychain train-model <data.json>"
+            )
         if not has_audit:
             findings.append("Initialise the audit chain: complychain scan <tx.json>")
         return _S.PARTIAL if (has_ml or has_audit) else _S.NON_COMPLIANT, findings
@@ -169,6 +183,7 @@ class SOC2Regulation(BaseRegulation):
         ACTIVE: deep verification of keystore + MFA secrets.
         """
         from ..verification import KeyVerifier, MFAVerifier
+
         findings: list[str] = []
 
         key_result = KeyVerifier().verify()
@@ -196,6 +211,7 @@ class SOC2Regulation(BaseRegulation):
         ACTIVE: deep verification of audit chain integrity.
         """
         from ..verification import AuditChainVerifier
+
         result = AuditChainVerifier().verify()
         if result.ok and result.total_entries > 0:
             return _S.COMPLIANT, []
@@ -229,6 +245,7 @@ class SOC2Regulation(BaseRegulation):
         vendor_dir_env = os.environ.get("COMPLYCHAIN_VENDOR_DIR")
         if vendor_dir_env:
             from complychain.compliance.vendor_management import VendorManager
+
             vm = VendorManager(store_dir=Path(vendor_dir_env))
             if vm.is_compliant():
                 return _S.COMPLIANT, []

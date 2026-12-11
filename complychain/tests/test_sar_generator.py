@@ -31,6 +31,7 @@ def test_generate_returns_sar_report():
 
 def test_sar_has_valid_sar_id():
     import uuid
+
     sar = SARGenerator().generate(_SCAN_RESULT, _TX_DATA)
     uuid.UUID(sar.sar_id)  # raises if invalid
 
@@ -72,14 +73,24 @@ def test_narrative_contains_sar_text():
 
 
 def test_sanctions_flag_added_from_fincen():
-    scan = {**_SCAN_RESULT, "fincen_compliance": {"sanctions_match": True, "ctr_required": False, "sar_required": False}}
+    scan = {
+        **_SCAN_RESULT,
+        "fincen_compliance": {
+            "sanctions_match": True,
+            "ctr_required": False,
+            "sar_required": False,
+        },
+    }
     sar = SARGenerator().generate(scan, _TX_DATA)
     assert "SANCTIONS_MATCH" in sar.threat_flags
 
 
 def test_sanctions_not_duplicated():
-    scan = {**_SCAN_RESULT, "threat_flags": ["SANCTIONS_MATCH"],
-            "fincen_compliance": {"sanctions_match": True}}
+    scan = {
+        **_SCAN_RESULT,
+        "threat_flags": ["SANCTIONS_MATCH"],
+        "fincen_compliance": {"sanctions_match": True},
+    }
     sar = SARGenerator().generate(scan, _TX_DATA)
     assert sar.threat_flags.count("SANCTIONS_MATCH") == 1
 
@@ -99,9 +110,17 @@ def test_transaction_summary_amount():
 def test_to_dict_keys():
     sar = SARGenerator().generate(_SCAN_RESULT, _TX_DATA)
     d = sar.to_dict()
-    for key in ("sar_id", "filing_type", "generated_at", "narrative",
-                "subject_info", "transaction_summary", "risk_score",
-                "threat_flags", "fincen_compliance"):
+    for key in (
+        "sar_id",
+        "filing_type",
+        "generated_at",
+        "narrative",
+        "subject_info",
+        "transaction_summary",
+        "risk_score",
+        "threat_flags",
+        "fincen_compliance",
+    ):
         assert key in d
 
 
@@ -142,8 +161,10 @@ def test_narrative_no_flags():
 def test_generate_emits_event():
     events = []
     from complychain.events import EventType, default_bus
+
     def handler(e):
         return events.append(e)
+
     default_bus.subscribe(EventType.SAR_GENERATED, handler)
     try:
         SARGenerator().generate(_SCAN_RESULT, _TX_DATA)

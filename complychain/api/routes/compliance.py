@@ -55,6 +55,7 @@ try:
 
     def _vendors():
         from ...compliance.vendor_management import VendorManager
+
         return VendorManager()
 
     @router.get("/vendors")
@@ -71,7 +72,9 @@ try:
                 risk_level=req.risk_level,
             )
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not register vendor: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Could not register vendor: {exc}"
+            ) from exc
         return {"vendor_id": vendor_id}
 
     @router.get("/vendors/report")
@@ -129,6 +132,7 @@ try:
 
     def _training():
         from ...compliance.training import TrainingManager
+
         return TrainingManager()
 
     @router.get("/training/report")
@@ -138,6 +142,7 @@ try:
     @router.get("/training/courses")
     def training_courses():
         from ...compliance.training import REQUIRED_COURSES
+
         return {"required_courses": list(REQUIRED_COURSES)}
 
     @router.post("/training/assign")
@@ -152,7 +157,9 @@ try:
             records = m.assign_all_required(req.employee_id, due_days=req.due_days)
             return {"assigned": [asdict(r) for r in records]}
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not assign training: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Could not assign training: {exc}"
+            ) from exc
 
     @router.post("/training/complete")
     def complete_training(req: CompleteTrainingRequest):
@@ -176,6 +183,7 @@ try:
         is at 100% of their assignments and still not compliant.
         """
         from ...compliance.training import REQUIRED_COURSES
+
         summary = _training().employee_summary(employee_id)
         summary["required_courses"] = list(REQUIRED_COURSES)
         return summary
@@ -195,6 +203,7 @@ try:
 
     def _changes():
         from ...compliance.change_management import ChangeManager
+
         return ChangeManager()
 
     @router.get("/changes")
@@ -217,7 +226,9 @@ try:
                 ticket_id=req.ticket_id,
             )
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not record change: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Could not record change: {exc}"
+            ) from exc
         return {"change_id": change_id}
 
     # -----------------------------------------------------------------
@@ -253,13 +264,21 @@ try:
             if path.is_symlink():
                 # Surfaced rather than hidden: an operator should see that it is
                 # there and that the API will refuse to act on it.
-                entries.append({"path": relative_to_root(path), "type": "symlink", "size_bytes": None})
+                entries.append(
+                    {
+                        "path": relative_to_root(path),
+                        "type": "symlink",
+                        "size_bytes": None,
+                    }
+                )
                 continue
-            entries.append({
-                "path": relative_to_root(path),
-                "type": "directory" if path.is_dir() else "file",
-                "size_bytes": path.stat().st_size if path.is_file() else None,
-            })
+            entries.append(
+                {
+                    "path": relative_to_root(path),
+                    "type": "directory" if path.is_dir() else "file",
+                    "size_bytes": path.stat().st_size if path.is_file() else None,
+                }
+            )
         return {"root": str(root), "entries": entries}
 
     @router.post("/data-inventory/scan")
@@ -272,7 +291,9 @@ try:
             raise _sandbox_error(exc) from exc
 
         if not target.is_dir():
-            raise HTTPException(status_code=400, detail="Scan target must be a directory.")
+            raise HTTPException(
+                status_code=400, detail="Scan target must be a directory."
+            )
 
         try:
             report = DataInventoryScanner().scan(target, extensions=req.extensions)
@@ -285,6 +306,7 @@ try:
         data["root_directory"] = relative_to_root(target) or "."
         for record in data.get("records", []):
             from pathlib import Path as _P
+
             record["path"] = relative_to_root(_P(record["path"]))
         return data
 
@@ -309,15 +331,22 @@ try:
         except SandboxViolation as exc:
             raise _sandbox_error(exc) from exc
         if not target.is_dir():
-            raise HTTPException(status_code=400, detail="Scan target must be a directory.")
+            raise HTTPException(
+                status_code=400, detail="Scan target must be a directory."
+            )
 
         scanner = DataInventoryScanner()
         try:
             report = scanner.scan(target, extensions=req.extensions)
             scanner.save_report(report, destination)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Could not save report: {exc}") from exc
-        return {"saved_to": relative_to_root(destination), "total_files": report.total_files}
+            raise HTTPException(
+                status_code=500, detail=f"Could not save report: {exc}"
+            ) from exc
+        return {
+            "saved_to": relative_to_root(destination),
+            "total_files": report.total_files,
+        }
 
     @router.post("/data-disposal/dispose")
     def dispose_data(req: DisposeRequest):
@@ -342,7 +371,9 @@ try:
 
         disposed = DataDisposal().dispose(target, reason=req.reason)
         if not disposed:
-            raise HTTPException(status_code=500, detail="Disposal failed; the file was left in place.")
+            raise HTTPException(
+                status_code=500, detail="Disposal failed; the file was left in place."
+            )
         return {"ok": True, "disposed": req.subpath, "reason": req.reason}
 
     # -----------------------------------------------------------------
@@ -362,6 +393,7 @@ try:
             get_glba_section_mapping,
             validate_glba_requirements,
         )
+
         mapping = get_glba_section_mapping()
         return {
             "sections": mapping,
@@ -393,13 +425,18 @@ try:
 
         fmt = (req.fmt or "json").lower()
         if fmt not in ("json", "text"):
-            raise HTTPException(status_code=400, detail=f"Unsupported format '{req.fmt}'. Use 'json' or 'text'.")
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported format '{req.fmt}'. Use 'json' or 'text'.",
+            )
 
         try:
             report = GLBAEngine(req.institution_name).assess_compliance()
         except Exception as exc:
             logger.exception("Compliance assessment failed")
-            raise HTTPException(status_code=500, detail=f"Compliance assessment failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"Compliance assessment failed: {exc}"
+            ) from exc
 
         if fmt == "text":
             return PlainTextResponse(format_glba_report(report))
@@ -438,6 +475,7 @@ try:
     def transaction_check(req: TransactionCheckRequest):
         """GLBAEngine.check_transaction_compliance — thresholds for one transaction."""
         from ...compliance.glba_engine import GLBAEngine
+
         try:
             return GLBAEngine(req.institution_name).check_transaction_compliance(
                 req.amount,
@@ -446,7 +484,9 @@ try:
                 politically_exposed=req.politically_exposed,
             )
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Transaction check failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Transaction check failed: {exc}"
+            ) from exc
 
     @router.get("/matrix")
     def compliance_matrix(institution_name: str = "ComplyChain Institution"):
@@ -455,6 +495,7 @@ try:
         reads PENDING, which is the constructor default rather than a verdict.
         """
         from ...compliance.glba_engine import GLBAEngine
+
         engine = GLBAEngine(institution_name)
         engine.assess_compliance()
         return engine.generate_compliance_matrix()
@@ -483,21 +524,30 @@ try:
                 detail='Live retention enforcement is irreversible. Send {"confirm": "DISPOSE"} or use dry_run.',
             )
         if req.max_age_days < 0:
-            raise HTTPException(status_code=400, detail="max_age_days must not be negative.")
+            raise HTTPException(
+                status_code=400, detail="max_age_days must not be negative."
+            )
 
         try:
             target = resolve_managed_path(req.subpath)
         except SandboxViolation as exc:
             raise _sandbox_error(exc) from exc
         if not target.is_dir():
-            raise HTTPException(status_code=400, detail="Retention target must be a directory.")
+            raise HTTPException(
+                status_code=400, detail="Retention target must be a directory."
+            )
 
         try:
             affected = DataDisposal().enforce_retention(
-                target, max_age_days=req.max_age_days, pattern=req.pattern, dry_run=req.dry_run
+                target,
+                max_age_days=req.max_age_days,
+                pattern=req.pattern,
+                dry_run=req.dry_run,
             )
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Retention enforcement failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"Retention enforcement failed: {exc}"
+            ) from exc
 
         return {
             "dry_run": req.dry_run,
@@ -515,8 +565,11 @@ try:
     @router.post("/changes/config")
     def record_config_change(req: ConfigChangeRequest):
         change_id = _changes().record_config_change(
-            key=req.key, before=req.before, after=req.after,
-            changed_by=req.changed_by, ticket_id=req.ticket_id,
+            key=req.key,
+            before=req.before,
+            after=req.after,
+            changed_by=req.changed_by,
+            ticket_id=req.ticket_id,
         )
         return {"change_id": change_id}
 
@@ -528,7 +581,9 @@ try:
     @router.post("/changes/key-rotation")
     def record_key_rotation(req: KeyRotationChangeRequest):
         change_id = _changes().record_key_rotation(
-            algorithm=req.algorithm, changed_by=req.changed_by, ticket_id=req.ticket_id,
+            algorithm=req.algorithm,
+            changed_by=req.changed_by,
+            ticket_id=req.ticket_id,
         )
         return {"change_id": change_id}
 

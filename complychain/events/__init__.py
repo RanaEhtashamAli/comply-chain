@@ -6,7 +6,10 @@ from .types import Event, EventType
 from .webhook import WebhookEmitter
 
 __all__ = [
-    "EventBus", "default_bus",
-    "EventType", "Event",
-    "WebhookEmitter", "SlackEmitter",
+    "EventBus",
+    "default_bus",
+    "EventType",
+    "Event",
+    "WebhookEmitter",
+    "SlackEmitter",
 ]

@@ -20,6 +20,7 @@ def test_needs_rotation_no_key_dir(tmp_path):
 def test_needs_rotation_fresh_keys(tmp_path):
     import json
     from datetime import datetime
+
     key_dir = tmp_path / "keys"
     key_dir.mkdir()
     ks = {"algorithm": "rsa-4096", "created_at": datetime.utcnow().isoformat()}
@@ -106,8 +107,10 @@ def test_rotate_archives_existing_keys(tmp_path):
 def test_rotate_emits_event(tmp_path):
     events = []
     from complychain.events import EventType, default_bus
+
     def handler(e):
         return events.append(e)
+
     default_bus.subscribe(EventType.KEY_ROTATED, handler)
 
     key_dir = tmp_path / "keys"
@@ -148,6 +151,7 @@ def test_rotate_leaves_signable_verifiable_key(tmp_path):
     load — the original bug wrote an incompatible encrypted keystore.json instead of
     the plaintext PEM pair _resolve_keys()/KeyVerifier expect."""
     from complychain.crypto_engine import QuantumSafeSigner
+
     key_dir = tmp_path / "keys"
     mgr = KeyRotationManager(key_dir=key_dir)
     mgr.rotate()
@@ -186,6 +190,7 @@ def test_generate_archives_previous_key(tmp_path):
 
 def test_import_key_installs_supplied_material(tmp_path):
     from complychain.crypto_engine import QuantumSafeSigner
+
     external_signer = QuantumSafeSigner()
     external_signer.generate_keys()
     priv_pem = external_signer.export_private_key_pem()

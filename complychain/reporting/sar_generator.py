@@ -92,14 +92,17 @@ class SARReport:
 
     def to_xml(self) -> str:
         """FinCEN BSA E-Filing 2.0 XML structure (public schema)."""
-        root = ET.Element("EFilingBatchXML", {
-            "xmlns": "FinCEN/BSAEFILING",
-            "SeqNum": "1",
-            # _extract_tx_summary keys this "Amount" (capitalised); the old
-            # lowercase lookup never matched, so the batch total in every
-            # filing was "0" regardless of the transaction.
-            "TotalAmount": str(self.transaction_summary.get("Amount", 0)),
-        })
+        root = ET.Element(
+            "EFilingBatchXML",
+            {
+                "xmlns": "FinCEN/BSAEFILING",
+                "SeqNum": "1",
+                # _extract_tx_summary keys this "Amount" (capitalised); the old
+                # lowercase lookup never matched, so the batch total in every
+                # filing was "0" regardless of the transaction.
+                "TotalAmount": str(self.transaction_summary.get("Amount", 0)),
+            },
+        )
         filing = ET.SubElement(root, "FormData")
 
         hdr = ET.SubElement(filing, "ReportHeader")
@@ -143,14 +146,25 @@ class SARReport:
         )
 
         buf = BytesIO()
-        doc = SimpleDocTemplate(buf, pagesize=letter,
-                                leftMargin=inch, rightMargin=inch,
-                                topMargin=inch, bottomMargin=inch)
+        doc = SimpleDocTemplate(
+            buf,
+            pagesize=letter,
+            leftMargin=inch,
+            rightMargin=inch,
+            topMargin=inch,
+            bottomMargin=inch,
+        )
         styles = getSampleStyleSheet()
-        title_style = ParagraphStyle("Title", parent=styles["Heading1"],
-                                     fontSize=14, spaceAfter=6)
-        section_style = ParagraphStyle("Section", parent=styles["Heading2"],
-                                       fontSize=11, spaceBefore=12, spaceAfter=4)
+        title_style = ParagraphStyle(
+            "Title", parent=styles["Heading1"], fontSize=14, spaceAfter=6
+        )
+        section_style = ParagraphStyle(
+            "Section",
+            parent=styles["Heading2"],
+            fontSize=11,
+            spaceBefore=12,
+            spaceAfter=4,
+        )
         body_style = styles["BodyText"]
 
         story = []
@@ -166,12 +180,16 @@ class SARReport:
             ["Risk Score", f"{self.risk_score}/100"],
         ]
         meta_table = Table(meta, colWidths=[2 * inch, 4 * inch])
-        meta_table.setStyle(TableStyle([
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("BACKGROUND", (0, 0), (0, -1), colors.lightgrey),
-            ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, -1), 9),
-        ]))
+        meta_table.setStyle(
+            TableStyle(
+                [
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                    ("BACKGROUND", (0, 0), (0, -1), colors.lightgrey),
+                    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ]
+            )
+        )
         story.append(meta_table)
         story.append(Spacer(1, 0.2 * inch))
 
@@ -179,10 +197,14 @@ class SARReport:
         subj_data = [[k, str(v)] for k, v in self.subject_info.items()]
         if subj_data:
             subj_table = Table(subj_data, colWidths=[2 * inch, 4 * inch])
-            subj_table.setStyle(TableStyle([
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-                ("FONTSIZE", (0, 0), (-1, -1), 9),
-            ]))
+            subj_table.setStyle(
+                TableStyle(
+                    [
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                        ("FONTSIZE", (0, 0), (-1, -1), 9),
+                    ]
+                )
+            )
             story.append(subj_table)
 
         story.append(Spacer(1, 0.1 * inch))
@@ -190,10 +212,14 @@ class SARReport:
         tx_data_rows = [[k, str(v)] for k, v in self.transaction_summary.items()]
         if tx_data_rows:
             tx_table = Table(tx_data_rows, colWidths=[2 * inch, 4 * inch])
-            tx_table.setStyle(TableStyle([
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-                ("FONTSIZE", (0, 0), (-1, -1), 9),
-            ]))
+            tx_table.setStyle(
+                TableStyle(
+                    [
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                        ("FONTSIZE", (0, 0), (-1, -1), 9),
+                    ]
+                )
+            )
             story.append(tx_table)
 
         story.append(Spacer(1, 0.1 * inch))
@@ -206,12 +232,18 @@ class SARReport:
         story.append(Paragraph(self.narrative, body_style))
 
         story.append(Spacer(1, 0.15 * inch))
-        story.append(Paragraph(
-            "This report was generated automatically by ComplyChain v3.0.0. "
-            "It should be reviewed by a qualified BSA Officer before filing with FinCEN.",
-            ParagraphStyle("Disclaimer", parent=styles["Italic"], fontSize=8,
-                           textColor=colors.grey)
-        ))
+        story.append(
+            Paragraph(
+                "This report was generated automatically by ComplyChain v3.0.0. "
+                "It should be reviewed by a qualified BSA Officer before filing with FinCEN.",
+                ParagraphStyle(
+                    "Disclaimer",
+                    parent=styles["Italic"],
+                    fontSize=8,
+                    textColor=colors.grey,
+                ),
+            )
+        )
 
         doc.build(story)
         return buf.getvalue()
@@ -251,20 +283,24 @@ class SARGenerator:
 
         try:
             from ..events import Event, EventType, default_bus
-            default_bus.emit(Event(EventType.SAR_GENERATED, {
-                "sar_id": report.sar_id,
-                "risk_score": risk_score,
-                "filing_type": filing_type,
-                "flags": flags,
-            }))
+
+            default_bus.emit(
+                Event(
+                    EventType.SAR_GENERATED,
+                    {
+                        "sar_id": report.sar_id,
+                        "risk_score": risk_score,
+                        "filing_type": filing_type,
+                        "flags": flags,
+                    },
+                )
+            )
         except Exception:
             pass
 
         return report
 
-    def _build_narrative(
-        self, flags: list[str], tx_data: dict, fincen: dict
-    ) -> str:
+    def _build_narrative(self, flags: list[str], tx_data: dict, fincen: dict) -> str:
         amount = tx_data.get("amount", 0)
         tx_type = tx_data.get("transaction_type", "transaction")
         beneficiary = tx_data.get("beneficiary", "unknown party")
@@ -341,7 +377,9 @@ class SARGenerator:
             "Amount": tx_data.get("amount", 0),
             "Currency": scan_result.get("currency", "USD"),
             "TransactionType": tx_data.get("transaction_type", "Unknown"),
-            "TransactionDate": tx_data.get("date", datetime.utcnow().strftime("%Y-%m-%d")),
+            "TransactionDate": tx_data.get(
+                "date", datetime.utcnow().strftime("%Y-%m-%d")
+            ),
             "DestinationCountry": tx_data.get("destination_country", "US"),
             "RiskScore": scan_result.get("risk_score", 0),
         }

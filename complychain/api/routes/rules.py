@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
-_RULES_DOC = "rules.yaml.json"   # {"yaml": "<source>"} — the source is the record
+_RULES_DOC = "rules.yaml.json"  # {"yaml": "<source>"} — the source is the record
 
 try:
 
@@ -97,17 +97,23 @@ try:
         try:
             engine = _engine_from_yaml(req.yaml_content)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Could not parse YAML: {exc}"
+            ) from exc
 
         errors = engine.validate()
         if errors:
             raise HTTPException(status_code=400, detail="; ".join(errors))
 
         from datetime import datetime, timezone
-        json_store.save(_RULES_DOC, {
-            "yaml": req.yaml_content,
-            "saved_at": datetime.now(tz=timezone.utc).isoformat(),
-        })
+
+        json_store.save(
+            _RULES_DOC,
+            {
+                "yaml": req.yaml_content,
+                "saved_at": datetime.now(tz=timezone.utc).isoformat(),
+            },
+        )
         return {
             "stored": True,
             "rule_count": len(engine._rules),
@@ -126,7 +132,9 @@ try:
             try:
                 engine = _engine_from_yaml(req.yaml_content)
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}") from exc
+                raise HTTPException(
+                    status_code=400, detail=f"Could not parse YAML: {exc}"
+                ) from exc
         else:
             engine = active_engine()
             if engine is None:
@@ -138,7 +146,9 @@ try:
         try:
             result = engine.evaluate(req.tx_data)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Rule evaluation failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Rule evaluation failed: {exc}"
+            ) from exc
 
         return {"result": _serialise(result)}
 

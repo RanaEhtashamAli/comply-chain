@@ -55,8 +55,9 @@ class KeyRotationManager:
         max_key_age_days: int = DEFAULT_MAX_KEY_AGE_DAYS,
     ) -> None:
         self._key_dir = key_dir or Path(
-            os.environ.get("COMPLYCHAIN_KEY_DIR",
-                           str(Path.home() / ".complychain" / "keys"))
+            os.environ.get(
+                "COMPLYCHAIN_KEY_DIR", str(Path.home() / ".complychain" / "keys")
+            )
         )
         self._max_key_age_days = max_key_age_days
 
@@ -76,7 +77,9 @@ class KeyRotationManager:
             ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
             backup_root = backup_dir or (self._key_dir.parent / "key_backups")
             archive_dir = backup_root / ts
-            manifest = self._build_manifest(ts, algorithm="<dry-run>", signed=False, action="rotation")
+            manifest = self._build_manifest(
+                ts, algorithm="<dry-run>", signed=False, action="rotation"
+            )
             return KeyRotationResult(
                 ok=True,
                 old_key_archived=archive_dir,
@@ -87,6 +90,7 @@ class KeyRotationManager:
             )
 
         from ..crypto_engine import QuantumSafeSigner
+
         new_signer = QuantumSafeSigner()
         try:
             new_signer.generate_keys()
@@ -106,7 +110,10 @@ class KeyRotationManager:
     ) -> KeyRotationResult:
         """Generate a fresh key pair and make it the active institutional key."""
         from ..crypto_engine import QuantumSafeSigner
-        new_signer = QuantumSafeSigner(algorithm=algorithm) if algorithm else QuantumSafeSigner()
+
+        new_signer = (
+            QuantumSafeSigner(algorithm=algorithm) if algorithm else QuantumSafeSigner()
+        )
         try:
             new_signer.generate_keys()
         except Exception as exc:
@@ -126,13 +133,16 @@ class KeyRotationManager:
     ) -> KeyRotationResult:
         """Import caller-supplied key material and make it the active institutional key."""
         from ..crypto_engine import QuantumSafeSigner
+
         new_signer = QuantumSafeSigner()
         try:
             new_signer.import_private_key_pem(private_key_pem)
             new_signer.import_public_key_pem(public_key_pem)
             probe = b"complychain-import-probe"
             if not new_signer.verify(probe, new_signer.sign(probe)):
-                raise ValueError("Imported key pair failed a sign/verify round-trip check.")
+                raise ValueError(
+                    "Imported key pair failed a sign/verify round-trip check."
+                )
         except Exception as exc:
             return KeyRotationResult(
                 ok=False,
@@ -142,7 +152,9 @@ class KeyRotationManager:
             )
         return self._replace_key(new_signer, backup_dir=backup_dir, action="import")
 
-    def _replace_key(self, new_signer, backup_dir: Optional[Path], action: str) -> KeyRotationResult:
+    def _replace_key(
+        self, new_signer, backup_dir: Optional[Path], action: str
+    ) -> KeyRotationResult:
         ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
         backup_root = backup_dir or (self._key_dir.parent / "key_backups")
         archive_dir = backup_root / ts
@@ -164,15 +176,19 @@ class KeyRotationManager:
                 except Exception:
                     pass
 
-            manifest_payload = json.dumps({
-                "rotated_at": ts,
-                "algorithm": old_algorithm,
-                "action": action,
-            }, sort_keys=True).encode("utf-8")
+            manifest_payload = json.dumps(
+                {
+                    "rotated_at": ts,
+                    "algorithm": old_algorithm,
+                    "action": action,
+                },
+                sort_keys=True,
+            ).encode("utf-8")
 
             if priv_pem and pub_pem:
                 try:
                     from ..crypto_engine import QuantumSafeSigner
+
                     old_signer = QuantumSafeSigner()
                     old_signer.import_private_key_pem(priv_pem.read_text())
                     old_signer.import_public_key_pem(pub_pem.read_text())
@@ -192,35 +208,49 @@ class KeyRotationManager:
             for f in self._key_dir.glob(pattern):
                 f.unlink()
 
-        algo_slug = new_signer.algorithm.lower().replace('-', '_').replace('+', 'plus')
+        algo_slug = new_signer.algorithm.lower().replace("-", "_").replace("+", "plus")
         priv_path = self._key_dir / f"private_key_{algo_slug}.pem"
         pub_path = self._key_dir / f"public_key_{algo_slug}.pem"
         priv_path.write_text(new_signer.export_private_key_pem())
         pub_path.write_text(new_signer.export_public_key_pem())
         priv_path.chmod(0o600)
-        (self._key_dir / "keystore.json").write_text(json.dumps({
-            "algorithm": new_signer.algorithm,
-            "created_at": datetime.now(tz=timezone.utc).isoformat(),
-        }, indent=2))
+        (self._key_dir / "keystore.json").write_text(
+            json.dumps(
+                {
+                    "algorithm": new_signer.algorithm,
+                    "created_at": datetime.now(tz=timezone.utc).isoformat(),
+                },
+                indent=2,
+            )
+        )
 
         manifest = self._build_manifest(
-            ts, algorithm=new_signer.algorithm,
+            ts,
+            algorithm=new_signer.algorithm,
             signed=old_signature is not None,
             old_algorithm=old_algorithm,
             signature_hex=old_signature.hex() if old_signature else None,
             action=action,
         )
-        (archive_dir / "rotation_manifest.json").write_text(json.dumps(manifest, indent=2))
+        (archive_dir / "rotation_manifest.json").write_text(
+            json.dumps(manifest, indent=2)
+        )
 
         try:
             from ..events import Event, EventType, default_bus
-            default_bus.emit(Event(EventType.KEY_ROTATED, {
-                "rotated_at": ts,
-                "old_algorithm": old_algorithm,
-                "new_algorithm": new_signer.algorithm,
-                "archive_dir": str(archive_dir),
-                "action": action,
-            }))
+
+            default_bus.emit(
+                Event(
+                    EventType.KEY_ROTATED,
+                    {
+                        "rotated_at": ts,
+                        "old_algorithm": old_algorithm,
+                        "new_algorithm": new_signer.algorithm,
+                        "archive_dir": str(archive_dir),
+                        "action": action,
+                    },
+                )
+            )
         except Exception:
             pass
 
@@ -232,7 +262,9 @@ class KeyRotationManager:
             findings=findings,
         )
 
-    def rotation_history(self, backup_dir: Optional[Path] = None) -> list[dict[str, Any]]:
+    def rotation_history(
+        self, backup_dir: Optional[Path] = None
+    ) -> list[dict[str, Any]]:
         backup_root = backup_dir or (self._key_dir.parent / "key_backups")
         if not backup_root.exists():
             return []
@@ -244,7 +276,9 @@ class KeyRotationManager:
                 try:
                     history.append(json.loads(manifest_path.read_text()))
                 except Exception:
-                    history.append({"archive_dir": str(entry), "error": "malformed manifest"})
+                    history.append(
+                        {"archive_dir": str(entry), "error": "malformed manifest"}
+                    )
         return history
 
     def _build_manifest(

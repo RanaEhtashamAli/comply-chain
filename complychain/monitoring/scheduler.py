@@ -87,7 +87,8 @@ class MonitoringScheduler:
 
     def restore_job(self, job: ScheduledJob) -> None:
         """Register an already-fully-formed ScheduledJob (used to rehydrate persisted jobs
-        without losing their original job_id/last_run/last_status, unlike schedule())."""
+        without losing their original job_id/last_run/last_status, unlike schedule()).
+        """
         self._jobs[job.job_id] = job
         if self._scheduler is not None:
             self._add_apscheduler_job(job)
@@ -167,7 +168,11 @@ class MonitoringScheduler:
             return
 
         prev_status = job.last_status
-        new_status = report.overall_status.value if hasattr(report.overall_status, "value") else str(report.overall_status)
+        new_status = (
+            report.overall_status.value
+            if hasattr(report.overall_status, "value")
+            else str(report.overall_status)
+        )
         job.last_run = datetime.now(tz=timezone.utc)
         job.last_status = new_status
 
@@ -178,16 +183,20 @@ class MonitoringScheduler:
                 pass
 
         if prev_status is not None and prev_status != new_status:
-            self._emit("COMPLIANCE_STATUS_CHANGED", {
-                "job_id": job.job_id,
-                "regulation_id": job.regulation_id,
-                "old_status": prev_status,
-                "new_status": new_status,
-            })
+            self._emit(
+                "COMPLIANCE_STATUS_CHANGED",
+                {
+                    "job_id": job.job_id,
+                    "regulation_id": job.regulation_id,
+                    "old_status": prev_status,
+                    "new_status": new_status,
+                },
+            )
 
     def _emit(self, event_type_str: str, payload: dict[str, Any]) -> None:
         try:
             from ..events import Event, EventType, default_bus
+
             et = EventType(event_type_str.lower())
             default_bus.emit(Event(et, payload))
         except Exception:

@@ -8,14 +8,19 @@ import pytest
 from complychain.regulations.base import ComplianceStatus, InstitutionProfile
 from complychain.regulations.glba import GLBARegulation
 
-_US_FINTECH = InstitutionProfile(name="US Fintech", jurisdiction="US", entity_type="fintech")
+_US_FINTECH = InstitutionProfile(
+    name="US Fintech", jurisdiction="US", entity_type="fintech"
+)
 _EU_BANK = InstitutionProfile(name="EU Bank", jurisdiction="EU", entity_type="bank")
-_EU_UNKNOWN = InstitutionProfile(name="EU Other", jurisdiction="EU", entity_type="retail")
+_EU_UNKNOWN = InstitutionProfile(
+    name="EU Other", jurisdiction="EU", entity_type="retail"
+)
 
 
 # ---------------------------------------------------------------------------
 # is_applicable
 # ---------------------------------------------------------------------------
+
 
 def test_applicable_us_jurisdiction():
     assert GLBARegulation().is_applicable(_US_FINTECH) is True
@@ -26,10 +31,16 @@ def test_applicable_fintech_entity_type_any_jurisdiction():
     assert GLBARegulation().is_applicable(profile) is True
 
 
-@pytest.mark.parametrize("entity_type", [
-    "bank", "credit_union", "mortgage_company",
-    "investment_advisor", "insurance_company",
-])
+@pytest.mark.parametrize(
+    "entity_type",
+    [
+        "bank",
+        "credit_union",
+        "mortgage_company",
+        "investment_advisor",
+        "insurance_company",
+    ],
+)
 def test_applicable_glba_entity_types(entity_type):
     profile = InstitutionProfile(name="X", jurisdiction="EU", entity_type=entity_type)
     assert GLBARegulation().is_applicable(profile) is True
@@ -43,6 +54,7 @@ def test_not_applicable_eu_retail():
 # Non-applicable report
 # ---------------------------------------------------------------------------
 
+
 def test_assess_returns_not_applicable_for_eu_retail():
     report = GLBARegulation().assess(_EU_UNKNOWN)
     assert report.applicable is False
@@ -53,6 +65,7 @@ def test_assess_returns_not_applicable_for_eu_retail():
 # ---------------------------------------------------------------------------
 # Assess — mocked GLBAEngine
 # ---------------------------------------------------------------------------
+
 
 def _mock_glba_engine(overall="COMPLIANT"):
     from complychain.compliance.glba_engine import ComplianceStatus as _GS
@@ -117,7 +130,9 @@ def test_assess_uses_profile_name(monkeypatch):
         "complychain.regulations.glba.GLBAEngine.assess_compliance",
         lambda self: _mock_glba_engine(),
     )
-    profile = InstitutionProfile(name="Acme Bank", jurisdiction="US", entity_type="bank")
+    profile = InstitutionProfile(
+        name="Acme Bank", jurisdiction="US", entity_type="bank"
+    )
     report = GLBARegulation().assess(profile)
     assert report.institution_name == "Acme Bank"
 

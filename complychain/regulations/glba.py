@@ -3,7 +3,6 @@ GLBA adapter — wraps the existing GLBAEngine as a BaseRegulation.
 The existing GLBAEngine API is untouched; this is a read-only adapter.
 """
 
-
 from complychain.compliance.glba_engine import ComplianceStatus as _GLBAStatus
 from complychain.compliance.glba_engine import GLBAEngine
 
@@ -15,16 +14,22 @@ from .base import (
     RegulationReport,
 )
 
-_GLBA_ENTITY_TYPES = frozenset({
-    "bank", "credit_union", "mortgage_company", "fintech",
-    "investment_advisor", "insurance_company",
-})
+_GLBA_ENTITY_TYPES = frozenset(
+    {
+        "bank",
+        "credit_union",
+        "mortgage_company",
+        "fintech",
+        "investment_advisor",
+        "insurance_company",
+    }
+)
 
 _STATUS_MAP: dict[_GLBAStatus, ComplianceStatus] = {
-    _GLBAStatus.COMPLIANT:     ComplianceStatus.COMPLIANT,
+    _GLBAStatus.COMPLIANT: ComplianceStatus.COMPLIANT,
     _GLBAStatus.NON_COMPLIANT: ComplianceStatus.NON_COMPLIANT,
-    _GLBAStatus.PARTIAL:       ComplianceStatus.PARTIAL,
-    _GLBAStatus.PENDING:       ComplianceStatus.PENDING,
+    _GLBAStatus.PARTIAL: ComplianceStatus.PARTIAL,
+    _GLBAStatus.PENDING: ComplianceStatus.PENDING,
 }
 
 

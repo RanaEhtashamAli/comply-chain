@@ -31,6 +31,7 @@ import yaml
 
 try:
     from simpleeval import EvalWithCompoundTypes, InvalidExpression
+
     _SIMPLEEVAL_AVAILABLE = True
 except ImportError:
     _SIMPLEEVAL_AVAILABLE = False
@@ -87,15 +88,17 @@ class RuleEngine:
         raw_rules = doc.get("rules", []) if isinstance(doc, dict) else []
         rules = []
         for entry in raw_rules:
-            rules.append(Rule(
-                name=str(entry.get("name", "")),
-                condition=str(entry.get("condition", "False")),
-                risk_weight=int(entry.get("risk_weight", 0)),
-                flag=str(entry.get("flag", entry.get("name", "UNKNOWN").upper())),
-                severity=str(entry.get("severity", "MEDIUM")).upper(),
-                description=str(entry.get("description", "")),
-                enabled=bool(entry.get("enabled", True)),
-            ))
+            rules.append(
+                Rule(
+                    name=str(entry.get("name", "")),
+                    condition=str(entry.get("condition", "False")),
+                    risk_weight=int(entry.get("risk_weight", 0)),
+                    flag=str(entry.get("flag", entry.get("name", "UNKNOWN").upper())),
+                    severity=str(entry.get("severity", "MEDIUM")).upper(),
+                    description=str(entry.get("description", "")),
+                    enabled=bool(entry.get("enabled", True)),
+                )
+            )
         return cls(rules)
 
     def evaluate(self, tx_data: dict) -> RuleResult:
@@ -111,12 +114,18 @@ class RuleEngine:
 
                 try:
                     from ..events import Event, EventType, default_bus
-                    default_bus.emit(Event(EventType.RULE_TRIGGERED, {
-                        "rule_name": rule.name,
-                        "flag": rule.flag,
-                        "severity": rule.severity,
-                        "risk_weight": rule.risk_weight,
-                    }))
+
+                    default_bus.emit(
+                        Event(
+                            EventType.RULE_TRIGGERED,
+                            {
+                                "rule_name": rule.name,
+                                "flag": rule.flag,
+                                "severity": rule.severity,
+                                "risk_weight": rule.risk_weight,
+                            },
+                        )
+                    )
                 except Exception:
                     pass
 
@@ -139,22 +148,34 @@ class RuleEngine:
         # turns into a model feature.
         dummy = {
             # Core
-            "amount": 0.0, "transaction_type": "", "currency": "",
-            "currency_type": "", "destination_country": "",
+            "amount": 0.0,
+            "transaction_type": "",
+            "currency": "",
+            "currency_type": "",
+            "destination_country": "",
             # Parties (both naming conventions in use across the codebase)
-            "beneficiary": "", "originator": "", "sender": "", "receiver": "",
+            "beneficiary": "",
+            "originator": "",
+            "sender": "",
+            "receiver": "",
             # Temporal / geo
-            "timestamp": 0, "time_period_hours": 0,
-            "latitude": 0.0, "longitude": 0.0,
+            "timestamp": 0,
+            "time_period_hours": 0,
+            "latitude": 0.0,
+            "longitude": 0.0,
             # Account history
-            "account_age_days": 0, "transaction_count": 0,
+            "account_age_days": 0,
+            "transaction_count": 0,
             "avg_transaction_amount": 0.0,
             # Risk indicators (all consumed by MLEngine._extract_features)
-            "is_high_value": False, "is_cross_border": False,
-            "is_wire_transfer": False, "is_new_recipient": False,
+            "is_high_value": False,
+            "is_cross_border": False,
+            "is_wire_transfer": False,
+            "is_new_recipient": False,
             "is_after_hours": False,
             # Misc
-            "device_id": "", "risk_flags": [],
+            "device_id": "",
+            "risk_flags": [],
         }
         for rule in self._rules:
             if not rule.name:

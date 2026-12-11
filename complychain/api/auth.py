@@ -45,7 +45,9 @@ try:
                 if not keys_match(provided, required_key):
                     return JSONResponse(
                         status_code=401,
-                        content={"detail": f"Missing or invalid {_API_KEY_HEADER} header."},
+                        content={
+                            "detail": f"Missing or invalid {_API_KEY_HEADER} header."
+                        },
                     )
             return await call_next(request)
 

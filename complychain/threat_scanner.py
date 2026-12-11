@@ -34,8 +34,8 @@ logger = logging.getLogger(__name__)
 # would make {"currency": "USD"} mean a cash transaction. The UI now prompts
 # for currency_type instead.
 _TX_FIELD_ALIASES = {
-    'receiver': 'beneficiary',
-    'originator': 'sender',
+    "receiver": "beneficiary",
+    "originator": "sender",
 }
 
 
@@ -52,13 +52,14 @@ def _normalise_tx_fields(tx_data: dict) -> dict:
 
 class SecurityError(Exception):
     """Security violation detected in training data."""
+
     pass
 
 
 class SanctionsVerificationStatus(Enum):
-    VERIFIED  = "verified"   # live data loaded successfully this cycle
-    CACHED    = "cached"     # within TTL; last load was live
-    FALLBACK  = "fallback"   # live lists unreachable; using static data
+    VERIFIED = "verified"  # live data loaded successfully this cycle
+    CACHED = "cached"  # within TTL; last load was live
+    FALLBACK = "fallback"  # live lists unreachable; using static data
     TEST_MODE = "test_mode"  # COMPLYCHAIN_TEST_MODE=1
 
 
@@ -76,14 +77,14 @@ class GLBAScanner:
     """
 
     # FinCEN / BSA USD thresholds — override via complychain.constants
-    CTR_THRESHOLD  = CTR_THRESHOLD
-    SAR_THRESHOLD  = SAR_THRESHOLD
+    CTR_THRESHOLD = CTR_THRESHOLD
+    SAR_THRESHOLD = SAR_THRESHOLD
     WIRE_THRESHOLD = WIRE_THRESHOLD
 
     def __init__(self):
         self._lock = threading.Lock()
 
-        self._basic_model = IsolationForest(contamination='auto', random_state=42)
+        self._basic_model = IsolationForest(contamination="auto", random_state=42)
         self._basic_trained = False
 
         # §314.4(b) risk factor weights
@@ -101,10 +102,13 @@ class GLBAScanner:
         # coverage need that distinction; a count alone cannot say which list is
         # stale.
         self._sanctions_sources: dict[str, Optional[bool]] = {
-            "ofac": None, "unsc": None, "uk": None, "fincen": None,
+            "ofac": None,
+            "unsc": None,
+            "uk": None,
+            "fincen": None,
         }
 
-        self.test_mode = os.environ.get('COMPLYCHAIN_TEST_MODE', '0') == '1'
+        self.test_mode = os.environ.get("COMPLYCHAIN_TEST_MODE", "0") == "1"
 
         # Advanced ML engine (uses persisted model if available)
         self._ml_engine = None
@@ -129,11 +133,14 @@ class GLBAScanner:
     def _init_ml_engine(self) -> None:
         try:
             from .detection.ml_engine import MLEngine
+
             engine = MLEngine()
             if engine.model is not None and engine.scaler is not None:
                 self._ml_engine = engine
                 self._use_advanced_ml = True
-                logger.info("Advanced MLEngine loaded — using persisted model for anomaly detection")
+                logger.info(
+                    "Advanced MLEngine loaded — using persisted model for anomaly detection"
+                )
         except Exception as e:
             logger.debug(f"MLEngine not available, using basic IsolationForest: {e}")
 
@@ -164,15 +171,17 @@ class GLBAScanner:
         # Fallback: basic 6-feature IsolationForest
         features = []
         for tx in samples:
-            amount_norm = min(tx.get('amount', 0) / 500_000, 1.0)
-            features.append([
-                amount_norm,
-                len(tx.get('beneficiary', '')) / 100,
-                len(tx.get('sender', '')) / 100,
-                1 if tx.get('cross_border', False) else 0,
-                tx.get('hour', 12) / 24,
-                tx.get('day_of_week', 1) / 7,
-            ])
+            amount_norm = min(tx.get("amount", 0) / 500_000, 1.0)
+            features.append(
+                [
+                    amount_norm,
+                    len(tx.get("beneficiary", "")) / 100,
+                    len(tx.get("sender", "")) / 100,
+                    1 if tx.get("cross_border", False) else 0,
+                    tx.get("hour", 12) / 24,
+                    tx.get("day_of_week", 1) / 7,
+                ]
+            )
         with self._lock:
             self._basic_model.fit(features)
             self._basic_trained = True
@@ -195,68 +204,88 @@ class GLBAScanner:
         risk_score = 0
         threat_flags: list[str] = []
 
-        amount = tx_data.get('amount', 0)
+        amount = tx_data.get("amount", 0)
         if amount > self.CTR_THRESHOLD:
-            risk_score += self.glb_risk_factors['high_value_tx']
-            threat_flags.append('HIGH_VALUE_TRANSACTION')
+            risk_score += self.glb_risk_factors["high_value_tx"]
+            threat_flags.append("HIGH_VALUE_TRANSACTION")
 
-        if tx_data.get('cross_border', False):
-            risk_score += self.glb_risk_factors['cross_border']
-            threat_flags.append('CROSS_BORDER_TRANSFER')
+        if tx_data.get("cross_border", False):
+            risk_score += self.glb_risk_factors["cross_border"]
+            threat_flags.append("CROSS_BORDER_TRANSFER")
 
         # §314.4(c)(1): Device fingerprint — access control enforcement
-        if not tx_data.get('device_fingerprint'):
+        if not tx_data.get("device_fingerprint"):
             risk_score += 10
-            threat_flags.append('MISSING_DEVICE_ID')
+            threat_flags.append("MISSING_DEVICE_ID")
 
         if amount > self.WIRE_THRESHOLD:
-            risk_score += self.glb_risk_factors['wire_transfer']
-            threat_flags.append('WIRE_TRANSFER_MONITORING')
+            risk_score += self.glb_risk_factors["wire_transfer"]
+            threat_flags.append("WIRE_TRANSFER_MONITORING")
 
-        if tx_data.get('transaction_count', 1) > STRUCTURING_TX_COUNT and amount < self.CTR_THRESHOLD:
-            risk_score += self.glb_risk_factors['structuring']
-            threat_flags.append('STRUCTURING_SUSPECTED')
+        if (
+            tx_data.get("transaction_count", 1) > STRUCTURING_TX_COUNT
+            and amount < self.CTR_THRESHOLD
+        ):
+            risk_score += self.glb_risk_factors["structuring"]
+            threat_flags.append("STRUCTURING_SUSPECTED")
 
-        if tx_data.get('currency_type', '').upper() == 'CASH' and amount > self.CTR_THRESHOLD:
-            risk_score += self.glb_risk_factors['currency_transaction']
-            threat_flags.append('CURRENCY_TRANSACTION_REPORTING')
+        if (
+            tx_data.get("currency_type", "").upper() == "CASH"
+            and amount > self.CTR_THRESHOLD
+        ):
+            risk_score += self.glb_risk_factors["currency_transaction"]
+            threat_flags.append("CURRENCY_TRANSACTION_REPORTING")
 
         anomaly_detected = self._run_ml_detection(tx_data)
         if anomaly_detected:
             risk_score += 30
-            threat_flags.append('ML_ANOMALY_DETECTED')
+            threat_flags.append("ML_ANOMALY_DETECTED")
 
         fincen_compliance = self.check_fincen_compliance(tx_data)
 
         with self._lock:
             sanctions_status = self._sanctions_status
-            sanctions_verified = sanctions_status == SanctionsVerificationStatus.VERIFIED
+            sanctions_verified = (
+                sanctions_status == SanctionsVerificationStatus.VERIFIED
+            )
 
         result = {
-            'risk_score': min(risk_score, 100),
-            'threat_flags': threat_flags,
-            'fincen_compliance': fincen_compliance,
-            'currency': 'USD',
-            'compliance_requirements': self._get_compliance_requirements(tx_data),
-            'sanctions_data_verified': sanctions_verified,
-            'sanctions_status': sanctions_status.value,
+            "risk_score": min(risk_score, 100),
+            "threat_flags": threat_flags,
+            "fincen_compliance": fincen_compliance,
+            "currency": "USD",
+            "compliance_requirements": self._get_compliance_requirements(tx_data),
+            "sanctions_data_verified": sanctions_verified,
+            "sanctions_status": sanctions_status.value,
         }
 
         # Emit events — deferred import to avoid circular dependency
         try:
             from .events import Event, EventType, default_bus
-            final_risk = result['risk_score']
+
+            final_risk = result["risk_score"]
             if threat_flags:
-                default_bus.emit(Event(
-                    EventType.THREAT_DETECTED,
-                    {"risk_score": final_risk, "threat_flags": threat_flags,
-                     "sender": tx_data.get("sender", ""), "beneficiary": tx_data.get("beneficiary", "")},
-                ))
+                default_bus.emit(
+                    Event(
+                        EventType.THREAT_DETECTED,
+                        {
+                            "risk_score": final_risk,
+                            "threat_flags": threat_flags,
+                            "sender": tx_data.get("sender", ""),
+                            "beneficiary": tx_data.get("beneficiary", ""),
+                        },
+                    )
+                )
             if fincen_compliance.get("sanctions_match"):
-                default_bus.emit(Event(
-                    EventType.SANCTION_HIT,
-                    {"entity": tx_data.get("beneficiary", ""), "risk_score": final_risk},
-                ))
+                default_bus.emit(
+                    Event(
+                        EventType.SANCTION_HIT,
+                        {
+                            "entity": tx_data.get("beneficiary", ""),
+                            "risk_score": final_risk,
+                        },
+                    )
+                )
         except Exception:
             pass
 
@@ -276,15 +305,17 @@ class GLBAScanner:
             model = self._basic_model
 
         if trained:
-            amount_norm = min(tx_data.get('amount', 0) / 500_000, 1.0)
-            features = [[
-                amount_norm,
-                len(tx_data.get('beneficiary', '')) / 100,
-                len(tx_data.get('sender', '')) / 100,
-                1 if tx_data.get('cross_border', False) else 0,
-                tx_data.get('hour', 12) / 24,
-                tx_data.get('day_of_week', 1) / 7,
-            ]]
+            amount_norm = min(tx_data.get("amount", 0) / 500_000, 1.0)
+            features = [
+                [
+                    amount_norm,
+                    len(tx_data.get("beneficiary", "")) / 100,
+                    len(tx_data.get("sender", "")) / 100,
+                    1 if tx_data.get("cross_border", False) else 0,
+                    tx_data.get("hour", 12) / 24,
+                    tx_data.get("day_of_week", 1) / 7,
+                ]
+            ]
             score = 1 - model.decision_function(features)[0]
             return bool(score > ML_ANOMALY_THRESHOLD)
 
@@ -299,34 +330,33 @@ class GLBAScanner:
         Full FinCEN BSA compliance check.
         Implements §314.4(c)(8) monitoring requirements.
         """
-        amount = tx_data.get('amount', 0)
-        risk_flags = tx_data.get('risk_flags', [])
+        amount = tx_data.get("amount", 0)
+        risk_flags = tx_data.get("risk_flags", [])
 
         ctr_required = (
-            tx_data.get('currency_type', '').upper() == 'CASH'
+            tx_data.get("currency_type", "").upper() == "CASH"
             and amount >= self.CTR_THRESHOLD
         )
-        sar_required = (
-            amount >= self.SAR_THRESHOLD
-            and any(f in risk_flags for f in ('STRUCTURING_SUSPECTED', 'SANCTIONS_MATCH'))
+        sar_required = amount >= self.SAR_THRESHOLD and any(
+            f in risk_flags for f in ("STRUCTURING_SUSPECTED", "SANCTIONS_MATCH")
         )
         wire_monitoring = (
             amount >= self.WIRE_THRESHOLD
-            and tx_data.get('transfer_type', '').upper() == 'WIRE'
+            and tx_data.get("transfer_type", "").upper() == "WIRE"
         )
         structuring_detected = (
-            tx_data.get('transaction_count', 1) > STRUCTURING_TX_COUNT
+            tx_data.get("transaction_count", 1) > STRUCTURING_TX_COUNT
             and amount < self.CTR_THRESHOLD
-            and tx_data.get('time_period_hours', 24) <= 24
+            and tx_data.get("time_period_hours", 24) <= 24
         )
         sanctions_match = self._check_sanctions_match(tx_data)
 
         return {
-            'ctr_required': ctr_required,
-            'sar_required': sar_required,
-            'wire_monitoring': wire_monitoring,
-            'structuring_detected': structuring_detected,
-            'sanctions_match': sanctions_match,
+            "ctr_required": ctr_required,
+            "sar_required": sar_required,
+            "wire_monitoring": wire_monitoring,
+            "structuring_detected": structuring_detected,
+            "sanctions_match": sanctions_match,
         }
 
     # ------------------------------------------------------------------
@@ -350,8 +380,10 @@ class GLBAScanner:
 
         current_time = time.time()
         with self._lock:
-            if (self._sanction_cache
-                    and (current_time - self._last_cache_update) < self._cache_expiry):
+            if (
+                self._sanction_cache
+                and (current_time - self._last_cache_update) < self._cache_expiry
+            ):
                 self._sanctions_status = SanctionsVerificationStatus.CACHED
                 return self._sanction_cache
 
@@ -360,7 +392,10 @@ class GLBAScanner:
         live_sources_loaded = 0
 
         sources: dict[str, Optional[bool]] = {
-            "ofac": None, "unsc": None, "uk": None, "fincen": None,
+            "ofac": None,
+            "unsc": None,
+            "uk": None,
+            "fincen": None,
         }
 
         ofac = self._load_ofac_sdn_list()
@@ -382,7 +417,7 @@ class GLBAScanner:
             live_sources_loaded += 1
         entities.update(uk)
 
-        fincen_key = os.environ.get('COMPLYCHAIN_FINCEN_API_KEY')
+        fincen_key = os.environ.get("COMPLYCHAIN_FINCEN_API_KEY")
         if fincen_key:
             fincen = self._load_fincen_bsa_data(fincen_key)
             sources["fincen"] = fincen != self._get_fincen_fallback_data()
@@ -436,22 +471,24 @@ class GLBAScanner:
         """Load OFAC Specially Designated Nationals (SDN) list (publicly available)."""
         try:
             response = requests.get(
-                'https://www.treasury.gov/ofac/downloads/sdn.xml',
+                "https://www.treasury.gov/ofac/downloads/sdn.xml",
                 timeout=self._fincen_timeout,
-                headers={'User-Agent': 'ComplyChain-GLBA-Scanner/1.0'},
+                headers={"User-Agent": "ComplyChain-GLBA-Scanner/1.0"},
             )
             response.raise_for_status()
 
-            ns_uri = 'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN'
+            ns_uri = "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN"
             root = ET.fromstring(response.content)
 
             entities: set[str] = set()
-            for sdn in (root.findall(f'.//{{{ns_uri}}}sdnEntry') or root.findall('.//sdnEntry')):
-                for tag in ('lastName', 'firstName', f'{{{ns_uri}}}lastName'):
+            for sdn in root.findall(f".//{{{ns_uri}}}sdnEntry") or root.findall(
+                ".//sdnEntry"
+            ):
+                for tag in ("lastName", "firstName", f"{{{ns_uri}}}lastName"):
                     name_elem = sdn.find(tag)
                     if name_elem is not None and name_elem.text:
                         entities.add(name_elem.text.upper())
-                for aka in (sdn.findall(f'.//{{{ns_uri}}}aka') or sdn.findall('.//aka')):
+                for aka in sdn.findall(f".//{{{ns_uri}}}aka") or sdn.findall(".//aka"):
                     if aka.text:
                         entities.add(aka.text.upper())
 
@@ -468,20 +505,20 @@ class GLBAScanner:
         """Load FinCEN BSA data (requires COMPLYCHAIN_FINCEN_API_KEY)."""
         try:
             response = requests.get(
-                'https://bsaefiling1.fincen.treas.gov/api/v1/suspicious-activity',
+                "https://bsaefiling1.fincen.treas.gov/api/v1/suspicious-activity",
                 timeout=self._fincen_timeout,
                 headers={
-                    'Authorization': f'Bearer {api_key}',
-                    'User-Agent': 'ComplyChain-GLBA-Scanner/1.0',
-                    'Accept': 'application/json',
+                    "Authorization": f"Bearer {api_key}",
+                    "User-Agent": "ComplyChain-GLBA-Scanner/1.0",
+                    "Accept": "application/json",
                 },
             )
             response.raise_for_status()
             data = response.json()
             entities: set[str] = set()
-            for entity in data.get('suspicious_entities', []):
-                if 'name' in entity:
-                    entities.add(entity['name'].upper())
+            for entity in data.get("suspicious_entities", []):
+                if "name" in entity:
+                    entities.add(entity["name"].upper())
             return entities
         except Exception as e:
             logger.warning(f"FinCEN BSA data unavailable: {e}")
@@ -491,15 +528,15 @@ class GLBAScanner:
         """Load UN Security Council consolidated sanctions list."""
         try:
             response = requests.get(
-                'https://scsanctions.un.org/resources/xml/en/consolidated.xml',
+                "https://scsanctions.un.org/resources/xml/en/consolidated.xml",
                 timeout=self._fincen_timeout,
-                headers={'User-Agent': 'ComplyChain-GLBA-Scanner/1.0'},
+                headers={"User-Agent": "ComplyChain-GLBA-Scanner/1.0"},
             )
             response.raise_for_status()
             root = ET.fromstring(response.content)
             entities: set[str] = set()
-            for individual in root.findall('.//INDIVIDUAL'):
-                for tag in ('FIRST_NAME', 'SECOND_NAME', 'THIRD_NAME'):
+            for individual in root.findall(".//INDIVIDUAL"):
+                for tag in ("FIRST_NAME", "SECOND_NAME", "THIRD_NAME"):
                     elem = individual.find(tag)
                     if elem is not None and elem.text:
                         entities.add(elem.text.upper())
@@ -515,16 +552,17 @@ class GLBAScanner:
         try:
             import csv
             from io import StringIO
+
             response = requests.get(
-                'https://assets.publishing.service.gov.uk/government/uploads/system/'
-                'uploads/attachment_data/file/consolidated_list.csv',
+                "https://assets.publishing.service.gov.uk/government/uploads/system/"
+                "uploads/attachment_data/file/consolidated_list.csv",
                 timeout=self._fincen_timeout,
-                headers={'User-Agent': 'ComplyChain-GLBA-Scanner/1.0'},
+                headers={"User-Agent": "ComplyChain-GLBA-Scanner/1.0"},
             )
             response.raise_for_status()
             entities: set[str] = set()
             for row in csv.DictReader(StringIO(response.text)):
-                name = row.get('Name') or row.get('name')
+                name = row.get("Name") or row.get("name")
                 if name:
                     entities.add(name.upper())
             if entities:
@@ -540,22 +578,35 @@ class GLBAScanner:
 
     def _get_ofac_fallback_data(self) -> set[str]:
         return {
-            'AL-QAIDA', 'ISIS', 'ISLAMIC STATE', 'TALIBAN', 'HAMAS',
-            'HEZBOLLAH', 'BOKO HARAM', 'AL SHABAAB', 'WAGNER GROUP',
-            'NORTH KOREA', 'DPRK', 'IRAN REVOLUTIONARY GUARD', 'IRGC',
+            "AL-QAIDA",
+            "ISIS",
+            "ISLAMIC STATE",
+            "TALIBAN",
+            "HAMAS",
+            "HEZBOLLAH",
+            "BOKO HARAM",
+            "AL SHABAAB",
+            "WAGNER GROUP",
+            "NORTH KOREA",
+            "DPRK",
+            "IRAN REVOLUTIONARY GUARD",
+            "IRGC",
         }
 
     def _get_fincen_fallback_data(self) -> set[str]:
         return {
-            'MONEY LAUNDERING ORG 1', 'TERROR FINANCING GROUP',
-            'CYBER CRIME SYNDICATE', 'DRUG TRAFFICKING ORG', 'CORRUPTION NETWORK',
+            "MONEY LAUNDERING ORG 1",
+            "TERROR FINANCING GROUP",
+            "CYBER CRIME SYNDICATE",
+            "DRUG TRAFFICKING ORG",
+            "CORRUPTION NETWORK",
         }
 
     def _get_unsc_fallback_data(self) -> set[str]:
-        return {'UNSC DESIGNATED 1', 'UNSC DESIGNATED 2', 'UNSC DESIGNATED 3'}
+        return {"UNSC DESIGNATED 1", "UNSC DESIGNATED 2", "UNSC DESIGNATED 3"}
 
     def _get_uk_fallback_data(self) -> set[str]:
-        return {'UK SANCTIONED 1', 'UK SANCTIONED 2', 'UK SANCTIONED 3'}
+        return {"UK SANCTIONED 1", "UK SANCTIONED 2", "UK SANCTIONED 3"}
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -565,7 +616,7 @@ class GLBAScanner:
         """Validate training data integrity (§314.4(b) — risk assessment)."""
         if not samples:
             return True
-        required_keys = {'amount', 'beneficiary', 'sender'}
+        required_keys = {"amount", "beneficiary", "sender"}
         if not all(required_keys.issubset(tx) for tx in samples):
             return False
 
@@ -581,11 +632,11 @@ class GLBAScanner:
                 cache = self.load_sanction_list()
 
         for tx in samples:
-            beneficiary_upper = tx['beneficiary'].upper()
+            beneficiary_upper = tx["beneficiary"].upper()
             if any(entity in beneficiary_upper for entity in cache):
                 return False
 
-        amounts = [tx['amount'] for tx in samples]
+        amounts = [tx["amount"] for tx in samples]
         min_amount = min(amounts)
         if min_amount <= 0:
             return True
@@ -602,27 +653,30 @@ class GLBAScanner:
         if not cache:
             cache = self.load_sanction_list()
 
-        beneficiary = tx_data.get('beneficiary', '').upper()
-        sender = tx_data.get('sender', '').upper()
-        return any(
-            entity in beneficiary or entity in sender
-            for entity in cache
-        )
+        beneficiary = tx_data.get("beneficiary", "").upper()
+        sender = tx_data.get("sender", "").upper()
+        return any(entity in beneficiary or entity in sender for entity in cache)
 
     def _get_compliance_requirements(self, tx_data: dict) -> list[str]:
         """Return applicable GLBA/FinCEN requirements for this transaction."""
         requirements: list[str] = []
-        amount = tx_data.get('amount', 0)
+        amount = tx_data.get("amount", 0)
 
         if amount > self.CTR_THRESHOLD:
-            requirements.append('GLBA_314_4_c_8_HIGH_VALUE_MONITORING')
-        if tx_data.get('device_fingerprint'):
-            requirements.append('GLBA_314_4_c_1_DEVICE_ACCESS_CONTROL')
-        if amount >= self.CTR_THRESHOLD and tx_data.get('currency_type', '').upper() == 'CASH':
-            requirements.append('FINCEN_CTR_REQUIRED')
-        if amount >= self.WIRE_THRESHOLD and tx_data.get('transfer_type', '').upper() == 'WIRE':
-            requirements.append('FINCEN_WIRE_MONITORING')
+            requirements.append("GLBA_314_4_c_8_HIGH_VALUE_MONITORING")
+        if tx_data.get("device_fingerprint"):
+            requirements.append("GLBA_314_4_c_1_DEVICE_ACCESS_CONTROL")
+        if (
+            amount >= self.CTR_THRESHOLD
+            and tx_data.get("currency_type", "").upper() == "CASH"
+        ):
+            requirements.append("FINCEN_CTR_REQUIRED")
+        if (
+            amount >= self.WIRE_THRESHOLD
+            and tx_data.get("transfer_type", "").upper() == "WIRE"
+        ):
+            requirements.append("FINCEN_WIRE_MONITORING")
         if self._check_sanctions_match(tx_data):
-            requirements.append('OFAC_SANCTIONS_SCREENING')
+            requirements.append("OFAC_SANCTIONS_SCREENING")
 
         return requirements

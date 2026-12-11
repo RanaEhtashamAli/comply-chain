@@ -54,6 +54,7 @@ try:
         """Feed velocity and drift. Best-effort: detection must not fail a scan."""
         try:
             from .detection import observe_scan
+
             observe_scan(tx_data, result)
         except Exception as exc:
             logger.warning("Detector observation failed: %s", exc)
@@ -66,10 +67,12 @@ try:
         """
         try:
             from .rules import active_engine
+
             engine = active_engine()
             if engine is None:
                 return {}
             from dataclasses import asdict, is_dataclass
+
             outcome = engine.evaluate(tx_data)
             return {"rules": asdict(outcome) if is_dataclass(outcome) else outcome}
         except Exception as exc:
@@ -87,6 +90,7 @@ try:
         """
         try:
             from .aml import record_transaction
+
             record_transaction(tx_data)
         except Exception as exc:
             logger.warning("Could not add scan to AML graph: %s", exc)
@@ -102,7 +106,9 @@ try:
         try:
             return GLBAScanner().check_fincen_compliance(req.tx_data)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"FinCEN check failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"FinCEN check failed: {exc}"
+            ) from exc
 
     @router.post("")
     def scan(req: ScanRequest):
@@ -124,7 +130,11 @@ try:
         _feed_aml_graph(req.tx_data)
         _observe_detectors(req.tx_data, result)
         explanation = ExplanationEngine().explain(result, req.tx_data)
-        return {**result, **_apply_rules(req.tx_data), "explanation": explanation.to_dict()}
+        return {
+            **result,
+            **_apply_rules(req.tx_data),
+            "explanation": explanation.to_dict(),
+        }
 
 except ImportError:
     pass

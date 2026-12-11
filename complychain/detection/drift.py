@@ -91,7 +91,9 @@ class DriftDetector:
             "drift_detected": self._drift_detected,
             "cumsum": self._cumsum,
             "window_mean": sum(scores) / n if n else 0.0,
-            "window_std": float(
-                (sum((s - sum(scores) / n) ** 2 for s in scores) / n) ** 0.5
-            ) if n > 1 else 0.0,
+            "window_std": (
+                float((sum((s - sum(scores) / n) ** 2 for s in scores) / n) ** 0.5)
+                if n > 1
+                else 0.0
+            ),
         }

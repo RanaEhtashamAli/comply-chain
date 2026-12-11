@@ -47,14 +47,16 @@ class AuditChainVerifier:
 
     def __init__(self, audit_dir: Optional[Path] = None) -> None:
         self._audit_dir = audit_dir or Path(
-            os.environ.get("COMPLYCHAIN_AUDIT_DIR",
-                           str(Path.home() / ".complychain" / "audit"))
+            os.environ.get(
+                "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
+            )
         )
 
     def verify(self) -> AuditVerificationResult:
         if not chain_exists(self._audit_dir):
             return AuditVerificationResult(
-                ok=False, total_entries=0,
+                ok=False,
+                total_entries=0,
                 findings=["audit_chain.json not found."],
             )
 
@@ -62,7 +64,8 @@ class AuditChainVerifier:
             data = read_chain(self._audit_dir)
         except json.JSONDecodeError as exc:
             return AuditVerificationResult(
-                ok=False, total_entries=0,
+                ok=False,
+                total_entries=0,
                 findings=[f"audit_chain.json is malformed: {exc}"],
             )
 

@@ -53,14 +53,26 @@ try:
 
             detector = VelocityDetector()
             replayed = 0
-            for row in aml_store.load_edges(window_seconds=detector._window_seconds
-                                            if hasattr(detector, "_window_seconds") else None):
+            for row in aml_store.load_edges(
+                window_seconds=(
+                    detector._window_seconds
+                    if hasattr(detector, "_window_seconds")
+                    else None
+                )
+            ):
                 try:
-                    detector.observe(row["originator"], float(row["amount"]), timestamp=row["timestamp"])
+                    detector.observe(
+                        row["originator"],
+                        float(row["amount"]),
+                        timestamp=row["timestamp"],
+                    )
                     replayed += 1
                 except Exception:
                     continue
-            logger.info("Velocity detector rehydrated from %d persisted transaction(s)", replayed)
+            logger.info(
+                "Velocity detector rehydrated from %d persisted transaction(s)",
+                replayed,
+            )
             _velocity = detector
             return _velocity
 
@@ -90,9 +102,7 @@ try:
         Exported for /scan. Best-effort: detection must never fail a scan.
         """
         try:
-            entity = (
-                tx_data.get("originator") or tx_data.get("sender") or "unknown"
-            )
+            entity = tx_data.get("originator") or tx_data.get("sender") or "unknown"
             amount = float(tx_data.get("amount", 0) or 0)
             _get_velocity().observe(entity, amount, timestamp=tx_data.get("timestamp"))
         except Exception as exc:
@@ -184,7 +194,9 @@ try:
             detector = EnsembleDetector(contamination=req.contamination)
             detector.fit_from_transactions(req.transactions, engine._extract_features)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Ensemble fit failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Ensemble fit failed: {exc}"
+            ) from exc
 
         _ENSEMBLE["detector"] = detector
         return {"fitted": detector.is_fitted, "samples": len(req.transactions)}
@@ -209,6 +221,7 @@ try:
     def model_info():
         """Metadata for the persisted anomaly model — path, trained state, features."""
         from ...detection.ml_engine import MLEngine
+
         return MLEngine().get_model_info()
 
     @router.get("/ensemble")

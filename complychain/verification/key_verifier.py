@@ -45,8 +45,9 @@ class KeyVerifier:
         max_key_age_days: int = DEFAULT_MAX_KEY_AGE_DAYS,
     ) -> None:
         self._key_dir = key_dir or Path(
-            os.environ.get("COMPLYCHAIN_KEY_DIR",
-                           str(Path.home() / ".complychain" / "keys"))
+            os.environ.get(
+                "COMPLYCHAIN_KEY_DIR", str(Path.home() / ".complychain" / "keys")
+            )
         )
         self._max_key_age_days = max_key_age_days
 
@@ -93,6 +94,7 @@ class KeyVerifier:
         round_trip_passed = False
         try:
             from ..crypto_engine import QuantumSafeSigner
+
             signer = QuantumSafeSigner()
             priv_pem = next(self._key_dir.glob("private_key_*.pem"), None)
             pub_pem = next(self._key_dir.glob("public_key_*.pem"), None)
@@ -102,9 +104,13 @@ class KeyVerifier:
                 sig = signer.sign(self.TEST_PAYLOAD)
                 round_trip_passed = signer.verify(self.TEST_PAYLOAD, sig)
                 if not round_trip_passed:
-                    findings.append("Round-trip sign/verify returned False — key may be corrupted.")
+                    findings.append(
+                        "Round-trip sign/verify returned False — key may be corrupted."
+                    )
             else:
-                findings.append("Could not locate private/public PEM pair for round-trip test.")
+                findings.append(
+                    "Could not locate private/public PEM pair for round-trip test."
+                )
         except Exception as exc:
             findings.append(f"Round-trip sign/verify failed: {exc}")
 

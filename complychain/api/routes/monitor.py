@@ -1,4 +1,5 @@
 """Continuous monitoring job endpoints."""
+
 from typing import Any
 
 try:
@@ -24,15 +25,19 @@ try:
     def _monitor_dir():
         import os
         from pathlib import Path
-        return Path(os.environ.get(
-            "COMPLYCHAIN_MONITOR_DIR", str(Path.home() / ".complychain" / "monitor")
-        ))
+
+        return Path(
+            os.environ.get(
+                "COMPLYCHAIN_MONITOR_DIR", str(Path.home() / ".complychain" / "monitor")
+            )
+        )
 
     def _jobs_file():
         return _monitor_dir() / "jobs.json"
 
     def _job_to_dict(job) -> dict[str, Any]:
         from dataclasses import asdict
+
         d = asdict(job)
         d["last_run"] = job.last_run.isoformat() if job.last_run else None
         return d
@@ -42,17 +47,23 @@ try:
 
         from ...monitoring.scheduler import ScheduledJob
         from ...regulations.base import InstitutionProfile
+
         return ScheduledJob(
             job_id=data["job_id"],
             regulation_id=data["regulation_id"],
             cron=data["cron"],
             profile=InstitutionProfile(**data["profile"]),
-            last_run=datetime.fromisoformat(data["last_run"]) if data.get("last_run") else None,
+            last_run=(
+                datetime.fromisoformat(data["last_run"])
+                if data.get("last_run")
+                else None
+            ),
             last_status=data.get("last_status"),
         )
 
     def _persist(scheduler) -> None:
         import json
+
         _monitor_dir().mkdir(parents=True, exist_ok=True)
         jobs = [_job_to_dict(j) for j in scheduler.list_jobs()]
         _jobs_file().write_text(json.dumps(jobs, indent=2))
@@ -61,10 +72,12 @@ try:
         global _scheduler
         if _scheduler is None:
             from ...monitoring.scheduler import MonitoringScheduler
+
             _scheduler = MonitoringScheduler()
             jobs_file = _jobs_file()
             if jobs_file.exists():
                 import json
+
                 for entry in json.loads(jobs_file.read_text()):
                     _scheduler.restore_job(_job_from_dict(entry))
             _scheduler.start()
@@ -75,7 +88,9 @@ try:
         from ...regulations import InstitutionProfile, default_registry
 
         if default_registry.get(req.regulation) is None:
-            raise HTTPException(status_code=400, detail=f"Unknown regulation '{req.regulation}'.")
+            raise HTTPException(
+                status_code=400, detail=f"Unknown regulation '{req.regulation}'."
+            )
 
         if len(req.schedule.strip().split()) != 5:
             raise HTTPException(
@@ -96,7 +111,9 @@ try:
         try:
             job_id = scheduler.schedule(req.regulation, req.schedule, profile)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid schedule: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Invalid schedule: {exc}"
+            ) from exc
 
         _persist(scheduler)
         job = next(j for j in scheduler.list_jobs() if j.job_id == job_id)

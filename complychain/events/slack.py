@@ -19,16 +19,11 @@ from .types import Event, EventType
 _logger = logging.getLogger(__name__)
 
 _TEMPLATES = {
-    EventType.THREAT_DETECTED:
-        ":rotating_light: *Threat detected* | risk_score={risk_score}",
-    EventType.SANCTION_HIT:
-        ":no_entry: *Sanctions match* | entity={entity}",
-    EventType.COMPLIANCE_STATUS_CHANGED:
-        ":clipboard: *Compliance status changed* | {regulation} → {status}",
-    EventType.ASSESSMENT_COMPLETED:
-        ":white_check_mark: *Assessment completed* | {regulation} risk={risk_score:.2f}",
-    EventType.DRIFT_DETECTED:
-        ":chart_with_upwards_trend: *Model drift detected* | drift_detected={drift_detected}",
+    EventType.THREAT_DETECTED: ":rotating_light: *Threat detected* | risk_score={risk_score}",
+    EventType.SANCTION_HIT: ":no_entry: *Sanctions match* | entity={entity}",
+    EventType.COMPLIANCE_STATUS_CHANGED: ":clipboard: *Compliance status changed* | {regulation} → {status}",
+    EventType.ASSESSMENT_COMPLETED: ":white_check_mark: *Assessment completed* | {regulation} risk={risk_score:.2f}",
+    EventType.DRIFT_DETECTED: ":chart_with_upwards_trend: *Model drift detected* | drift_detected={drift_detected}",
 }
 
 

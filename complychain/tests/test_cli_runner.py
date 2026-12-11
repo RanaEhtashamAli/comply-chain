@@ -14,6 +14,7 @@ runner = CliRunner()
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_tx_file(tmp_path, **kwargs):
     defaults = {"amount": 5000, "beneficiary": "Alice", "sender": "Bob"}
     defaults.update(kwargs)
@@ -24,7 +25,12 @@ def _make_tx_file(tmp_path, **kwargs):
 
 def _make_training_file(tmp_path):
     data = [
-        {"amount": 1000 * i, "beneficiary": f"B{i}", "sender": f"S{i}", "cross_border": False}
+        {
+            "amount": 1000 * i,
+            "beneficiary": f"B{i}",
+            "sender": f"S{i}",
+            "cross_border": False,
+        }
         for i in range(1, 6)
     ]
     f = tmp_path / "train.json"
@@ -35,6 +41,7 @@ def _make_training_file(tmp_path):
 # ---------------------------------------------------------------------------
 # audit — no-op command (simplest, good smoke test)
 # ---------------------------------------------------------------------------
+
 
 def test_audit_verify_fails_when_there_is_no_chain(tmp_path, monkeypatch):
     """
@@ -55,7 +62,9 @@ def test_audit_verify_succeeds_on_a_valid_chain(tmp_path, monkeypatch):
     # signature, so a hand-written JSON file would not verify.
     from complychain.audit_system import GLBAAuditor
 
-    GLBAAuditor().log_transaction({"event": "cli_test", "amount": 1}, signature=b"test_sig")
+    GLBAAuditor().log_transaction(
+        {"event": "cli_test", "amount": 1}, signature=b"test_sig"
+    )
 
     result = runner.invoke(app, ["audit", "verify"])
     assert result.exit_code == 0
@@ -86,6 +95,7 @@ def test_compliance_check_runs_a_real_assessment():
 # compliance
 # ---------------------------------------------------------------------------
 
+
 def test_compliance_show():
     result = runner.invoke(app, ["compliance", "show"])
     assert result.exit_code == 0
@@ -99,6 +109,7 @@ def test_compliance_check():
 # ---------------------------------------------------------------------------
 # scan
 # ---------------------------------------------------------------------------
+
 
 def test_scan_command_basic(tmp_path):
     tx_file = _make_tx_file(tmp_path)
@@ -125,6 +136,7 @@ def test_scan_command_nonexistent_file():
 # report
 # ---------------------------------------------------------------------------
 
+
 def test_report_daily(tmp_path):
     out = tmp_path / "report.pdf"
     result = runner.invoke(app, ["report", "daily", "--output", str(out)])
@@ -149,29 +161,43 @@ def test_report_incident(tmp_path):
 # train_model
 # ---------------------------------------------------------------------------
 
+
 def test_train_model_command(tmp_path):
     train_file = _make_training_file(tmp_path)
     model_dir = tmp_path / "models"
-    result = runner.invoke(app, [
-        "train-model", str(train_file),
-        "--model-path", str(model_dir),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "train-model",
+            str(train_file),
+            "--model-path",
+            str(model_dir),
+        ],
+    )
     assert result.exit_code == 0
 
 
 def test_train_model_with_validation(tmp_path):
     train_file = _make_training_file(tmp_path)
-    val_data = [{"amount": 999 * i, "beneficiary": f"C{i}", "sender": f"D{i}", "is_anomaly": 0}
-                for i in range(1, 4)]
-    val_data[0]['is_anomaly'] = 1  # both classes needed for ROC AUC
+    val_data = [
+        {"amount": 999 * i, "beneficiary": f"C{i}", "sender": f"D{i}", "is_anomaly": 0}
+        for i in range(1, 4)
+    ]
+    val_data[0]["is_anomaly"] = 1  # both classes needed for ROC AUC
     val_file = tmp_path / "val.json"
     val_file.write_text(json.dumps(val_data))
     model_dir = tmp_path / "models"
-    result = runner.invoke(app, [
-        "train-model", str(train_file),
-        "--validation", str(val_file),
-        "--model-path", str(model_dir),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "train-model",
+            str(train_file),
+            "--validation",
+            str(val_file),
+            "--model-path",
+            str(model_dir),
+        ],
+    )
     assert result.exit_code == 0
 
 
@@ -184,16 +210,23 @@ def test_train_model_nonexistent_file():
 # sign / verify
 # ---------------------------------------------------------------------------
 
+
 def test_sign_command_generates_keys(tmp_path):
     data_file = tmp_path / "data.bin"
     data_file.write_bytes(b"hello complychain")
     key_dir = tmp_path / "keys"
     sig_file = tmp_path / "sig.bin"
-    result = runner.invoke(app, [
-        "sign", str(data_file),
-        "--key-dir", str(key_dir),
-        "--output", str(sig_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "sign",
+            str(data_file),
+            "--key-dir",
+            str(key_dir),
+            "--output",
+            str(sig_file),
+        ],
+    )
     assert result.exit_code == 0
     assert sig_file.exists()
 
@@ -236,10 +269,16 @@ def test_verify_command_valid_signature(tmp_path):
     pub_pem_file = tmp_path / "pub.pem"
     pub_pem_file.write_text(signer.export_public_key_pem())
 
-    result = runner.invoke(app, [
-        "verify", str(data_file), str(sig_file),
-        "--public-key", str(pub_pem_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "verify",
+            str(data_file),
+            str(sig_file),
+            "--public-key",
+            str(pub_pem_file),
+        ],
+    )
     assert result.exit_code == 0
 
 
@@ -267,10 +306,16 @@ def test_verify_command_invalid_signature(tmp_path):
 
     # Tamper with the data
     data_file.write_bytes(b"tampered")
-    result = runner.invoke(app, [
-        "verify", str(data_file), str(sig_file),
-        "--public-key", str(pub_pem_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "verify",
+            str(data_file),
+            str(sig_file),
+            "--public-key",
+            str(pub_pem_file),
+        ],
+    )
     assert result.exit_code == 1
 
 
@@ -278,16 +323,23 @@ def test_verify_command_invalid_signature(tmp_path):
 # quantum_sign / quantum_verify
 # ---------------------------------------------------------------------------
 
+
 def test_quantum_sign_command(tmp_path):
     data_file = tmp_path / "data.bin"
     data_file.write_bytes(b"quantum payload")
     key_dir = tmp_path / "qkeys"
     sig_file = tmp_path / "qsig.bin"
-    result = runner.invoke(app, [
-        "quantum-sign", str(data_file),
-        "--key-dir", str(key_dir),
-        "--output", str(sig_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "quantum-sign",
+            str(data_file),
+            "--key-dir",
+            str(key_dir),
+            "--output",
+            str(sig_file),
+        ],
+    )
     assert result.exit_code == 0
     assert sig_file.exists()
 
@@ -296,7 +348,9 @@ def test_quantum_sign_no_output(tmp_path):
     data_file = tmp_path / "data.bin"
     data_file.write_bytes(b"quantum payload")
     key_dir = tmp_path / "qkeys"
-    result = runner.invoke(app, ["quantum-sign", str(data_file), "--key-dir", str(key_dir)])
+    result = runner.invoke(
+        app, ["quantum-sign", str(data_file), "--key-dir", str(key_dir)]
+    )
     assert result.exit_code == 0
 
 
@@ -314,10 +368,16 @@ def test_quantum_verify_valid(tmp_path):
     pub_pem_file = tmp_path / "pub.pem"
     pub_pem_file.write_text(signer.export_public_key_pem())
 
-    result = runner.invoke(app, [
-        "quantum-verify", str(data_file), str(sig_file),
-        "--public-key", str(pub_pem_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "quantum-verify",
+            str(data_file),
+            str(sig_file),
+            "--public-key",
+            str(pub_pem_file),
+        ],
+    )
     assert result.exit_code == 0
 
 
@@ -335,10 +395,16 @@ def test_quantum_verify_invalid_sig(tmp_path):
     pub_pem_file.write_text(signer.export_public_key_pem())
 
     data_file.write_bytes(b"tampered")
-    result = runner.invoke(app, [
-        "quantum-verify", str(data_file), str(sig_file),
-        "--public-key", str(pub_pem_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "quantum-verify",
+            str(data_file),
+            str(sig_file),
+            "--public-key",
+            str(pub_pem_file),
+        ],
+    )
     assert result.exit_code == 1
 
 
@@ -355,8 +421,11 @@ def test_quantum_verify_no_public_key(tmp_path):
 # quantum_keys
 # ---------------------------------------------------------------------------
 
+
 def test_quantum_keys_generate(tmp_path):
-    result = runner.invoke(app, ["quantum-keys", "generate", "--output-dir", str(tmp_path)])
+    result = runner.invoke(
+        app, ["quantum-keys", "generate", "--output-dir", str(tmp_path)]
+    )
     assert result.exit_code == 0
     assert (tmp_path / "private_key_dilithium3.pem").exists()
     assert (tmp_path / "public_key_dilithium3.pem").exists()
@@ -382,9 +451,15 @@ def test_quantum_keys_import_pem_file(tmp_path):
     signer.generate_keys()
     pub_pem_file = tmp_path / "pub.pem"
     pub_pem_file.write_text(signer.export_public_key_pem())
-    result = runner.invoke(app, [
-        "quantum-keys", "import", "--key-file", str(pub_pem_file),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "quantum-keys",
+            "import",
+            "--key-file",
+            str(pub_pem_file),
+        ],
+    )
     assert result.exit_code == 0
 
 
@@ -400,11 +475,17 @@ def test_quantum_keys_export_with_output_dir(tmp_path):
     priv_file.write_bytes(signer._private_key)
     out_dir = tmp_path / "exported"
 
-    result = runner.invoke(app, [
-        "quantum-keys", "export",
-        "--key-file", str(priv_file),
-        "--output-dir", str(out_dir),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "quantum-keys",
+            "export",
+            "--key-file",
+            str(priv_file),
+            "--output-dir",
+            str(out_dir),
+        ],
+    )
     # May fail since no public key loaded on signer; that's OK — tests error path
     assert result.exit_code in (0, 1)
 
@@ -412,6 +493,7 @@ def test_quantum_keys_export_with_output_dir(tmp_path):
 # ---------------------------------------------------------------------------
 # benchmark
 # ---------------------------------------------------------------------------
+
 
 def test_benchmark_command():
     result = runner.invoke(app, ["benchmark", "--samples", "2"])
@@ -426,6 +508,7 @@ def test_benchmark_custom_algorithm():
 # ---------------------------------------------------------------------------
 # main callback (--verbose path)
 # ---------------------------------------------------------------------------
+
 
 def test_main_callback_verbose(tmp_path):
     tx_file = _make_tx_file(tmp_path)
@@ -443,6 +526,7 @@ def test_main_callback_log_level(tmp_path):
 # sanctions_status command
 # ---------------------------------------------------------------------------
 
+
 def test_sanctions_status_command(monkeypatch):
     monkeypatch.delenv("COMPLYCHAIN_FINCEN_API_KEY", raising=False)
     result = runner.invoke(app, ["sanctions-status"])
@@ -459,10 +543,12 @@ def test_sanctions_status_with_fincen_key(monkeypatch):
 # __main__.py coverage (runs via runpy — same process, tracked by coverage)
 # ---------------------------------------------------------------------------
 
+
 def test_main_module_entry():
     """Covers complychain/__main__.py lines by executing as __main__ in-process."""
     import runpy
     from unittest.mock import patch
+
     with patch("complychain.cli.app") as mock_app:
         runpy.run_module("complychain", run_name="__main__")
     mock_app.assert_called_once()
@@ -472,15 +558,20 @@ def test_main_module_entry():
 # CLI callback — config file path and config exception (lines 58, 65-67)
 # ---------------------------------------------------------------------------
 
+
 def test_callback_config_file_path_printed(tmp_path):
     """Passing --verbose + --config triggers the 'Config file:' console print (line 58)."""
     cfg = tmp_path / "config.yaml"
     cfg.write_text("compliance:\n  mode: strict\n")
-    result = runner.invoke(app, [
-        "--verbose",
-        "--config", str(cfg),
-        "sanctions-status",
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "--verbose",
+            "--config",
+            str(cfg),
+            "sanctions-status",
+        ],
+    )
     assert result.exit_code in (0, 1)
     assert "Config file" in result.output or "config" in result.output.lower()
 
@@ -488,6 +579,7 @@ def test_callback_config_file_path_printed(tmp_path):
 def test_callback_config_load_exception_exits(tmp_path):
     """A failing get_config should print an error and exit with code 1."""
     from unittest.mock import patch
+
     with patch("complychain.cli.get_config", side_effect=RuntimeError("bad config")):
         result = runner.invoke(app, ["sanctions-status"])
     assert result.exit_code == 1
@@ -498,11 +590,16 @@ def test_callback_config_load_exception_exits(tmp_path):
 # quantum-sign — exception handler (lines 371-373)
 # ---------------------------------------------------------------------------
 
+
 def test_quantum_sign_exception_exits(tmp_path):
     """Trigger the quantum_sign except block by passing a nonexistent file."""
-    result = runner.invoke(app, [
-        "quantum-sign", str(tmp_path / "nonexistent.bin"),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "quantum-sign",
+            str(tmp_path / "nonexistent.bin"),
+        ],
+    )
     assert result.exit_code == 1
     assert "Quantum signing failed" in result.output or result.exit_code != 0
 
@@ -511,6 +608,7 @@ def test_quantum_sign_exception_exits(tmp_path):
 # quantum-keys export — success with output-dir (lines 477-485)
 # ---------------------------------------------------------------------------
 
+
 def test_quantum_keys_export_success_with_output_dir(tmp_path):
     """Export a freshly generated key to an output dir — covers lines 477-485."""
     signer = QuantumSafeSigner()
@@ -518,11 +616,17 @@ def test_quantum_keys_export_success_with_output_dir(tmp_path):
     signer.save_keys(tmp_path / "keys", "pw")
     key_file = tmp_path / "keys" / "keystore.json"
     out_dir = tmp_path / "exported"
-    result = runner.invoke(app, [
-        "quantum-keys", "export",
-        "--key-file", str(key_file),
-        "--output-dir", str(out_dir),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "quantum-keys",
+            "export",
+            "--key-file",
+            str(key_file),
+            "--output-dir",
+            str(out_dir),
+        ],
+    )
     # signer in CLI starts fresh — export_public_key_pem may error; accept both
     assert result.exit_code in (0, 1)
 
@@ -531,14 +635,22 @@ def test_quantum_keys_export_success_with_output_dir(tmp_path):
 # regulations assess — json to stdout (line 704)
 # ---------------------------------------------------------------------------
 
+
 def test_regulations_assess_json_stdout():
     """regulations assess --format json without --output writes JSON to stdout via print()."""
-    result = runner.invoke(app, [
-        "regulations", "assess", "glba",
-        "--format", "json",
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "regulations",
+            "assess",
+            "glba",
+            "--format",
+            "json",
+        ],
+    )
     assert result.exit_code == 0
     import json
+
     # print() writes clean JSON (no ANSI); find first '{' to skip any leading console output
     output = result.output
     start = output.find("{")
@@ -551,16 +663,25 @@ def test_regulations_assess_json_stdout():
 # regulations assess — table format with --output file (lines 742-744)
 # ---------------------------------------------------------------------------
 
+
 def test_regulations_assess_table_with_output_file(tmp_path):
     """Table-format assess with --output should write JSON to file."""
     out = tmp_path / "report.json"
-    result = runner.invoke(app, [
-        "regulations", "assess", "glba",
-        "--format", "table",
-        "--output", str(out),
-    ])
+    result = runner.invoke(
+        app,
+        [
+            "regulations",
+            "assess",
+            "glba",
+            "--format",
+            "table",
+            "--output",
+            str(out),
+        ],
+    )
     assert result.exit_code == 0
     assert out.exists()
     import json
+
     parsed = json.loads(out.read_text())
     assert "glba" in parsed

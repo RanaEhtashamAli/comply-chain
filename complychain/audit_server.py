@@ -24,8 +24,10 @@ from datetime import datetime
 
 
 def main():
-    parser = argparse.ArgumentParser(description='ComplyChain Audit Server')
-    parser.add_argument('--data-dir', default='/audit_chain', help='Audit chain data directory')
+    parser = argparse.ArgumentParser(description="ComplyChain Audit Server")
+    parser.add_argument(
+        "--data-dir", default="/audit_chain", help="Audit chain data directory"
+    )
     args = parser.parse_args()
 
     # Ensure audit directory exists
@@ -36,20 +38,21 @@ def main():
     print("GLBA §314.4 compliance: Enabled")
 
     # Create initial audit chain file
-    chain_file = os.path.join(args.data_dir, 'audit_chain.json')
+    chain_file = os.path.join(args.data_dir, "audit_chain.json")
     if not os.path.exists(chain_file):
         initial_chain = {
-            'genesis_block': {
-                'timestamp': datetime.now().isoformat(),
-                'hash': '0000000000000000000000000000000000000000000000000000000000000000',
-                'glba_compliance_version': '314.4'
+            "genesis_block": {
+                "timestamp": datetime.now().isoformat(),
+                "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "glba_compliance_version": "314.4",
             }
         }
-        with open(chain_file, 'w') as f:
+        with open(chain_file, "w") as f:
             json.dump(initial_chain, f, indent=2)
         # Secure file permissions for audit chain
         os.chmod(chain_file, 0o600)  # Restrictive permissions
         print(f"Initialized audit chain at {chain_file}")
+
 
 if __name__ == "__main__":
     main()

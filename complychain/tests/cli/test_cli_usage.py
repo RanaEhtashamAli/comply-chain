@@ -44,22 +44,25 @@ def temp_files():
 
         # Create sample transaction file
         tx_file = temp_path / "sample_tx.json"
-        with open(tx_file, 'w') as f:
-            json.dump({
-                "amount": 5000,
-                "currency": "USD",
-                "timestamp": 1640995200,
-            }, f)
+        with open(tx_file, "w") as f:
+            json.dump(
+                {
+                    "amount": 5000,
+                    "currency": "USD",
+                    "timestamp": 1640995200,
+                },
+                f,
+            )
 
         # Create sample data file for signing
         data_file = temp_path / "sample_data.json"
-        with open(data_file, 'w') as f:
+        with open(data_file, "w") as f:
             json.dump({"test": "data"}, f)
 
         yield {
-            'temp_dir': temp_path,
-            'tx_file': tx_file,
-            'data_file': data_file,
+            "temp_dir": temp_path,
+            "tx_file": tx_file,
+            "data_file": data_file,
         }
 
 
@@ -72,12 +75,22 @@ class TestCLICommands:
         from complychain.cli import app
 
         # Check that app has commands
-        assert hasattr(app, 'registered_commands')
+        assert hasattr(app, "registered_commands")
         assert len(app.registered_commands) > 0
 
         # Check for specific commands (using function names)
-        command_names = [cmd.callback.__name__ for cmd in app.registered_commands if hasattr(cmd, 'callback') and cmd.callback is not None]
-        expected_commands = ['scan', 'quantum_sign', 'quantum_verify', 'quantum_keys', 'benchmark']
+        command_names = [
+            cmd.callback.__name__
+            for cmd in app.registered_commands
+            if hasattr(cmd, "callback") and cmd.callback is not None
+        ]
+        expected_commands = [
+            "scan",
+            "quantum_sign",
+            "quantum_verify",
+            "quantum_keys",
+            "benchmark",
+        ]
 
         for cmd in expected_commands:
             assert cmd in command_names, f"Command {cmd} not found in CLI"
@@ -87,13 +100,17 @@ class TestCLICommands:
         """Test that quantum-safe commands are available."""
         from complychain.cli import app
 
-        command_names = [cmd.callback.__name__ for cmd in app.registered_commands if hasattr(cmd, 'callback') and cmd.callback is not None]
+        command_names = [
+            cmd.callback.__name__
+            for cmd in app.registered_commands
+            if hasattr(cmd, "callback") and cmd.callback is not None
+        ]
 
         # Check for quantum-safe commands
-        assert 'quantum_sign' in command_names
-        assert 'quantum_verify' in command_names
-        assert 'quantum_keys' in command_names
-        assert 'benchmark' in command_names
+        assert "quantum_sign" in command_names
+        assert "quantum_verify" in command_names
+        assert "quantum_keys" in command_names
+        assert "benchmark" in command_names
 
     @pytest.mark.cli
     def test_cli_structure(self):
@@ -102,8 +119,12 @@ class TestCLICommands:
 
         # Test that all commands have proper structure
         for cmd in app.registered_commands:
-            assert hasattr(cmd, 'name') or cmd.name is None  # Some commands might not have names
-            assert hasattr(cmd, 'help') or cmd.help is None  # Some commands might not have help
+            assert (
+                hasattr(cmd, "name") or cmd.name is None
+            )  # Some commands might not have names
+            assert (
+                hasattr(cmd, "help") or cmd.help is None
+            )  # Some commands might not have help
 
     @pytest.mark.cli
     def test_cli_callback(self):
@@ -114,7 +135,7 @@ class TestCLICommands:
         assert callable(main)
 
         # Test with minimal arguments
-        with patch('complychain.cli.console.print'):
+        with patch("complychain.cli.console.print"):
             main(verbose=False, dry_run=False, log_level="INFO", config_file=None)
 
 
@@ -181,11 +202,12 @@ class TestCLIArgumentValidation:
         import inspect
 
         from complychain.cli import scan
+
         sig = inspect.signature(scan)
         params = list(sig.parameters.keys())
 
-        assert 'file' in params
-        assert 'output' in params
+        assert "file" in params
+        assert "output" in params
 
     @pytest.mark.cli
     def test_sign_function_signature(self, temp_files):
@@ -194,11 +216,12 @@ class TestCLIArgumentValidation:
         import inspect
 
         from complychain.cli import sign
+
         sig = inspect.signature(sign)
         params = list(sig.parameters.keys())
 
-        assert 'file' in params
-        assert 'output' in params
+        assert "file" in params
+        assert "output" in params
 
     @pytest.mark.cli
     def test_quantum_sign_function_signature(self, temp_files):
@@ -207,12 +230,13 @@ class TestCLIArgumentValidation:
         import inspect
 
         from complychain.cli import quantum_sign
+
         sig = inspect.signature(quantum_sign)
         params = list(sig.parameters.keys())
 
-        assert 'file' in params
-        assert 'output' in params
-        assert 'algorithm' in params
+        assert "file" in params
+        assert "output" in params
+        assert "algorithm" in params
 
     @pytest.mark.cli
     def test_quantum_keys_function_signature(self, temp_files):
@@ -221,13 +245,14 @@ class TestCLIArgumentValidation:
         import inspect
 
         from complychain.cli import quantum_keys
+
         sig = inspect.signature(quantum_keys)
         params = list(sig.parameters.keys())
 
-        assert 'action' in params
-        assert 'algorithm' in params
-        assert 'output_dir' in params
-        assert 'key_file' in params
+        assert "action" in params
+        assert "algorithm" in params
+        assert "output_dir" in params
+        assert "key_file" in params
 
 
 class TestCLIOutputFormat:
@@ -239,9 +264,9 @@ class TestCLIOutputFormat:
         from complychain.cli import app
 
         # Test app properties
-        assert hasattr(app, 'info')
-        assert hasattr(app, 'registered_commands')
-        assert hasattr(app, 'callback')
+        assert hasattr(app, "info")
+        assert hasattr(app, "registered_commands")
+        assert hasattr(app, "callback")
 
     @pytest.mark.cli
     def test_cli_help_text(self):
@@ -249,7 +274,7 @@ class TestCLIOutputFormat:
         from complychain.cli import app
 
         # Test that app has help text
-        if hasattr(app, 'info') and app.info:
+        if hasattr(app, "info") and app.info:
             info_str = str(app.info)
             # Just check that info exists and can be converted to string
             assert len(info_str) > 0
@@ -261,7 +286,7 @@ class TestCLIOutputFormat:
 
         # Test that commands have help text
         for cmd in app.registered_commands:
-            if hasattr(cmd, 'help') and cmd.help:
+            if hasattr(cmd, "help") and cmd.help:
                 assert isinstance(cmd.help, str)
                 assert len(cmd.help) > 0
 
@@ -292,6 +317,6 @@ class TestCLIIntegration:
         # Test that functions can create QuantumSafeSigner instances
         signer = QuantumSafeSigner()
         assert signer is not None
-        assert hasattr(signer, 'sign')
-        assert hasattr(signer, 'verify')
-        assert hasattr(signer, 'generate_keys')
+        assert hasattr(signer, "sign")
+        assert hasattr(signer, "verify")
+        assert hasattr(signer, "generate_keys")

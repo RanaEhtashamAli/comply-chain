@@ -18,6 +18,7 @@ from complychain.compliance.glba_engine import (
 # GLBAEngine — init and controls
 # ---------------------------------------------------------------------------
 
+
 def test_engine_initialises_all_controls():
     engine = GLBAEngine("TestBank")
     assert len(engine.controls) == len(GLBA_REQUIREMENTS)
@@ -41,6 +42,7 @@ def test_assess_compliance_returns_report():
 # ---------------------------------------------------------------------------
 # _assess_control — COMPLIANT paths (env vars set)
 # ---------------------------------------------------------------------------
+
 
 def test_risk_assessment_compliant(monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_RISK_ASSESSMENT_DATE", "2024-01-01")
@@ -242,6 +244,7 @@ def test_assess_control_unknown_id_returns_pending():
 # _calculate_overall_status
 # ---------------------------------------------------------------------------
 
+
 def test_calculate_overall_status_all_pending():
     engine = GLBAEngine("TestBank")
     status = engine._calculate_overall_status()
@@ -259,6 +262,7 @@ def test_calculate_overall_status_with_noncompliant(monkeypatch):
 # ---------------------------------------------------------------------------
 # _generate_recommendations
 # ---------------------------------------------------------------------------
+
 
 def test_generate_recommendations_after_assess():
     engine = GLBAEngine("TestBank")
@@ -286,6 +290,7 @@ def test_generate_recommendations_all_compliant(monkeypatch):
 # ---------------------------------------------------------------------------
 # check_transaction_compliance
 # ---------------------------------------------------------------------------
+
 
 def test_check_tx_compliance_below_all_thresholds():
     engine = GLBAEngine("TestBank")
@@ -332,9 +337,18 @@ def test_structuring_is_the_band_below_the_ctr_threshold():
     9500 flagged every large transaction as structured — the inverse.
     """
     engine = GLBAEngine("TestBank")
-    assert "STRUCTURED_TRANSACTION" in engine.check_transaction_compliance(9600, "cash")["thresholds_exceeded"]
-    assert "STRUCTURED_TRANSACTION" not in engine.check_transaction_compliance(15000, "cash")["thresholds_exceeded"]
-    assert "STRUCTURED_TRANSACTION" not in engine.check_transaction_compliance(9600, "wire")["thresholds_exceeded"]
+    assert (
+        "STRUCTURED_TRANSACTION"
+        in engine.check_transaction_compliance(9600, "cash")["thresholds_exceeded"]
+    )
+    assert (
+        "STRUCTURED_TRANSACTION"
+        not in engine.check_transaction_compliance(15000, "cash")["thresholds_exceeded"]
+    )
+    assert (
+        "STRUCTURED_TRANSACTION"
+        not in engine.check_transaction_compliance(9600, "wire")["thresholds_exceeded"]
+    )
 
 
 def test_customer_attributes_are_not_inferred_from_the_amount():
@@ -364,6 +378,7 @@ def test_unknown_transaction_type_does_not_assert_type_specific_thresholds():
 # generate_compliance_matrix
 # ---------------------------------------------------------------------------
 
+
 def test_generate_compliance_matrix():
     engine = GLBAEngine("TestBank")
     matrix = engine.generate_compliance_matrix()
@@ -376,6 +391,7 @@ def test_generate_compliance_matrix():
 # ---------------------------------------------------------------------------
 # GLBARiskCalculator
 # ---------------------------------------------------------------------------
+
 
 def test_risk_calculator_empty_controls():
     calc = GLBARiskCalculator()
@@ -439,6 +455,7 @@ def test_risk_calculator_mixed():
 # ---------------------------------------------------------------------------
 # Utility functions
 # ---------------------------------------------------------------------------
+
 
 def test_validate_glba_requirements():
     assert validate_glba_requirements() is True

@@ -11,6 +11,7 @@ from complychain.detection.ensemble import EnsembleDetector
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture()
 def normal_data():
     """100 samples of 2-feature normal data centred at origin."""
@@ -28,6 +29,7 @@ def fitted(normal_data):
 # ---------------------------------------------------------------------------
 # Lifecycle
 # ---------------------------------------------------------------------------
+
 
 def test_not_fitted_initially():
     det = EnsembleDetector()
@@ -47,6 +49,7 @@ def test_predict_raises_when_not_fitted():
 # ---------------------------------------------------------------------------
 # LOF-enabled path (≥20 samples)
 # ---------------------------------------------------------------------------
+
 
 def test_normal_sample_not_anomaly(fitted):
     is_anom, score = fitted.predict(np.array([0.0, 0.0]))
@@ -77,6 +80,7 @@ def test_returns_tuple(fitted):
 # LOF-skipped path (< lof_n_neighbors samples)
 # ---------------------------------------------------------------------------
 
+
 def test_lof_skipped_when_small_training():
     rng = np.random.default_rng(1)
     small_data = rng.normal(size=(5, 2))
@@ -103,10 +107,13 @@ def test_small_training_extreme_outlier():
 # fit_from_transactions convenience API
 # ---------------------------------------------------------------------------
 
+
 def test_fit_from_transactions():
     transactions = [{"amount": float(i), "count": float(i % 5)} for i in range(50)]
+
     def extractor(tx):
         return np.array([tx["amount"], tx["count"]])
+
     det = EnsembleDetector(lof_n_neighbors=20)
     det.fit_from_transactions(transactions, extractor)
     assert det.is_fitted
@@ -116,8 +123,10 @@ def test_fit_from_transactions():
 
 def test_fit_from_transactions_extreme():
     transactions = [{"amount": float(i)} for i in range(50)]
+
     def extractor(tx):
         return np.array([tx["amount"]])
+
     det = EnsembleDetector()
     det.fit_from_transactions(transactions, extractor)
     is_anom, score = det.predict(np.array([1_000_000.0]))
@@ -127,6 +136,7 @@ def test_fit_from_transactions_extreme():
 # ---------------------------------------------------------------------------
 # Thread safety
 # ---------------------------------------------------------------------------
+
 
 def test_thread_safe_predict(fitted):
     errors = []

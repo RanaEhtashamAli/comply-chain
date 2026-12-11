@@ -15,17 +15,23 @@ from complychain.verification import (
 # KeyVerifier
 # ===========================================================================
 
+
 def _write_real_keys(key_dir: Path) -> None:
     from complychain.crypto_engine import QuantumSafeSigner
+
     key_dir.mkdir(parents=True, exist_ok=True)
     signer = QuantumSafeSigner()
     signer.generate_keys()
     (key_dir / "private_key_ml-dsa-65.pem").write_text(signer.export_private_key_pem())
     (key_dir / "public_key_ml-dsa-65.pem").write_text(signer.export_public_key_pem())
-    (key_dir / "keystore.json").write_text(json.dumps({
-        "algorithm": "ML-DSA-65",
-        "created_at": datetime.utcnow().isoformat(),
-    }))
+    (key_dir / "keystore.json").write_text(
+        json.dumps(
+            {
+                "algorithm": "ML-DSA-65",
+                "created_at": datetime.utcnow().isoformat(),
+            }
+        )
+    )
 
 
 def test_key_verifier_compliant(tmp_path):
@@ -56,9 +62,9 @@ def test_key_verifier_aged_key(tmp_path):
     key_dir = tmp_path / "keys"
     _write_real_keys(key_dir)
     old_date = (datetime.utcnow() - timedelta(days=400)).isoformat()
-    (key_dir / "keystore.json").write_text(json.dumps({
-        "algorithm": "ML-DSA-65", "created_at": old_date
-    }))
+    (key_dir / "keystore.json").write_text(
+        json.dumps({"algorithm": "ML-DSA-65", "created_at": old_date})
+    )
     result = KeyVerifier(key_dir=key_dir, max_key_age_days=365).verify()
     assert result.ok is False
     assert result.key_age_days > 365
@@ -78,9 +84,11 @@ def test_key_verifier_no_pem_pair(tmp_path):
     """PEM files missing → round-trip skipped → not ok."""
     key_dir = tmp_path / "keys"
     key_dir.mkdir()
-    (key_dir / "keystore.json").write_text(json.dumps({
-        "algorithm": "ML-DSA-65", "created_at": datetime.utcnow().isoformat()
-    }))
+    (key_dir / "keystore.json").write_text(
+        json.dumps(
+            {"algorithm": "ML-DSA-65", "created_at": datetime.utcnow().isoformat()}
+        )
+    )
     result = KeyVerifier(key_dir=key_dir).verify()
     assert result.ok is False
     assert any("PEM" in f or "private/public" in f for f in result.findings)
@@ -90,9 +98,9 @@ def test_key_verifier_round_trip_exception(tmp_path):
     """Garbage PEM content triggers exception path."""
     key_dir = tmp_path / "keys"
     key_dir.mkdir()
-    (key_dir / "keystore.json").write_text(json.dumps({
-        "algorithm": "X", "created_at": datetime.utcnow().isoformat()
-    }))
+    (key_dir / "keystore.json").write_text(
+        json.dumps({"algorithm": "X", "created_at": datetime.utcnow().isoformat()})
+    )
     (key_dir / "private_key_bad.pem").write_text("GARBAGE")
     (key_dir / "public_key_bad.pem").write_text("GARBAGE")
     result = KeyVerifier(key_dir=key_dir).verify()
@@ -105,6 +113,7 @@ def test_key_verifier_round_trip_returns_false(tmp_path):
     from unittest.mock import MagicMock, patch
 
     import complychain.crypto_engine as _ce
+
     key_dir = tmp_path / "keys"
     _write_real_keys(key_dir)
     mock_signer = MagicMock()
@@ -129,6 +138,7 @@ def test_key_verifier_uses_env_var(tmp_path, monkeypatch):
 # AuditChainVerifier
 # ===========================================================================
 
+
 def test_audit_verifier_missing_file(tmp_path):
     result = AuditChainVerifier(audit_dir=tmp_path).verify()
     assert result.ok is False
@@ -152,6 +162,7 @@ def test_audit_verifier_malformed_json(tmp_path):
 
 def test_audit_verifier_valid_chain(tmp_path):
     from complychain.audit_system import GLBAAuditor
+
     auditor = GLBAAuditor(chain_dir=tmp_path)
     auditor.log_transaction({"amount": 100}, b"sig1")
     auditor.log_transaction({"amount": 200}, b"sig2")
@@ -163,6 +174,7 @@ def test_audit_verifier_valid_chain(tmp_path):
 
 def test_audit_verifier_tampered_entry(tmp_path):
     from complychain.audit_system import GLBAAuditor
+
     auditor = GLBAAuditor(chain_dir=tmp_path)
     auditor.log_transaction({"amount": 100}, b"sig1")
     # Corrupt the append-only log, which is the authoritative store.
@@ -178,6 +190,7 @@ def test_audit_verifier_tampered_entry(tmp_path):
 
 def test_audit_verifier_uses_env_var(tmp_path, monkeypatch):
     from complychain.audit_system import GLBAAuditor
+
     auditor = GLBAAuditor(chain_dir=tmp_path)
     auditor.log_transaction({"amount": 50}, b"s")
     monkeypatch.setenv("COMPLYCHAIN_AUDIT_DIR", str(tmp_path))
@@ -188,6 +201,7 @@ def test_audit_verifier_uses_env_var(tmp_path, monkeypatch):
 # ===========================================================================
 # MFAVerifier
 # ===========================================================================
+
 
 def _write_mfa(mfa_dir: Path, records) -> None:
     mfa_dir.mkdir(parents=True, exist_ok=True)
@@ -214,6 +228,7 @@ def test_mfa_verifier_malformed_json(tmp_path):
 
 def test_mfa_verifier_valid_secret(tmp_path):
     import pyotp
+
     mfa_dir = tmp_path / "mfa"
     _write_mfa(mfa_dir, [{"user_id": "alice", "secret": pyotp.random_base32()}])
     result = MFAVerifier(mfa_dir=mfa_dir).verify()
@@ -243,9 +258,13 @@ def test_mfa_verifier_short_secret(tmp_path):
 
 def test_mfa_verifier_expired_user(tmp_path):
     import pyotp
+
     mfa_dir = tmp_path / "mfa"
     past = (datetime.utcnow() - timedelta(days=1)).isoformat()
-    _write_mfa(mfa_dir, [{"user_id": "dave", "secret": pyotp.random_base32(), "expires_at": past}])
+    _write_mfa(
+        mfa_dir,
+        [{"user_id": "dave", "secret": pyotp.random_base32(), "expires_at": past}],
+    )
     result = MFAVerifier(mfa_dir=mfa_dir).verify()
     assert result.ok is False
     assert "dave" in result.expired_users
@@ -253,9 +272,13 @@ def test_mfa_verifier_expired_user(tmp_path):
 
 def test_mfa_verifier_future_expiry_ok(tmp_path):
     import pyotp
+
     mfa_dir = tmp_path / "mfa"
     future = (datetime.utcnow() + timedelta(days=365)).isoformat()
-    _write_mfa(mfa_dir, [{"user_id": "eve", "secret": pyotp.random_base32(), "expires_at": future}])
+    _write_mfa(
+        mfa_dir,
+        [{"user_id": "eve", "secret": pyotp.random_base32(), "expires_at": future}],
+    )
     result = MFAVerifier(mfa_dir=mfa_dir).verify()
     assert result.ok is True
     assert result.expired_users == []
@@ -264,11 +287,12 @@ def test_mfa_verifier_future_expiry_ok(tmp_path):
 def test_mfa_verifier_dict_format(tmp_path):
     """mfa_secrets.json as a dict (not a list) is also supported."""
     import pyotp
+
     mfa_dir = tmp_path / "mfa"
     mfa_dir.mkdir()
-    (mfa_dir / "mfa_secrets.json").write_text(json.dumps({
-        "alice": {"user_id": "alice", "secret": pyotp.random_base32()}
-    }))
+    (mfa_dir / "mfa_secrets.json").write_text(
+        json.dumps({"alice": {"user_id": "alice", "secret": pyotp.random_base32()}})
+    )
     result = MFAVerifier(mfa_dir=mfa_dir).verify()
     assert result.total_users == 1
     assert result.ok is True
@@ -286,8 +310,11 @@ def test_mfa_verifier_unexpected_format(tmp_path):
 def test_mfa_verifier_non_dict_record_skipped(tmp_path):
     """Non-dict items in the list are silently skipped (not counted as users)."""
     import pyotp
+
     mfa_dir = tmp_path / "mfa"
-    _write_mfa(mfa_dir, ["string_item", {"user_id": "frank", "secret": pyotp.random_base32()}])
+    _write_mfa(
+        mfa_dir, ["string_item", {"user_id": "frank", "secret": pyotp.random_base32()}]
+    )
     result = MFAVerifier(mfa_dir=mfa_dir).verify()
     assert result.total_users == 2
     assert result.ok is True  # "frank" is valid; string_item is skipped
@@ -296,14 +323,25 @@ def test_mfa_verifier_non_dict_record_skipped(tmp_path):
 def test_mfa_verifier_invalid_expires_at(tmp_path):
     """Malformed expires_at is treated as invalid."""
     import pyotp
+
     mfa_dir = tmp_path / "mfa"
-    _write_mfa(mfa_dir, [{"user_id": "grace", "secret": pyotp.random_base32(), "expires_at": "NOT_A_DATE"}])
+    _write_mfa(
+        mfa_dir,
+        [
+            {
+                "user_id": "grace",
+                "secret": pyotp.random_base32(),
+                "expires_at": "NOT_A_DATE",
+            }
+        ],
+    )
     result = MFAVerifier(mfa_dir=mfa_dir).verify()
     assert "grace" in result.invalid_secrets
 
 
 def test_mfa_verifier_uses_env_var(tmp_path, monkeypatch):
     import pyotp
+
     mfa_dir = tmp_path / "mfa"
     _write_mfa(mfa_dir, [{"user_id": "henry", "secret": pyotp.random_base32()}])
     monkeypatch.setenv("COMPLYCHAIN_MFA_DIR", str(mfa_dir))
@@ -346,13 +384,14 @@ def _rewrite(chain_file, mutate):
     """Apply `mutate` to the chain in the legacy {'entries': [...]} shape and
     write it back in the file's own format."""
     if chain_file.suffix == ".jsonl":
-        entries = [_json.loads(line) for line in
-                   chain_file.read_text().splitlines() if line.strip()]
+        entries = [
+            _json.loads(line)
+            for line in chain_file.read_text().splitlines()
+            if line.strip()
+        ]
         data = {"entries": entries}
         mutate(data)
-        chain_file.write_text(
-            "".join(_json.dumps(e) + "\n" for e in data["entries"])
-        )
+        chain_file.write_text("".join(_json.dumps(e) + "\n" for e in data["entries"]))
     else:
         data = _json.loads(chain_file.read_text())
         mutate(data)
@@ -441,9 +480,9 @@ def test_content_tampered_is_reported_in_to_dict(tmp_path):
     # after that edit, no subsequent root is one the payloads can produce.
     assert payload["content_tampered"] == [0, 1, 2]
     assert payload["ok"] is False
-    assert payload["tampered_entries"] == [], (
-        "prev_hash linkage is still intact — only the content check catches this"
-    )
+    assert (
+        payload["tampered_entries"] == []
+    ), "prev_hash linkage is still intact — only the content check catches this"
 
 
 def test_tampering_is_detected_in_a_legacy_snapshot_with_no_jsonl(tmp_path):

@@ -17,6 +17,7 @@ from complychain.regulations.registry import RegulationRegistry, default_registr
 # Stub regulation factory
 # ---------------------------------------------------------------------------
 
+
 def _make_stub(rid: str, applicable: bool = True) -> BaseRegulation:
     class _Stub(BaseRegulation):
         @property
@@ -47,6 +48,7 @@ _PROFILE = InstitutionProfile(name="Test Bank", jurisdiction="US", entity_type="
 # ---------------------------------------------------------------------------
 # CRUD
 # ---------------------------------------------------------------------------
+
 
 def test_register_and_get():
     reg = RegulationRegistry()
@@ -91,6 +93,7 @@ def test_unregister_missing_returns_false():
 # Applicability filter
 # ---------------------------------------------------------------------------
 
+
 def test_list_applicable_filters_correctly():
     reg = RegulationRegistry()
     reg.register(_make_stub("applicable", applicable=True))
@@ -104,6 +107,7 @@ def test_list_applicable_filters_correctly():
 # ---------------------------------------------------------------------------
 # Assessment delegation
 # ---------------------------------------------------------------------------
+
 
 def test_assess_delegates_to_regulation():
     reg = RegulationRegistry()
@@ -133,6 +137,7 @@ def test_assess_all_returns_all_registered():
 # Thread safety
 # ---------------------------------------------------------------------------
 
+
 def test_concurrent_register_no_data_race():
     reg = RegulationRegistry()
     errors: list = []
@@ -156,6 +161,7 @@ def test_concurrent_register_no_data_race():
 # ---------------------------------------------------------------------------
 # default_registry smoke test
 # ---------------------------------------------------------------------------
+
 
 def test_default_registry_has_four_regulations():
     ids = {r.regulation_id for r in default_registry.list_all()}

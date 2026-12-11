@@ -10,6 +10,7 @@ from complychain.detection.drift import DriftDetector
 # Basic state
 # ---------------------------------------------------------------------------
 
+
 def test_initial_state():
     det = DriftDetector()
     assert not det.drift_detected
@@ -33,6 +34,7 @@ def test_stable_scores_no_drift():
 # ---------------------------------------------------------------------------
 # Drift detection
 # ---------------------------------------------------------------------------
+
 
 def test_drift_triggers_on_large_shift():
     """Scores that suddenly jump high should eventually trigger drift."""
@@ -77,11 +79,11 @@ def test_observe_returns_false_after_drift():
 # on_drift callback
 # ---------------------------------------------------------------------------
 
+
 def test_on_drift_callback_called():
     called = []
     det = DriftDetector(
-        threshold=5.0, delta=0.005, window_size=50,
-        on_drift=lambda d: called.append(d)
+        threshold=5.0, delta=0.005, window_size=50, on_drift=lambda d: called.append(d)
     )
     for _ in range(20):
         det.observe(0.0)
@@ -95,6 +97,7 @@ def test_on_drift_callback_called():
 
 def test_on_drift_callback_exception_is_swallowed():
     """Exceptions in on_drift must not propagate."""
+
     def bad_cb(d):
         raise RuntimeError("boom")
 
@@ -113,8 +116,7 @@ def test_on_drift_callback_exception_is_swallowed():
 def test_on_drift_called_only_once():
     call_count = []
     det = DriftDetector(
-        threshold=5.0, delta=0.005,
-        on_drift=lambda d: call_count.append(1)
+        threshold=5.0, delta=0.005, on_drift=lambda d: call_count.append(1)
     )
     for _ in range(20):
         det.observe(0.0)
@@ -126,6 +128,7 @@ def test_on_drift_called_only_once():
 # ---------------------------------------------------------------------------
 # reset()
 # ---------------------------------------------------------------------------
+
 
 def test_reset_clears_drift():
     det = DriftDetector(threshold=5.0, delta=0.005, window_size=50)
@@ -163,6 +166,7 @@ def test_reset_allows_redetection():
 # summary()
 # ---------------------------------------------------------------------------
 
+
 def test_summary_keys():
     det = DriftDetector()
     det.observe(0.3)
@@ -187,6 +191,7 @@ def test_summary_window_std_single_sample():
 # ---------------------------------------------------------------------------
 # Thread safety
 # ---------------------------------------------------------------------------
+
 
 def test_thread_safe_observe():
     det = DriftDetector(threshold=1000.0)

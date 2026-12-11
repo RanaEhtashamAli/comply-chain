@@ -16,6 +16,7 @@ from complychain.regulations.base import (
 # Minimal concrete subclass for testing
 # ---------------------------------------------------------------------------
 
+
 class _StubRegulation(BaseRegulation):
     """Minimal BaseRegulation subclass for unit testing helpers."""
 
@@ -40,26 +41,38 @@ class _StubRegulation(BaseRegulation):
     def assess(self, profile: InstitutionProfile) -> RegulationReport:
         controls = {
             "C1": ControlResult("C1", "Control 1", ComplianceStatus.COMPLIANT),
-            "C2": ControlResult("C2", "Control 2", ComplianceStatus.NON_COMPLIANT, findings=["Fix X"]),
+            "C2": ControlResult(
+                "C2", "Control 2", ComplianceStatus.NON_COMPLIANT, findings=["Fix X"]
+            ),
         }
         return self._build_report(profile, controls)
 
 
-_PROFILE = InstitutionProfile(name="Test Corp", jurisdiction="US", entity_type="fintech")
+_PROFILE = InstitutionProfile(
+    name="Test Corp", jurisdiction="US", entity_type="fintech"
+)
 
 
 # ---------------------------------------------------------------------------
 # ComplianceStatus
 # ---------------------------------------------------------------------------
 
+
 def test_compliance_status_has_five_values():
     values = {s.value for s in ComplianceStatus}
-    assert values == {"COMPLIANT", "NON_COMPLIANT", "PARTIAL", "PENDING", "NOT_APPLICABLE"}
+    assert values == {
+        "COMPLIANT",
+        "NON_COMPLIANT",
+        "PARTIAL",
+        "PENDING",
+        "NOT_APPLICABLE",
+    }
 
 
 # ---------------------------------------------------------------------------
 # RegulationReport.to_dict
 # ---------------------------------------------------------------------------
+
 
 def test_regulation_report_to_dict():
     ctrl = ControlResult("C1", "Title", ComplianceStatus.COMPLIANT)
@@ -86,6 +99,7 @@ def test_regulation_report_to_dict():
 # _build_report risk score and overall_status logic
 # ---------------------------------------------------------------------------
 
+
 def test_build_report_all_compliant():
     reg = _StubRegulation()
     controls = {
@@ -100,7 +114,9 @@ def test_build_report_all_compliant():
 def test_build_report_all_non_compliant():
     reg = _StubRegulation()
     controls = {
-        f"C{i}": ControlResult(f"C{i}", "T", ComplianceStatus.NON_COMPLIANT, findings=["bad"])
+        f"C{i}": ControlResult(
+            f"C{i}", "T", ComplianceStatus.NON_COMPLIANT, findings=["bad"]
+        )
         for i in range(3)
     }
     report = reg._build_report(_PROFILE, controls)
@@ -112,8 +128,12 @@ def test_build_report_mixed_partial():
     reg = _StubRegulation()
     controls = {
         "C1": ControlResult("C1", "T", ComplianceStatus.COMPLIANT),
-        "C2": ControlResult("C2", "T", ComplianceStatus.PARTIAL, findings=["partial issue"]),
-        "C3": ControlResult("C3", "T", ComplianceStatus.NON_COMPLIANT, findings=["bad"]),
+        "C2": ControlResult(
+            "C2", "T", ComplianceStatus.PARTIAL, findings=["partial issue"]
+        ),
+        "C3": ControlResult(
+            "C3", "T", ComplianceStatus.NON_COMPLIANT, findings=["bad"]
+        ),
     }
     report = reg._build_report(_PROFILE, controls)
     assert report.overall_status == ComplianceStatus.PARTIAL
@@ -125,6 +145,7 @@ def test_build_report_mixed_partial():
 # ---------------------------------------------------------------------------
 # _make_non_applicable_report
 # ---------------------------------------------------------------------------
+
 
 def test_make_non_applicable_report():
     reg = _StubRegulation(applicable=False)
@@ -138,6 +159,7 @@ def test_make_non_applicable_report():
 # ---------------------------------------------------------------------------
 # _days_since helper
 # ---------------------------------------------------------------------------
+
 
 def test_days_since_missing_env(monkeypatch):
     monkeypatch.delenv("COMPLYCHAIN_TEST_DATE", raising=False)
@@ -179,6 +201,7 @@ def test_env_path_exists_missing_file(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # Live subsystem state — controls must see what the product itself knows
 # ---------------------------------------------------------------------------
+
 
 def test_enrolling_a_user_satisfies_mfa_for_every_regulation(tmp_path, monkeypatch):
     """

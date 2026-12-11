@@ -10,7 +10,7 @@ class AssessmentRecord:
     run_id: str
     regulation_id: str
     institution_name: str
-    assessed_at: str        # ISO-8601
+    assessed_at: str  # ISO-8601
     overall_status: str
     risk_score: float
     report: dict[str, Any]  # deserialized RegulationReport.to_dict()
@@ -34,6 +34,6 @@ class AssessmentDiff:
     new_assessed_at: str
     old_risk_score: float
     new_risk_score: float
-    risk_delta: float               # positive = degraded, negative = improved
+    risk_delta: float  # positive = degraded, negative = improved
     status_changed: bool
     control_diffs: list[ControlDiff] = field(default_factory=list)

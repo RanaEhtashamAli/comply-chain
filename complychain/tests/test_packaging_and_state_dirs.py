@@ -154,10 +154,16 @@ def test_pyotp_is_a_runtime_dependency_of_the_api():
             "COMPLYCHAIN_CHANGE_LOG_DIR",
             "changes",
         ),
-        ("complychain/compliance/vendor_management.py", "COMPLYCHAIN_VENDOR_DIR", "vendors"),
+        (
+            "complychain/compliance/vendor_management.py",
+            "COMPLYCHAIN_VENDOR_DIR",
+            "vendors",
+        ),
     ],
 )
-def test_unset_state_dir_falls_back_to_home_not_cwd(module_path, env_var, expected_tail):
+def test_unset_state_dir_falls_back_to_home_not_cwd(
+    module_path, env_var, expected_tail
+):
     """The `or Path(...)` form silently resolves to the working directory."""
     source = (REPO_ROOT / module_path).read_text()
     assert ") or Path.home()" not in source, (

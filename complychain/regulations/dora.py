@@ -18,18 +18,45 @@ from .base import (
 
 _S = ComplianceStatus
 
-_EU_JURISDICTIONS = frozenset({
-    "EU", "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES",
-    "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV",
-    "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
-})
+_EU_JURISDICTIONS = frozenset(
+    {
+        "EU",
+        "AT",
+        "BE",
+        "BG",
+        "CY",
+        "CZ",
+        "DE",
+        "DK",
+        "EE",
+        "ES",
+        "FI",
+        "FR",
+        "GR",
+        "HR",
+        "HU",
+        "IE",
+        "IT",
+        "LT",
+        "LU",
+        "LV",
+        "MT",
+        "NL",
+        "PL",
+        "PT",
+        "RO",
+        "SE",
+        "SI",
+        "SK",
+    }
+)
 
 _TITLES: dict[str, str] = {
-    "ict_risk_management":        "Art. 5-16 — ICT Risk Management Framework",
-    "incident_management":        "Art. 17-23 — ICT-Related Incident Management and Reporting",
-    "resilience_testing":         "Art. 24-27 — Digital Operational Resilience Testing",
-    "ict_third_party_risk":       "Art. 28-44 — ICT Third-Party Risk Management",
-    "information_sharing":        "Art. 45-47 — Information and Intelligence Sharing",
+    "ict_risk_management": "Art. 5-16 — ICT Risk Management Framework",
+    "incident_management": "Art. 17-23 — ICT-Related Incident Management and Reporting",
+    "resilience_testing": "Art. 24-27 — Digital Operational Resilience Testing",
+    "ict_third_party_risk": "Art. 28-44 — ICT Third-Party Risk Management",
+    "information_sharing": "Art. 45-47 — Information and Intelligence Sharing",
 }
 
 
@@ -42,7 +69,9 @@ class DORARegulation(BaseRegulation):
 
     @property
     def regulation_name(self) -> str:
-        return "DORA — EU Digital Operational Resilience Act (Regulation (EU) 2022/2554)"
+        return (
+            "DORA — EU Digital Operational Resilience Act (Regulation (EU) 2022/2554)"
+        )
 
     @property
     def version(self) -> str:
@@ -56,11 +85,11 @@ class DORARegulation(BaseRegulation):
             return self._make_non_applicable_report(profile)
 
         assessors = {
-            "ict_risk_management":  self._assess_ict_risk_management,
-            "incident_management":  self._assess_incident_management,
-            "resilience_testing":   self._assess_resilience_testing,
+            "ict_risk_management": self._assess_ict_risk_management,
+            "incident_management": self._assess_incident_management,
+            "resilience_testing": self._assess_resilience_testing,
             "ict_third_party_risk": self._assess_ict_third_party_risk,
-            "information_sharing":  self._assess_information_sharing,
+            "information_sharing": self._assess_information_sharing,
         }
         controls: dict[str, ControlResult] = {}
         for ctrl_id, assessor in assessors.items():
@@ -109,9 +138,11 @@ class DORARegulation(BaseRegulation):
     def _assess_resilience_testing(self) -> tuple[_S, list[str]]:
         """Art. 24-27: regular digital operational resilience testing including TLPT."""
         tlpt_days = self._days_since("COMPLYCHAIN_TLPT_DATE")
-        model_dir = Path(os.environ.get(
-            "COMPLYCHAIN_MODEL_PATH", str(Path.home() / ".complychain" / "models")
-        ))
+        model_dir = Path(
+            os.environ.get(
+                "COMPLYCHAIN_MODEL_PATH", str(Path.home() / ".complychain" / "models")
+            )
+        )
         has_ml = (model_dir / "isolation_forest.pkl").exists()
 
         findings: list[str] = []
@@ -142,6 +173,7 @@ class DORARegulation(BaseRegulation):
         vendor_dir_env = os.environ.get("COMPLYCHAIN_VENDOR_DIR")
         if vendor_dir_env:
             from complychain.compliance.vendor_management import VendorManager
+
             vm = VendorManager(store_dir=Path(vendor_dir_env))
             if vm.is_compliant():
                 return _S.COMPLIANT, []
@@ -159,7 +191,9 @@ class DORARegulation(BaseRegulation):
                         f"{len(expired)} ICT provider contract(s) expired — review under Art. 30."
                     )
                 if not findings:
-                    findings.append("Complete vendor assessments and record contract requirements.")
+                    findings.append(
+                        "Complete vendor assessments and record contract requirements."
+                    )
                 return _S.PARTIAL, findings
 
         return _S.NON_COMPLIANT, [

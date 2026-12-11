@@ -1,6 +1,5 @@
 """Tests for HIPAARegulation."""
 
-
 from complychain.regulations.base import (
     ComplianceStatus,
     InstitutionProfile,
@@ -11,7 +10,9 @@ from complychain.regulations.hipaa import HIPAARegulation
 
 def _covered(name="Test Hospital"):
     return InstitutionProfile(
-        name=name, jurisdiction="US", entity_type="fintech",
+        name=name,
+        jurisdiction="US",
+        entity_type="fintech",
         hipaa_covered_entity=True,
     )
 
@@ -60,7 +61,15 @@ def test_assess_has_seven_controls():
 
 def test_expected_control_ids():
     report = HIPAARegulation().assess(_covered())
-    for ctrl_id in ("ac", "audit", "integrity", "auth", "transmission", "contingency", "risk_analysis"):
+    for ctrl_id in (
+        "ac",
+        "audit",
+        "integrity",
+        "auth",
+        "transmission",
+        "contingency",
+        "risk_analysis",
+    ):
         assert ctrl_id in report.controls
 
 
@@ -133,7 +142,8 @@ def test_ac_compliant_both_set(monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_MFA_ENABLED", "true")
     report = HIPAARegulation().assess(_covered())
     assert report.controls["ac"].status in (
-        ComplianceStatus.COMPLIANT, ComplianceStatus.PARTIAL
+        ComplianceStatus.COMPLIANT,
+        ComplianceStatus.PARTIAL,
     )
 
 
@@ -155,6 +165,7 @@ def test_risk_score_in_range():
 
 def test_registered_in_default_registry():
     from complychain.regulations import default_registry
+
     reg = default_registry.get("hipaa")
     assert reg is not None
     assert reg.regulation_id == "hipaa"

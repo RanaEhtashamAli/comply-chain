@@ -13,7 +13,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from complychain.api import create_app  # noqa: E402
 
-RULES_YAML = 'rules:\n  - name: hv\n    condition: "amount > 10000"\n    severity: HIGH\n'
+RULES_YAML = (
+    'rules:\n  - name: hv\n    condition: "amount > 10000"\n    severity: HIGH\n'
+)
 
 
 @pytest.fixture
@@ -64,6 +66,7 @@ def client(tmp_path, monkeypatch):
 
 # --- A1 MFA -----------------------------------------------------------------
 
+
 def test_mfa_enrol_status_and_disable(client):
     res = client.post("/mfa/enroll", json={"user_id": "alice"}).json()
     assert res["secret"] and res["provisioning_uri"]
@@ -83,14 +86,22 @@ def test_disabling_an_unenrolled_user_is_404(client):
 
 def test_mfa_rejects_a_wrong_code(client):
     client.post("/mfa/enroll", json={"user_id": "bob"})
-    assert client.post("/mfa/verify", json={"user_id": "bob", "code": "000000"}).json()["valid"] is False
+    assert (
+        client.post("/mfa/verify", json={"user_id": "bob", "code": "000000"}).json()[
+            "valid"
+        ]
+        is False
+    )
 
 
 # --- A2 detection -----------------------------------------------------------
 
+
 def test_velocity_observes_and_scores(client):
     for _ in range(5):
-        client.post("/detection/velocity/observe", json={"entity_id": "e1", "amount": 9000})
+        client.post(
+            "/detection/velocity/observe", json={"entity_id": "e1", "amount": 9000}
+        )
     body = client.get("/detection/velocity/e1").json()
     assert body["score"] > 0
     assert body["summary"]["count"] == 5
@@ -108,19 +119,33 @@ def test_drift_status_and_reset(client):
 
 
 def test_ensemble_requires_fitting_before_prediction(client):
-    assert client.post("/detection/ensemble/predict",
-                       json={"tx_data": {"amount": 1}}).status_code == 400
+    assert (
+        client.post(
+            "/detection/ensemble/predict", json={"tx_data": {"amount": 1}}
+        ).status_code
+        == 400
+    )
 
 
 def test_ensemble_fit_then_predict(client):
     txs = [{"amount": 100 + i, "timestamp": 1754400000 + i} for i in range(30)]
-    assert client.post("/detection/ensemble/fit", json={"transactions": txs}).json()["fitted"] is True
-    body = client.post("/detection/ensemble/predict", json={"tx_data": {"amount": 90000}}).json()
+    assert (
+        client.post("/detection/ensemble/fit", json={"transactions": txs}).json()[
+            "fitted"
+        ]
+        is True
+    )
+    body = client.post(
+        "/detection/ensemble/predict", json={"tx_data": {"amount": 90000}}
+    ).json()
     assert "anomalous" in body and "score" in body
 
 
 def test_ensemble_fit_rejects_empty(client):
-    assert client.post("/detection/ensemble/fit", json={"transactions": []}).status_code == 400
+    assert (
+        client.post("/detection/ensemble/fit", json={"transactions": []}).status_code
+        == 400
+    )
 
 
 def test_scan_feeds_the_velocity_detector(client):
@@ -130,29 +155,45 @@ def test_scan_feeds_the_velocity_detector(client):
 
 # --- A3 SIEM ----------------------------------------------------------------
 
+
 def test_siem_export_scan_in_each_format(client):
     for fmt in ("cef", "leef", "json"):
-        res = client.post("/siem/export/scan",
-                          json={"scan_result": {"risk_score": 55, "threat_flags": ["X"]}, "fmt": fmt})
+        res = client.post(
+            "/siem/export/scan",
+            json={"scan_result": {"risk_score": 55, "threat_flags": ["X"]}, "fmt": fmt},
+        )
         assert res.status_code == 200 and res.text
 
 
 def test_siem_rejects_unknown_format(client):
-    assert client.post("/siem/export/scan",
-                       json={"scan_result": {}, "fmt": "xml"}).status_code == 400
+    assert (
+        client.post(
+            "/siem/export/scan", json={"scan_result": {}, "fmt": "xml"}
+        ).status_code
+        == 400
+    )
 
 
 def test_siem_syslog_rejects_bad_protocol(client):
-    assert client.post("/siem/syslog",
-                       json={"host": "localhost", "protocol": "carrier-pigeon"}).status_code == 400
+    assert (
+        client.post(
+            "/siem/syslog", json={"host": "localhost", "protocol": "carrier-pigeon"}
+        ).status_code
+        == 400
+    )
 
 
 # --- A4 events --------------------------------------------------------------
 
+
 def test_subscribers_round_trip_without_leaking_the_secret(client):
-    body = client.put("/events/subscribers", json={
-        "webhook_urls": ["https://example.test/hook"], "webhook_secret": "s3cret",
-    }).json()
+    body = client.put(
+        "/events/subscribers",
+        json={
+            "webhook_urls": ["https://example.test/hook"],
+            "webhook_secret": "s3cret",
+        },
+    ).json()
     assert body["webhook_urls"] == ["https://example.test/hook"]
     assert body["webhook_secret_set"] is True
     assert "s3cret" not in str(body)
@@ -160,17 +201,24 @@ def test_subscribers_round_trip_without_leaking_the_secret(client):
 
 def test_registering_a_subscriber_attaches_it_to_the_bus(client):
     before = client.post("/events/test", json={"event_type": "threat_detected"}).json()
-    client.put("/events/subscribers", json={"webhook_urls": ["https://example.test/hook"]})
+    client.put(
+        "/events/subscribers", json={"webhook_urls": ["https://example.test/hook"]}
+    )
     after = client.post("/events/test", json={"event_type": "threat_detected"}).json()
     assert after["handlers_invoked"] > before["handlers_invoked"]
 
 
 def test_unknown_event_type_is_rejected(client):
-    assert client.post("/events/test", json={"event_type": "not_a_thing"}).status_code == 400
+    assert (
+        client.post("/events/test", json={"event_type": "not_a_thing"}).status_code
+        == 400
+    )
 
 
 def test_bus_reports_subscriber_counts(client):
-    client.put("/events/subscribers", json={"webhook_urls": ["https://example.test/hook"]})
+    client.put(
+        "/events/subscribers", json={"webhook_urls": ["https://example.test/hook"]}
+    )
     body = client.get("/events/bus").json()
     assert body["total_subscribers"] > 0
     assert "webhook" in body["active_emitters"]
@@ -178,8 +226,12 @@ def test_bus_reports_subscriber_counts(client):
 
 # --- A5 rules ---------------------------------------------------------------
 
+
 def test_rules_store_and_evaluate(client):
-    assert client.put("/rules", json={"yaml_content": RULES_YAML}).json()["rule_count"] == 1
+    assert (
+        client.put("/rules", json={"yaml_content": RULES_YAML}).json()["rule_count"]
+        == 1
+    )
     assert client.get("/rules").json()["stored"] is True
 
     body = client.post("/rules/evaluate", json={"tx_data": {"amount": 50000}}).json()
@@ -187,12 +239,21 @@ def test_rules_store_and_evaluate(client):
 
 
 def test_invalid_rules_are_not_stored(client):
-    assert client.put("/rules", json={"yaml_content": "rules:\n  - name: x\n    condition: \"amount >\"\n"}).status_code == 400
+    assert (
+        client.put(
+            "/rules",
+            json={"yaml_content": 'rules:\n  - name: x\n    condition: "amount >"\n'},
+        ).status_code
+        == 400
+    )
     assert client.get("/rules").json()["stored"] is False
 
 
 def test_evaluate_without_a_stored_rule_set_is_rejected(client):
-    assert client.post("/rules/evaluate", json={"tx_data": {"amount": 1}}).status_code == 400
+    assert (
+        client.post("/rules/evaluate", json={"tx_data": {"amount": 1}}).status_code
+        == 400
+    )
 
 
 def test_scan_applies_the_stored_rule_set(client):
@@ -203,10 +264,17 @@ def test_scan_applies_the_stored_rule_set(client):
 
 # --- A6 trend ---------------------------------------------------------------
 
+
 def test_risk_trend(client):
-    profile = {"name": "Trend Co", "jurisdiction": "US", "entity_type": "fintech",
-               "processes_card_payments": False, "eu_nexus": False,
-               "employee_count": 1, "hipaa_covered_entity": False}
+    profile = {
+        "name": "Trend Co",
+        "jurisdiction": "US",
+        "entity_type": "fintech",
+        "processes_card_payments": False,
+        "eu_nexus": False,
+        "employee_count": 1,
+        "hipaa_covered_entity": False,
+    }
     client.post("/regulations/assess", json=profile)
     client.post("/regulations/assess", json=profile)
     body = client.get("/regulations/glba/trend").json()
@@ -216,9 +284,12 @@ def test_risk_trend(client):
 
 # --- A7 / A8 / A9 + B -------------------------------------------------------
 
+
 def test_transaction_check(client):
-    body = client.post("/compliance/transaction-check",
-                       json={"amount": 15000, "transaction_type": "wire"}).json()
+    body = client.post(
+        "/compliance/transaction-check",
+        json={"amount": 15000, "transaction_type": "wire"},
+    ).json()
     assert "compliant" in body and "thresholds_exceeded" in body
 
 
@@ -233,19 +304,31 @@ def test_retention_defaults_to_dry_run_and_guards_live_runs(client, tmp_path):
     root.mkdir(parents=True, exist_ok=True)
     (root / "old.txt").write_text("data")
 
-    dry = client.post("/compliance/data-disposal/enforce-retention",
-                      json={"max_age_days": 0, "dry_run": True}).json()
+    dry = client.post(
+        "/compliance/data-disposal/enforce-retention",
+        json={"max_age_days": 0, "dry_run": True},
+    ).json()
     assert dry["dry_run"] is True
     assert (root / "old.txt").exists(), "a dry run must not delete anything"
 
-    assert client.post("/compliance/data-disposal/enforce-retention",
-                       json={"max_age_days": 0, "dry_run": False}).status_code == 400
+    assert (
+        client.post(
+            "/compliance/data-disposal/enforce-retention",
+            json={"max_age_days": 0, "dry_run": False},
+        ).status_code
+        == 400
+    )
     assert (root / "old.txt").exists()
 
 
 def test_retention_cannot_escape_the_sandbox(client):
-    assert client.post("/compliance/data-disposal/enforce-retention",
-                       json={"subpath": "../..", "max_age_days": 0, "dry_run": True}).status_code == 400
+    assert (
+        client.post(
+            "/compliance/data-disposal/enforce-retention",
+            json={"subpath": "../..", "max_age_days": 0, "dry_run": True},
+        ).status_code
+        == 400
+    )
 
 
 def test_fincen_check(client):
@@ -271,14 +354,25 @@ def test_audit_coverage(client):
 
 
 def test_change_convenience_recorders(client):
-    assert client.post("/compliance/changes/config", json={
-        "key": "tls", "before": False, "after": True, "changed_by": "jo"}).status_code == 200
-    assert client.post("/compliance/changes/key-rotation", json={
-        "algorithm": "ML-DSA-65", "changed_by": "jo"}).status_code == 200
+    assert (
+        client.post(
+            "/compliance/changes/config",
+            json={"key": "tls", "before": False, "after": True, "changed_by": "jo"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/compliance/changes/key-rotation",
+            json={"algorithm": "ML-DSA-65", "changed_by": "jo"},
+        ).status_code
+        == 200
+    )
     assert len(client.get("/compliance/changes").json()) == 2
 
 
 # --- CORS ------------------------------------------------------------------
+
 
 def test_cors_allows_every_verb_the_api_serves():
     """
@@ -298,12 +392,15 @@ def test_cors_allows_every_verb_the_api_serves():
                     verbs.add(node.func.attr.upper())
 
     app_src = (pathlib.Path("complychain/api/app.py")).read_text()
-    allowed_line = next(line for line in app_src.splitlines() if "allow_methods=" in line)
+    allowed_line = next(
+        line for line in app_src.splitlines() if "allow_methods=" in line
+    )
     missing = sorted(v for v in verbs if v not in allowed_line)
     assert not missing, f"CORS allow_methods is missing verbs the API serves: {missing}"
 
 
 # --- Final five: library capability with no API path -------------------------
+
 
 def test_glba_section_mapping_is_exposed(client):
     body = client.get("/compliance/glba/sections").json()
@@ -315,7 +412,9 @@ def test_glba_section_mapping_is_exposed(client):
 
 
 def test_compliance_check_renders_text(client):
-    res = client.post("/compliance/check", json={"institution_name": "Text Bank", "fmt": "text"})
+    res = client.post(
+        "/compliance/check", json={"institution_name": "Text Bank", "fmt": "text"}
+    )
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/plain")
     assert "GLBA Compliance Report" in res.text
@@ -350,12 +449,20 @@ def test_employee_summary_separates_assigned_progress_from_compliance(client):
     """
     from complychain.compliance.training import REQUIRED_COURSES
 
-    client.post("/compliance/training/assign", json={
-        "employee_id": "emp-1", "course_id": REQUIRED_COURSES[0],
-    })
-    client.post("/compliance/training/complete", json={
-        "employee_id": "emp-1", "course_id": REQUIRED_COURSES[0],
-    })
+    client.post(
+        "/compliance/training/assign",
+        json={
+            "employee_id": "emp-1",
+            "course_id": REQUIRED_COURSES[0],
+        },
+    )
+    client.post(
+        "/compliance/training/complete",
+        json={
+            "employee_id": "emp-1",
+            "course_id": REQUIRED_COURSES[0],
+        },
+    )
 
     body = client.get("/compliance/training/employees/emp-1").json()
     assert body["compliance_pct"] == 100.0, "one of one assigned course is complete"
@@ -372,9 +479,13 @@ def test_employee_becomes_compliant_after_all_required_courses(client):
     # No course_id means "assign the whole required curriculum".
     client.post("/compliance/training/assign", json={"employee_id": "emp-2"})
     for course in REQUIRED_COURSES:
-        client.post("/compliance/training/complete", json={
-            "employee_id": "emp-2", "course_id": course,
-        })
+        client.post(
+            "/compliance/training/complete",
+            json={
+                "employee_id": "emp-2",
+                "course_id": course,
+            },
+        )
     body = client.get("/compliance/training/employees/emp-2").json()
     assert body["is_compliant"] is True
     assert body["required_pct"] == 100.0
@@ -386,21 +497,35 @@ def test_rules_report_which_rules_score_nothing(client):
     only a severity matches and adds nothing. added_risk of 0 is the only
     symptom otherwise.
     """
-    weightless = 'rules:\n  - name: no_weight\n    condition: "amount > 1"\n    severity: HIGH\n'
+    weightless = (
+        'rules:\n  - name: no_weight\n    condition: "amount > 1"\n    severity: HIGH\n'
+    )
     body = client.put("/rules", json={"yaml_content": weightless}).json()
     assert body["zero_weight_rules"] == ["no_weight"]
     assert client.get("/rules").json()["zero_weight_rules"] == ["no_weight"]
 
-    weighted = ('rules:\n  - name: scored\n    condition: "amount > 1"\n'
-                '    risk_weight: 40\n    severity: HIGH\n')
-    assert client.put("/rules", json={"yaml_content": weighted}).json()["zero_weight_rules"] == []
+    weighted = (
+        'rules:\n  - name: scored\n    condition: "amount > 1"\n'
+        "    risk_weight: 40\n    severity: HIGH\n"
+    )
+    assert (
+        client.put("/rules", json={"yaml_content": weighted}).json()[
+            "zero_weight_rules"
+        ]
+        == []
+    )
 
 
 def test_a_weighted_rule_actually_moves_the_score(client):
-    client.put("/rules", json={
-        "yaml_content": 'rules:\n  - name: scored\n    condition: "amount > 1"\n'
-                        '    risk_weight: 40\n    flag: SCORED\n    severity: HIGH\n',
-    })
-    result = client.post("/rules/evaluate", json={"tx_data": {"amount": 5000}}).json()["result"]
+    client.put(
+        "/rules",
+        json={
+            "yaml_content": 'rules:\n  - name: scored\n    condition: "amount > 1"\n'
+            "    risk_weight: 40\n    flag: SCORED\n    severity: HIGH\n",
+        },
+    )
+    result = client.post("/rules/evaluate", json={"tx_data": {"amount": 5000}}).json()[
+        "result"
+    ]
     assert result["added_risk"] == 40
     assert "SCORED" in result["extra_flags"]

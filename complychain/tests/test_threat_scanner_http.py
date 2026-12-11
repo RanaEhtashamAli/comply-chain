@@ -14,16 +14,17 @@ import complychain.threat_scanner as _ts_module
 # Capture originals at module-import time, before any fixture patches the class.
 from complychain.threat_scanner import GLBAScanner as _GLBAScanner
 
-_real_load_ofac         = _GLBAScanner._load_ofac_sdn_list
-_real_load_fincen       = _GLBAScanner._load_fincen_bsa_data
-_real_load_unsc         = _GLBAScanner._load_unsc_sanctions
-_real_load_uk           = _GLBAScanner._load_uk_sanctions
+_real_load_ofac = _GLBAScanner._load_ofac_sdn_list
+_real_load_fincen = _GLBAScanner._load_fincen_bsa_data
+_real_load_unsc = _GLBAScanner._load_unsc_sanctions
+_real_load_uk = _GLBAScanner._load_uk_sanctions
 _real_load_sanction_list = _GLBAScanner.load_sanction_list
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _mock_response(content=b"", text="", json_data=None, raise_for_status=None):
     resp = MagicMock()
@@ -39,6 +40,7 @@ def _mock_response(content=b"", text="", json_data=None, raise_for_status=None):
 # _load_ofac_sdn_list
 # ---------------------------------------------------------------------------
 
+
 def test_load_ofac_sdn_list_success(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
@@ -49,8 +51,9 @@ def test_load_ofac_sdn_list_success(monkeypatch):
             <firstName>FAKE</firstName>
         </sdnEntry>
     </root>"""
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(content=fake_xml))
+    monkeypatch.setattr(
+        _ts_module.requests, "get", lambda *a, **kw: _mock_response(content=fake_xml)
+    )
     result = _real_load_ofac(scanner)
     assert "TERRORORG" in result
     assert "FAKE" in result
@@ -60,8 +63,11 @@ def test_load_ofac_sdn_list_empty_response(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(content=b"<root></root>"))
+    monkeypatch.setattr(
+        _ts_module.requests,
+        "get",
+        lambda *a, **kw: _mock_response(content=b"<root></root>"),
+    )
     result = _real_load_ofac(scanner)
     # Empty XML → falls back to static fallback data
     assert isinstance(result, set)
@@ -74,6 +80,7 @@ def test_load_ofac_sdn_list_network_error(monkeypatch):
 
     def _fail(*a, **kw):
         raise ConnectionError("network unreachable")
+
     monkeypatch.setattr(_ts_module.requests, "get", _fail)
     result = _real_load_ofac(scanner)
     # Falls back to static OFAC data
@@ -88,6 +95,7 @@ def test_load_ofac_sdn_list_http_error(monkeypatch):
         resp = _mock_response(content=b"")
         resp.raise_for_status.side_effect = Exception("404 Not Found")
         return resp
+
     monkeypatch.setattr(_ts_module.requests, "get", _bad_status)
     result = _real_load_ofac(scanner)
     assert "AL-QAIDA" in result
@@ -97,13 +105,17 @@ def test_load_ofac_sdn_list_http_error(monkeypatch):
 # _load_fincen_bsa_data
 # ---------------------------------------------------------------------------
 
+
 def test_load_fincen_bsa_data_success(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
-    json_data = {"suspicious_entities": [{"name": "Drug Cartel Alpha"}, {"name": "Money Mule"}]}
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(json_data=json_data))
+    json_data = {
+        "suspicious_entities": [{"name": "Drug Cartel Alpha"}, {"name": "Money Mule"}]
+    }
+    monkeypatch.setattr(
+        _ts_module.requests, "get", lambda *a, **kw: _mock_response(json_data=json_data)
+    )
     result = _real_load_fincen(scanner, "fake_api_key")
     assert "DRUG CARTEL ALPHA" in result
     assert "MONEY MULE" in result
@@ -113,8 +125,11 @@ def test_load_fincen_bsa_data_empty_entities(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(json_data={"suspicious_entities": []}))
+    monkeypatch.setattr(
+        _ts_module.requests,
+        "get",
+        lambda *a, **kw: _mock_response(json_data={"suspicious_entities": []}),
+    )
     result = _real_load_fincen(scanner, "fake_api_key")
     assert isinstance(result, set)
 
@@ -123,8 +138,11 @@ def test_load_fincen_bsa_data_network_error(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: (_ for _ in ()).throw(ConnectionError("no network")))
+    monkeypatch.setattr(
+        _ts_module.requests,
+        "get",
+        lambda *a, **kw: (_ for _ in ()).throw(ConnectionError("no network")),
+    )
     result = _real_load_fincen(scanner, "fake_api_key")
     # Falls back to FinCEN fallback data
     assert isinstance(result, set)
@@ -134,6 +152,7 @@ def test_load_fincen_bsa_data_network_error(monkeypatch):
 # ---------------------------------------------------------------------------
 # _load_unsc_sanctions
 # ---------------------------------------------------------------------------
+
 
 def test_load_unsc_sanctions_success(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
@@ -146,8 +165,9 @@ def test_load_unsc_sanctions_success(monkeypatch):
             <THIRD_NAME>SUSPECT</THIRD_NAME>
         </INDIVIDUAL>
     </consolidated>"""
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(content=fake_xml))
+    monkeypatch.setattr(
+        _ts_module.requests, "get", lambda *a, **kw: _mock_response(content=fake_xml)
+    )
     result = _real_load_unsc(scanner)
     assert "JOHN" in result
     assert "TERROR" in result
@@ -158,8 +178,11 @@ def test_load_unsc_sanctions_empty(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(content=b"<consolidated></consolidated>"))
+    monkeypatch.setattr(
+        _ts_module.requests,
+        "get",
+        lambda *a, **kw: _mock_response(content=b"<consolidated></consolidated>"),
+    )
     result = _real_load_unsc(scanner)
     # Falls back to UNSC fallback
     assert isinstance(result, set)
@@ -170,8 +193,11 @@ def test_load_unsc_sanctions_network_error(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: (_ for _ in ()).throw(ConnectionError("fail")))
+    monkeypatch.setattr(
+        _ts_module.requests,
+        "get",
+        lambda *a, **kw: (_ for _ in ()).throw(ConnectionError("fail")),
+    )
     result = _real_load_unsc(scanner)
     assert "UNSC DESIGNATED 1" in result
 
@@ -180,13 +206,15 @@ def test_load_unsc_sanctions_network_error(monkeypatch):
 # _load_uk_sanctions
 # ---------------------------------------------------------------------------
 
+
 def test_load_uk_sanctions_success(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
     csv_text = "Name,Type,Country\nEvil Corp,Entity,XX\nBad Actor,Individual,YY\n"
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(text=csv_text))
+    monkeypatch.setattr(
+        _ts_module.requests, "get", lambda *a, **kw: _mock_response(text=csv_text)
+    )
     result = _real_load_uk(scanner)
     assert "EVIL CORP" in result
     assert "BAD ACTOR" in result
@@ -196,8 +224,9 @@ def test_load_uk_sanctions_empty_csv(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(text="Name,Type\n"))
+    monkeypatch.setattr(
+        _ts_module.requests, "get", lambda *a, **kw: _mock_response(text="Name,Type\n")
+    )
     result = _real_load_uk(scanner)
     assert isinstance(result, set)
     assert len(result) > 0  # Falls back to UK fallback
@@ -207,8 +236,11 @@ def test_load_uk_sanctions_network_error(monkeypatch):
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: (_ for _ in ()).throw(ConnectionError("fail")))
+    monkeypatch.setattr(
+        _ts_module.requests,
+        "get",
+        lambda *a, **kw: (_ for _ in ()).throw(ConnectionError("fail")),
+    )
     result = _real_load_uk(scanner)
     assert "UK SANCTIONED 1" in result
 
@@ -216,6 +248,7 @@ def test_load_uk_sanctions_network_error(monkeypatch):
 # ---------------------------------------------------------------------------
 # load_sanction_list — real path (not test_mode)
 # ---------------------------------------------------------------------------
+
 
 def test_load_sanction_list_fallback_path(monkeypatch):
     """Real load_sanction_list with all live loaders returning empty → FALLBACK status."""
@@ -225,6 +258,7 @@ def test_load_sanction_list_fallback_path(monkeypatch):
 
     _real_load_sanction_list(scanner)
     from complychain.threat_scanner import SanctionsVerificationStatus
+
     # All internal _load_* methods are patched by conftest to return set()
     # They differ from fallback → live_sources_loaded > 0 → VERIFIED
     assert scanner._sanctions_status in (
@@ -244,6 +278,7 @@ def test_load_sanction_list_cache_hit(monkeypatch):
     # Second call — should hit cache
     _real_load_sanction_list(scanner)
     from complychain.threat_scanner import SanctionsVerificationStatus
+
     assert scanner._sanctions_status == SanctionsVerificationStatus.CACHED
 
 
@@ -267,6 +302,7 @@ def test_load_sanction_list_test_mode():
 
     result = _real_load_sanction_list(scanner)
     from complychain.threat_scanner import SanctionsVerificationStatus
+
     assert scanner._sanctions_status == SanctionsVerificationStatus.TEST_MODE
     assert "AL-QAIDA" in result
 
@@ -274,6 +310,7 @@ def test_load_sanction_list_test_mode():
 # ---------------------------------------------------------------------------
 # validate_training_source — non-test_mode branch
 # ---------------------------------------------------------------------------
+
 
 def test_validate_training_source_calls_load_when_no_cache(monkeypatch):
     """validate_training_source calls load_sanction_list when cache is empty and not test_mode."""
@@ -292,6 +329,7 @@ def test_validate_training_source_calls_load_when_no_cache(monkeypatch):
 # _init_ml_engine — exception path (logger.debug)
 # ---------------------------------------------------------------------------
 
+
 def test_init_ml_engine_exception_path(monkeypatch):
     """_init_ml_engine catches import/instantiation exceptions gracefully."""
     import complychain.threat_scanner as ts
@@ -304,6 +342,7 @@ def test_init_ml_engine_exception_path(monkeypatch):
 
     # Patch MLEngine inside the method to fail
     import complychain.detection.ml_engine as ml_mod
+
     monkeypatch.setattr(ml_mod, "MLEngine", _raise)
 
     scanner.__init__()
@@ -316,6 +355,7 @@ def test_init_ml_engine_exception_path(monkeypatch):
 # _run_ml_detection — ML anomaly flag via basic model
 # ---------------------------------------------------------------------------
 
+
 def test_scan_triggers_ml_anomaly_flag(monkeypatch):
     """After training the basic model, an outlier transaction triggers ML_ANOMALY_DETECTED."""
     scanner = _GLBAScanner.__new__(_GLBAScanner)
@@ -325,7 +365,12 @@ def test_scan_triggers_ml_anomaly_flag(monkeypatch):
     monkeypatch.setattr(scanner, "_use_advanced_ml", False)
 
     training = [
-        {"amount": 1000, "beneficiary": f"B{i}", "sender": f"S{i}", "cross_border": False}
+        {
+            "amount": 1000,
+            "beneficiary": f"B{i}",
+            "sender": f"S{i}",
+            "cross_border": False,
+        }
         for i in range(5)
     ]
     scanner.train_model(training)
@@ -340,19 +385,26 @@ def test_scan_triggers_ml_anomaly_flag(monkeypatch):
 # train_model — MLEngine training failure falls back to basic model
 # ---------------------------------------------------------------------------
 
+
 def test_train_model_mlengine_failure_falls_back(monkeypatch):
     """If MLEngine.train() raises, train_model falls back to basic IsolationForest."""
     scanner = _GLBAScanner.__new__(_GLBAScanner)
     scanner.__init__()
 
     from complychain.detection.ml_engine import MLEngine
+
     broken = MagicMock(spec=MLEngine)
     broken.train.side_effect = RuntimeError("training failure")
     monkeypatch.setattr(scanner, "_ml_engine", broken)
     monkeypatch.setattr(scanner, "_use_advanced_ml", True)
 
     samples = [
-        {"amount": 1000 * i, "beneficiary": f"B{i}", "sender": f"S{i}", "cross_border": False}
+        {
+            "amount": 1000 * i,
+            "beneficiary": f"B{i}",
+            "sender": f"S{i}",
+            "cross_border": False,
+        }
         for i in range(1, 6)
     ]
     scanner.train_model(samples)
@@ -362,6 +414,7 @@ def test_train_model_mlengine_failure_falls_back(monkeypatch):
 # ---------------------------------------------------------------------------
 # load_sanction_list FALLBACK branch — line 337
 # ---------------------------------------------------------------------------
+
 
 def test_load_sanction_list_all_sources_return_fallback_triggers_fallback(monkeypatch):
     """Line 337: when all loaders return the same data as fallback, status is FALLBACK."""
@@ -374,19 +427,27 @@ def test_load_sanction_list_all_sources_return_fallback_triggers_fallback(monkey
     scanner._sanction_cache = set()
 
     # Loaders return fallback data → live_sources_loaded stays 0 → FALLBACK branch
-    monkeypatch.setattr(scanner, '_load_ofac_sdn_list', lambda: scanner._get_ofac_fallback_data())
-    monkeypatch.setattr(scanner, '_load_unsc_sanctions', lambda: scanner._get_unsc_fallback_data())
-    monkeypatch.setattr(scanner, '_load_uk_sanctions', lambda: scanner._get_uk_fallback_data())
+    monkeypatch.setattr(
+        scanner, "_load_ofac_sdn_list", lambda: scanner._get_ofac_fallback_data()
+    )
+    monkeypatch.setattr(
+        scanner, "_load_unsc_sanctions", lambda: scanner._get_unsc_fallback_data()
+    )
+    monkeypatch.setattr(
+        scanner, "_load_uk_sanctions", lambda: scanner._get_uk_fallback_data()
+    )
 
     _real_load_sanction_list(scanner)
 
     from complychain.threat_scanner import SanctionsVerificationStatus
+
     assert scanner._sanctions_status == SanctionsVerificationStatus.FALLBACK
 
 
 # ---------------------------------------------------------------------------
 # _load_ofac_sdn_list with <aka> text — lines 369-370
 # ---------------------------------------------------------------------------
+
 
 def test_load_ofac_sdn_list_with_aka_text(monkeypatch):
     """Lines 369-370: <aka> elements with text are included in the returned entity set."""
@@ -399,8 +460,9 @@ def test_load_ofac_sdn_list_with_aka_text(monkeypatch):
             <aka>TERROR AKA NAME</aka>
         </sdnEntry>
     </root>"""
-    monkeypatch.setattr(_ts_module.requests, "get",
-                        lambda *a, **kw: _mock_response(content=fake_xml))
+    monkeypatch.setattr(
+        _ts_module.requests, "get", lambda *a, **kw: _mock_response(content=fake_xml)
+    )
     result = _real_load_ofac(scanner)
     assert "TERRORORG" in result
     assert "TERROR AKA NAME" in result

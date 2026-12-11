@@ -51,6 +51,7 @@ def test_empty_subpath_is_the_root(root):
 
 # --- escape attempts --------------------------------------------------------
 
+
 def test_parent_traversal_is_refused(root):
     with pytest.raises(SandboxViolation):
         resolve_managed_path("../../etc/passwd")

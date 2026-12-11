@@ -13,6 +13,7 @@ from complychain.config import (
 # ConfigManager — get / set
 # ---------------------------------------------------------------------------
 
+
 def test_get_existing_key():
     mgr = ConfigManager()
     value = mgr.get("compliance.mode")
@@ -58,6 +59,7 @@ def test_set_top_level_key():
 # ConfigManager — load from file
 # ---------------------------------------------------------------------------
 
+
 def test_load_config_from_file(tmp_path):
     config_file = tmp_path / "config.yaml"
     config_file.write_text(yaml.dump({"custom_key": "custom_value"}))
@@ -94,6 +96,7 @@ def test_load_config_no_file():
 # ConfigManager — save
 # ---------------------------------------------------------------------------
 
+
 def test_save_config_writes_yaml(tmp_path):
     config_file = tmp_path / "saved_config.yaml"
     mgr = ConfigManager()
@@ -107,6 +110,7 @@ def test_save_config_writes_yaml(tmp_path):
 # ---------------------------------------------------------------------------
 # ConfigManager — reload
 # ---------------------------------------------------------------------------
+
 
 def test_reload_with_no_config_file_is_noop():
     mgr = ConfigManager()
@@ -127,6 +131,7 @@ def test_reload_rereads_file(tmp_path):
 # ---------------------------------------------------------------------------
 # Module-level helpers
 # ---------------------------------------------------------------------------
+
 
 def test_get_setting_existing():
     value = get_setting("compliance.mode")

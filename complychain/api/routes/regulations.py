@@ -14,6 +14,7 @@ try:
     @router.get("")
     def list_regulations():
         from ...regulations import default_registry
+
         return [r.regulation_id for r in default_registry.list_all()]
 
     @router.post("/applicable")
@@ -44,6 +45,7 @@ try:
     @router.post("/assess")
     def assess(req: AssessRequest):
         from ...regulations import InstitutionProfile, default_registry
+
         profile = InstitutionProfile(
             name=req.name,
             jurisdiction=req.jurisdiction,
@@ -80,6 +82,7 @@ try:
     @router.get("/{regulation_id}/history")
     def history(regulation_id: str, days: int = 30):
         from ...persistence import AssessmentStore
+
         store = AssessmentStore()
         return store.query(regulation_id=regulation_id, days=days)
 
@@ -99,7 +102,9 @@ try:
         return {
             "regulation_id": regulation_id,
             "days": days,
-            "points": [{"assessed_at": ts, "risk_score": score} for ts, score in points],
+            "points": [
+                {"assessed_at": ts, "risk_score": score} for ts, score in points
+            ],
             "latest_risk": latest.risk_score if latest else None,
             "previous_risk": previous.risk_score if previous else None,
         }
@@ -107,10 +112,13 @@ try:
     @router.get("/{regulation_id}/diff")
     def diff(regulation_id: str):
         from ...persistence import AssessmentStore
+
         store = AssessmentStore()
         d = store.diff(regulation_id)
         if d is None:
-            raise HTTPException(status_code=404, detail="No previous assessments found for diff.")
+            raise HTTPException(
+                status_code=404, detail="No previous assessments found for diff."
+            )
         return {
             "risk_delta": d.risk_delta,
             "status_changed": d.status_changed,

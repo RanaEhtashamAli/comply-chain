@@ -24,15 +24,15 @@ ASSESSMENT_VALID_DAYS = 365  # Annual re-assessment required
 class VendorRecord:
     vendor_id: str
     name: str
-    service_type: str           # e.g. 'cloud_storage', 'payment_processing'
+    service_type: str  # e.g. 'cloud_storage', 'payment_processing'
     contact_email: str
-    risk_level: str             # 'high' | 'medium' | 'low'
+    risk_level: str  # 'high' | 'medium' | 'low'
     registered_at: str
     last_assessed_at: Optional[str] = None
     contract_expiry: Optional[str] = None
     contract_requirements: list[str] = field(default_factory=list)
     assessment_findings: list[str] = field(default_factory=list)
-    status: str = 'pending'     # 'approved' | 'pending' | 'suspended'
+    status: str = "pending"  # 'approved' | 'pending' | 'suspended'
 
     def is_assessment_overdue(self) -> bool:
         if not self.last_assessed_at:
@@ -47,17 +47,17 @@ class VendorRecord:
 
     def to_dict(self) -> dict:
         return {
-            'vendor_id': self.vendor_id,
-            'name': self.name,
-            'service_type': self.service_type,
-            'contact_email': self.contact_email,
-            'risk_level': self.risk_level,
-            'registered_at': self.registered_at,
-            'last_assessed_at': self.last_assessed_at,
-            'contract_expiry': self.contract_expiry,
-            'contract_requirements': self.contract_requirements,
-            'assessment_findings': self.assessment_findings,
-            'status': self.status,
+            "vendor_id": self.vendor_id,
+            "name": self.name,
+            "service_type": self.service_type,
+            "contact_email": self.contact_email,
+            "risk_level": self.risk_level,
+            "registered_at": self.registered_at,
+            "last_assessed_at": self.last_assessed_at,
+            "contract_expiry": self.contract_expiry,
+            "contract_requirements": self.contract_requirements,
+            "assessment_findings": self.assessment_findings,
+            "status": self.status,
         }
 
 
@@ -74,12 +74,12 @@ class VendorManager:
         store_dir: Directory for the vendor JSON store.
     """
 
-    STORE_FILENAME = 'vendors.json'
+    STORE_FILENAME = "vendors.json"
 
     def __init__(self, auditor=None, store_dir: Optional[Path] = None):
         self._auditor = auditor
-        _env = os.environ.get('COMPLYCHAIN_VENDOR_DIR')
-        default_dir = Path(_env) if _env else Path.home() / '.complychain' / 'vendors'
+        _env = os.environ.get("COMPLYCHAIN_VENDOR_DIR")
+        default_dir = Path(_env) if _env else Path.home() / ".complychain" / "vendors"
         self._store_dir = Path(store_dir) if store_dir else default_dir
         self._store_file = self._store_dir / self.STORE_FILENAME
         self._vendors: dict[str, VendorRecord] = {}
@@ -94,7 +94,7 @@ class VendorManager:
         name: str,
         service_type: str,
         contact_email: str,
-        risk_level: str = 'medium',
+        risk_level: str = "medium",
     ) -> str:
         """
         Register a new service provider.
@@ -142,17 +142,21 @@ class VendorManager:
         vendor.risk_level = risk_level
         vendor.last_assessed_at = datetime.now().isoformat()
         vendor.assessment_findings = list(findings or [])
-        if risk_level == 'high' and not findings:
-            vendor.assessment_findings = ['High-risk vendor — enhanced monitoring required']
-        vendor.status = 'approved' if risk_level in ('low', 'medium') else 'pending'
+        if risk_level == "high" and not findings:
+            vendor.assessment_findings = [
+                "High-risk vendor — enhanced monitoring required"
+            ]
+        vendor.status = "approved" if risk_level in ("low", "medium") else "pending"
         self._save()
-        self._audit({
-            'event': 'vendor_assessment',
-            'vendor_id': vendor_id,
-            'risk_level': risk_level,
-            'assessor': assessor,
-            'timestamp': vendor.last_assessed_at,
-        })
+        self._audit(
+            {
+                "event": "vendor_assessment",
+                "vendor_id": vendor_id,
+                "risk_level": risk_level,
+                "assessor": assessor,
+                "timestamp": vendor.last_assessed_at,
+            }
+        )
         logger.info(f"Vendor assessed: {vendor_id} — risk={risk_level}")
         return True
 
@@ -218,17 +222,18 @@ class VendorManager:
         overdue = len(self.get_overdue_assessments())
         expired = len(self.get_expired_contracts())
         compliant_count = sum(
-            1 for v in self._vendors.values()
+            1
+            for v in self._vendors.values()
             if not v.is_assessment_overdue() and v.contract_requirements
         )
         return {
-            'generated_at': datetime.now().isoformat(),
-            'total_vendors': total,
-            'compliant_vendors': compliant_count,
-            'overdue_assessments': overdue,
-            'expired_contracts': expired,
-            'compliance_pct': round(compliant_count / total * 100, 1) if total else 0.0,
-            'vendors': {vid: v.to_dict() for vid, v in self._vendors.items()},
+            "generated_at": datetime.now().isoformat(),
+            "total_vendors": total,
+            "compliant_vendors": compliant_count,
+            "overdue_assessments": overdue,
+            "expired_contracts": expired,
+            "compliance_pct": round(compliant_count / total * 100, 1) if total else 0.0,
+            "vendors": {vid: v.to_dict() for vid, v in self._vendors.items()},
         }
 
     def get_vendor(self, vendor_id: str) -> Optional[VendorRecord]:
@@ -265,7 +270,7 @@ class VendorManager:
         try:
             self._auditor.log_transaction(
                 tx_data=entry,
-                signature=b'vendor_management_event',
+                signature=b"vendor_management_event",
             )
         except Exception as e:
             logger.warning(f"Could not log vendor event to audit chain: {e}")

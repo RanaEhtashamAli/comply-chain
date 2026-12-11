@@ -29,11 +29,14 @@ from .exceptions import KeyValidationError
 # Try quantum-safe backend (liboqs — FIPS 204 / ML-DSA)
 try:
     import oqs  # type: ignore
+
     # Trigger early library load so we catch RuntimeError (liboqs C lib missing) at import time
-    if not hasattr(oqs, 'Signature'):
+    if not hasattr(oqs, "Signature"):
         raise ImportError("oqs.Signature not available")
     OQS_AVAILABLE = True
-    logging.getLogger(__name__).info("liboqs available — FIPS 204 / ML-DSA (Dilithium3) enabled")
+    logging.getLogger(__name__).info(
+        "liboqs available — FIPS 204 / ML-DSA (Dilithium3) enabled"
+    )
 except (ImportError, OSError, AttributeError, RuntimeError):
     # Each of these is a real way the probe fails: ImportError when
     # liboqs-python is absent, OSError when the wrapper cannot load the
@@ -55,31 +58,35 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Scrypt parameters per OWASP 2024 recommendation: N=16384, r=8, p=1
 # (Use N=131072 / 2^17 for higher-security deployments)
-SCRYPT_N = 2 ** 14   # 16,384 — balanced for production
+SCRYPT_N = 2**14  # 16,384 — balanced for production
 SCRYPT_R = 8
 SCRYPT_P = 1
-MIN_SALT_LEN = 32    # 256-bit salt
+MIN_SALT_LEN = 32  # 256-bit salt
 
-DEFAULT_KEY_DIR = Path.home() / '.complychain' / 'keys'
+DEFAULT_KEY_DIR = Path.home() / ".complychain" / "keys"
 
 
 # ---------------------------------------------------------------------------
 # Custom exceptions
 # ---------------------------------------------------------------------------
 
+
 class KeyStoreError(Exception):
     """Key store operation failed (wrong password, corruption, or missing keys)."""
+
     pass
 
 
 class CorruptKeyError(KeyStoreError):
     """Key file is corrupt or has been tampered with."""
+
     pass
 
 
 # ---------------------------------------------------------------------------
 # QuantumSafeSigner
 # ---------------------------------------------------------------------------
+
 
 class QuantumSafeSigner:
     """
@@ -94,9 +101,16 @@ class QuantumSafeSigner:
     """
 
     # Accept both the legacy CRYSTALS name and the NIST FIPS 204 name.
-    _DILITHIUM_ALIASES = frozenset({
-        "DILITHIUM3", "DILITHIUM", "ML-DSA-65", "MLDSA65", "MLDSA", "ML_DSA_65",
-    })
+    _DILITHIUM_ALIASES = frozenset(
+        {
+            "DILITHIUM3",
+            "DILITHIUM",
+            "ML-DSA-65",
+            "MLDSA65",
+            "MLDSA",
+            "ML_DSA_65",
+        }
+    )
 
     @staticmethod
     def describe_algorithm(requested: str) -> dict:
@@ -112,15 +126,25 @@ class QuantumSafeSigner:
         """
         norm = (requested or "").upper().replace("-", "").replace("_", "")
         requested_pq = norm in {
-            "DILITHIUM3", "DILITHIUM", "MLDSA65", "MLDSA",
-            "FALCON", "FALCON512", "FALCON1024", "SPHINCS", "SPHINCS+", "SPHINCSPLUS",
+            "DILITHIUM3",
+            "DILITHIUM",
+            "MLDSA65",
+            "MLDSA",
+            "FALCON",
+            "FALCON512",
+            "FALCON1024",
+            "SPHINCS",
+            "SPHINCS+",
+            "SPHINCSPLUS",
         }
         effective = "ML-DSA-65" if (requested_pq and OQS_AVAILABLE) else "RSA-4096"
         # liboqs here provides ML-DSA-65 only; anything else post-quantum is a
         # downgrade even when liboqs is present.
-        if requested_pq and OQS_AVAILABLE and norm not in {
-            "DILITHIUM3", "DILITHIUM", "MLDSA65", "MLDSA"
-        }:
+        if (
+            requested_pq
+            and OQS_AVAILABLE
+            and norm not in {"DILITHIUM3", "DILITHIUM", "MLDSA65", "MLDSA"}
+        ):
             effective = "RSA-4096"
         return {
             "requested_algorithm": requested,
@@ -138,7 +162,7 @@ class QuantumSafeSigner:
         _is_dilithium = _algo_norm in {"DILITHIUM3", "DILITHIUM", "MLDSA65", "MLDSA"}
         if _is_dilithium and OQS_AVAILABLE:
             self._backend = "liboqs"
-            self._oqs_algorithm = "ML-DSA-65"   # NIST FIPS 204 / ML-DSA name
+            self._oqs_algorithm = "ML-DSA-65"  # NIST FIPS 204 / ML-DSA name
             self.algorithm = "ML-DSA-65"
         else:
             if not _is_dilithium and _algo_norm not in {"RSA4096", "RSA"}:
@@ -168,7 +192,9 @@ class QuantumSafeSigner:
                     private_key = signer.export_secret_key()
                 self._private_key = private_key
                 self._public_key = public_key
-                logger.info(f"Generated {self._oqs_algorithm} (FIPS 204) key pair via liboqs")
+                logger.info(
+                    f"Generated {self._oqs_algorithm} (FIPS 204) key pair via liboqs"
+                )
             else:
                 priv = rsa.generate_private_key(public_exponent=65537, key_size=4096)
                 pub = priv.public_key()
@@ -205,8 +231,10 @@ class QuantumSafeSigner:
         invalidates it without those call sites needing to know it exists.
         Key bytes are immutable, so identity is a sound invalidation signal.
         """
-        if (self._rsa_priv_cache is None
-                or self._rsa_priv_cache[0] is not self._private_key):
+        if (
+            self._rsa_priv_cache is None
+            or self._rsa_priv_cache[0] is not self._private_key
+        ):
             parsed = serialization.load_pem_private_key(
                 self._private_key, password=None
             )
@@ -216,22 +244,31 @@ class QuantumSafeSigner:
     def sign(self, message: bytes) -> bytes:
         """Sign a message. Keys must be loaded via generate_keys() or load_keys() first."""
         if not self._private_key:
-            raise RuntimeError("No private key available — call generate_keys() or load_keys() first")
+            raise RuntimeError(
+                "No private key available — call generate_keys() or load_keys() first"
+            )
         try:
             if self._backend == "liboqs":
-                with oqs.Signature(self._oqs_algorithm, secret_key=self._private_key) as signer:
+                with oqs.Signature(
+                    self._oqs_algorithm, secret_key=self._private_key
+                ) as signer:
                     return signer.sign(message)
             else:
                 priv = self._rsa_private_key()
                 return priv.sign(
                     message,
-                    padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH),
+                    padding.PSS(
+                        mgf=padding.MGF1(hashes.SHA256()),
+                        salt_length=padding.PSS.MAX_LENGTH,
+                    ),
                     hashes.SHA256(),
                 )
         except Exception as e:
             raise RuntimeError(f"Signing failed: {e}") from e
 
-    def verify(self, message: bytes, signature: bytes, public_key: bytes = None) -> bool:
+    def verify(
+        self, message: bytes, signature: bytes, public_key: bytes = None
+    ) -> bool:
         """Verify a signature. Uses internal public key when public_key is None."""
         pub = public_key if public_key is not None else self._public_key
         if pub is None:
@@ -245,8 +282,12 @@ class QuantumSafeSigner:
                 loaded_pub = serialization.load_pem_public_key(pub)
                 try:
                     loaded_pub.verify(
-                        signature, message,
-                        padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH),
+                        signature,
+                        message,
+                        padding.PSS(
+                            mgf=padding.MGF1(hashes.SHA256()),
+                            salt_length=padding.PSS.MAX_LENGTH,
+                        ),
                         hashes.SHA256(),
                     )
                     return True
@@ -297,16 +338,18 @@ class QuantumSafeSigner:
         )
 
         payload = {
-            'algorithm': self.algorithm,
-            'backend': self._backend,
-            'salt': salt.hex(),
-            'nonce': nonce.hex(),
-            'encrypted_private_key': encrypted_priv.hex(),
-            'public_key': pub_bytes.hex(),
+            "algorithm": self.algorithm,
+            "backend": self._backend,
+            "salt": salt.hex(),
+            "nonce": nonce.hex(),
+            "encrypted_private_key": encrypted_priv.hex(),
+            "public_key": pub_bytes.hex(),
         }
 
-        key_file = path / 'keystore.json'
-        with tempfile.NamedTemporaryFile(mode='w', dir=path, delete=False, suffix='.tmp') as f:
+        key_file = path / "keystore.json"
+        with tempfile.NamedTemporaryFile(
+            mode="w", dir=path, delete=False, suffix=".tmp"
+        ) as f:
             json.dump(payload, f, indent=2)
             tmp_path = f.name
         shutil.move(tmp_path, key_file)
@@ -315,7 +358,7 @@ class QuantumSafeSigner:
 
     def load_keys(self, path: Path, password: str) -> None:
         """Load and decrypt a key pair from disk."""
-        key_file = Path(path) / 'keystore.json'
+        key_file = Path(path) / "keystore.json"
         if not key_file.exists():
             raise KeyStoreError(f"Key store not found: {key_file}")
         if not password:
@@ -324,26 +367,28 @@ class QuantumSafeSigner:
         with open(key_file) as f:
             payload = json.load(f)
 
-        salt = bytes.fromhex(payload['salt'])
-        nonce = bytes.fromhex(payload['nonce'])
-        encrypted_priv = bytes.fromhex(payload['encrypted_private_key'])
+        salt = bytes.fromhex(payload["salt"])
+        nonce = bytes.fromhex(payload["nonce"])
+        encrypted_priv = bytes.fromhex(payload["encrypted_private_key"])
 
         derived = self._derive_key(password, salt)
         try:
             aesgcm = AESGCM(derived)
             self._private_key = aesgcm.decrypt(nonce, encrypted_priv, b"")
         except InvalidTag as exc:
-            raise KeyStoreError("Authentication failed — incorrect password or corrupted key store") from exc
+            raise KeyStoreError(
+                "Authentication failed — incorrect password or corrupted key store"
+            ) from exc
         except Exception as e:
             raise KeyStoreError(f"Key decryption failed: {e}") from e
         finally:
             self._zeroize(bytearray(derived))
 
-        self._public_key = bytes.fromhex(payload['public_key'])
+        self._public_key = bytes.fromhex(payload["public_key"])
         # Restore backend / algorithm from stored metadata.
         # Translate legacy "Dilithium3" keystore entries to the NIST FIPS 204 name.
-        self._backend = payload.get('backend', self._backend)
-        stored_algo = payload.get('algorithm', self.algorithm)
+        self._backend = payload.get("backend", self._backend)
+        stored_algo = payload.get("algorithm", self.algorithm)
         if stored_algo in ("Dilithium3", "dilithium3"):
             stored_algo = "ML-DSA-65"
         self.algorithm = stored_algo
@@ -359,18 +404,20 @@ class QuantumSafeSigner:
         if not self._public_key:
             raise RuntimeError("No public key available")
         if self._backend == "rsa":
-            return self._public_key.decode('ascii')
+            return self._public_key.decode("ascii")
         import base64
-        b64 = base64.b64encode(self._public_key).decode('ascii')
+
+        b64 = base64.b64encode(self._public_key).decode("ascii")
         return f"-----BEGIN {self.algorithm} PUBLIC KEY-----\n{b64}\n-----END {self.algorithm} PUBLIC KEY-----\n"
 
     def export_private_key_pem(self) -> str:
         if not self._private_key:
             raise RuntimeError("No private key available")
         if self._backend == "rsa":
-            return self._private_key.decode('ascii')
+            return self._private_key.decode("ascii")
         import base64
-        b64 = base64.b64encode(self._private_key).decode('ascii')
+
+        b64 = base64.b64encode(self._private_key).decode("ascii")
         return f"-----BEGIN {self.algorithm} PRIVATE KEY-----\n{b64}\n-----END {self.algorithm} PRIVATE KEY-----\n"
 
     @staticmethod
@@ -385,7 +432,7 @@ class QuantumSafeSigner:
         for line in pem_data.strip().splitlines():
             line = line.strip()
             if line.startswith("-----BEGIN ") and line.endswith("-----"):
-                inner = line[len("-----BEGIN "):-len("-----")].strip()
+                inner = line[len("-----BEGIN ") : -len("-----")].strip()
                 for suffix in ("PRIVATE KEY", "PUBLIC KEY"):
                     if inner.endswith(suffix):
                         return inner[: -len(suffix)].strip()
@@ -424,35 +471,35 @@ class QuantumSafeSigner:
             self.algorithm = "ML-DSA-65"
             return
 
-        raise KeyValidationError(
-            f"Unrecognised key algorithm '{label}' in PEM header."
-        )
+        raise KeyValidationError(f"Unrecognised key algorithm '{label}' in PEM header.")
 
     def import_public_key_pem(self, pem_data: str) -> None:
         self._adopt_pem_algorithm(pem_data)
         if self._backend == "rsa":
-            self._public_key = pem_data.encode('ascii')
+            self._public_key = pem_data.encode("ascii")
         else:
             import base64
+
             lines = [
                 line
                 for line in pem_data.strip().splitlines()
                 if not line.startswith("-----")
             ]
-            self._public_key = base64.b64decode(''.join(lines))
+            self._public_key = base64.b64decode("".join(lines))
 
     def import_private_key_pem(self, pem_data: str) -> None:
         self._adopt_pem_algorithm(pem_data)
         if self._backend == "rsa":
-            self._private_key = pem_data.encode('ascii')
+            self._private_key = pem_data.encode("ascii")
         else:
             import base64
+
             lines = [
                 line
                 for line in pem_data.strip().splitlines()
                 if not line.startswith("-----")
             ]
-            self._private_key = base64.b64decode(''.join(lines))
+            self._private_key = base64.b64decode("".join(lines))
 
     def get_public_key(self) -> bytes:
         if self._public_key is None:
@@ -462,11 +509,11 @@ class QuantumSafeSigner:
     def _decode_liboqs_pem(self, key_data: bytes) -> bytes:
         """Return raw key bytes from either raw bytes or a PEM-wrapped liboqs key."""
         import base64
+
         if isinstance(key_data, bytes) and key_data.startswith(b"-----BEGIN"):
             pem_str = key_data.decode("ascii", errors="replace")
             b64 = "".join(
-                ln for ln in pem_str.strip().splitlines()
-                if not ln.startswith("-----")
+                ln for ln in pem_str.strip().splitlines() if not ln.startswith("-----")
             )
             return base64.b64decode(b64)
         return key_data
@@ -481,12 +528,13 @@ class QuantumSafeSigner:
         Parameters per OWASP 2024: N=16384, r=8, p=1.
         """
         kdf = Scrypt(salt=salt, length=32, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P)
-        return kdf.derive(password.encode('utf-8'))
+        return kdf.derive(password.encode("utf-8"))
 
     def _zeroize(self, data: bytearray) -> None:
         """Securely overwrite sensitive memory."""
         try:
             import nacl.utils  # type: ignore
+
             nacl.utils.sodium_memzero(data)
         except ImportError:
             ctypes.memset((ctypes.c_char * len(data)).from_buffer(data), 0, len(data))
@@ -495,6 +543,6 @@ class QuantumSafeSigner:
         """Return list of available signature algorithms on this system."""
         algorithms = []
         if OQS_AVAILABLE:
-            algorithms.extend(['ml-dsa-65', 'falcon-512', 'falcon-1024'])
-        algorithms.append('rsa-4096')
+            algorithms.extend(["ml-dsa-65", "falcon-512", "falcon-1024"])
+        algorithms.append("rsa-4096")
         return algorithms

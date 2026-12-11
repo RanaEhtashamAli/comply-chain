@@ -81,8 +81,12 @@ def test_setup_logging_clears_duplicate_handlers():
     setup_logging(level="INFO")
     logger = logging.getLogger("complychain")
     # Should not accumulate duplicate handlers
-    console_handlers = [h for h in logger.handlers if isinstance(h, logging.StreamHandler)
-                        and not isinstance(h, logging.FileHandler)]
+    console_handlers = [
+        h
+        for h in logger.handlers
+        if isinstance(h, logging.StreamHandler)
+        and not isinstance(h, logging.FileHandler)
+    ]
     assert len(console_handlers) == 1
 
 

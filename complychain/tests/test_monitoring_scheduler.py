@@ -68,7 +68,14 @@ def test_is_running_false_before_start():
 
 def test_start_requires_apscheduler():
     sched = MonitoringScheduler()
-    with patch("builtins.__import__", side_effect=lambda name, *args, **kw: (_ for _ in ()).throw(ImportError("no apscheduler")) if name == "apscheduler.schedulers.background" else __import__(name, *args, **kw)):
+    with patch(
+        "builtins.__import__",
+        side_effect=lambda name, *args, **kw: (
+            (_ for _ in ()).throw(ImportError("no apscheduler"))
+            if name == "apscheduler.schedulers.background"
+            else __import__(name, *args, **kw)
+        ),
+    ):
         with pytest.raises(ImportError, match="apscheduler"):
             sched.start()
 
@@ -131,8 +138,10 @@ def test_run_assessment_unknown_regulation():
 def test_run_assessment_emits_status_change_event():
     events = []
     from complychain.events import EventType, default_bus
+
     def handler(e):
         return events.append(e)
+
     default_bus.subscribe(EventType.COMPLIANCE_STATUS_CHANGED, handler)
     try:
         sched = MonitoringScheduler()
@@ -163,6 +172,7 @@ def test_scheduled_job_defaults():
 
 def test_restore_job_preserves_identity():
     from datetime import datetime, timezone
+
     sched = MonitoringScheduler()
     job = ScheduledJob(
         job_id="fixed-id-123",
@@ -184,7 +194,9 @@ def test_restore_job_works_when_scheduler_running():
     sched = MonitoringScheduler()
     sched.start()
     try:
-        job = ScheduledJob(job_id="abc", regulation_id="glba", cron="0 8 * * *", profile=_profile())
+        job = ScheduledJob(
+            job_id="abc", regulation_id="glba", cron="0 8 * * *", profile=_profile()
+        )
         sched.restore_job(job)
         assert len(sched.list_jobs()) == 1
     finally:

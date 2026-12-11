@@ -59,7 +59,9 @@ try:
                     replayed += 1
                 except Exception:
                     continue
-            logger.info("AML graph rehydrated with %d persisted transaction(s)", replayed)
+            logger.info(
+                "AML graph rehydrated with %d persisted transaction(s)", replayed
+            )
             _graph = graph
             return _graph
 
@@ -74,13 +76,18 @@ try:
         "Unknown" subject.
         """
         normalised = {
-            "originator": tx_data.get("originator") or tx_data.get("sender") or "unknown",
-            "beneficiary": tx_data.get("beneficiary") or tx_data.get("receiver") or "unknown",
+            "originator": tx_data.get("originator")
+            or tx_data.get("sender")
+            or "unknown",
+            "beneficiary": tx_data.get("beneficiary")
+            or tx_data.get("receiver")
+            or "unknown",
             "amount": tx_data.get("amount", 0),
             "timestamp": tx_data.get("timestamp"),
         }
         if not normalised["timestamp"]:
             import time
+
             normalised["timestamp"] = time.time()
 
         tx_id = tx_id or str(uuid.uuid4())
@@ -112,7 +119,9 @@ try:
             try:
                 ids.append(record_transaction(tx.model_dump(), tx_id=tx.tx_id))
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Could not add transaction: {exc}") from exc
+                raise HTTPException(
+                    status_code=400, detail=f"Could not add transaction: {exc}"
+                ) from exc
         return {"added": len(ids), "tx_ids": ids}
 
     @router.get("/patterns")
@@ -130,7 +139,9 @@ try:
         try:
             gexf = _get_graph().export_gexf()
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"GEXF export failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"GEXF export failed: {exc}"
+            ) from exc
         return Response(
             content=gexf,
             media_type="application/xml",
@@ -152,7 +163,9 @@ try:
             if older_than_seconds is None:
                 aml_store.rewrite([])
             else:
-                aml_store.rewrite(aml_store.load_edges(window_seconds=older_than_seconds))
+                aml_store.rewrite(
+                    aml_store.load_edges(window_seconds=older_than_seconds)
+                )
             # Drop the singleton so the next request replays from the pruned
             # store, keeping memory and disk provably identical.
             _graph = None

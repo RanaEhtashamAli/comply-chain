@@ -36,15 +36,17 @@ class MFAVerifier:
 
     def __init__(self, mfa_dir: Optional[Path] = None) -> None:
         self._mfa_dir = mfa_dir or Path(
-            os.environ.get("COMPLYCHAIN_MFA_DIR",
-                           str(Path.home() / ".complychain" / "mfa"))
+            os.environ.get(
+                "COMPLYCHAIN_MFA_DIR", str(Path.home() / ".complychain" / "mfa")
+            )
         )
 
     def verify(self) -> MFAVerificationResult:
         secrets_file = self._mfa_dir / "mfa_secrets.json"
         if not secrets_file.exists():
             return MFAVerificationResult(
-                ok=False, total_users=0,
+                ok=False,
+                total_users=0,
                 findings=["mfa_secrets.json not found."],
             )
 
@@ -52,7 +54,8 @@ class MFAVerifier:
             data = json.loads(secrets_file.read_text())
         except json.JSONDecodeError as exc:
             return MFAVerificationResult(
-                ok=False, total_users=0,
+                ok=False,
+                total_users=0,
                 findings=[f"mfa_secrets.json is malformed: {exc}"],
             )
 
@@ -63,7 +66,8 @@ class MFAVerifier:
             records = list(data.values())
         else:
             return MFAVerificationResult(
-                ok=False, total_users=0,
+                ok=False,
+                total_users=0,
                 findings=["mfa_secrets.json has unexpected format."],
             )
 
@@ -91,10 +95,9 @@ class MFAVerifier:
                 except ValueError:
                     invalid.append(uid)
 
-        findings = (
-            [f"User '{u}' has invalid base32 TOTP secret." for u in invalid]
-            + [f"User '{u}' MFA secret has expired." for u in expired]
-        )
+        findings = [f"User '{u}' has invalid base32 TOTP secret." for u in invalid] + [
+            f"User '{u}' MFA secret has expired." for u in expired
+        ]
         return MFAVerificationResult(
             ok=not findings,
             total_users=len(records),

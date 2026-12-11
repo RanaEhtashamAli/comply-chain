@@ -83,8 +83,11 @@ class AMLGraph:
             self._graph.add_node(originator)
             self._graph.add_node(beneficiary)
             self._graph.add_edge(
-                originator, beneficiary,
-                tx_id=tx_id, amount=amount, timestamp=ts,
+                originator,
+                beneficiary,
+                tx_id=tx_id,
+                amount=amount,
+                timestamp=ts,
             )
 
     def detect_patterns(self) -> list[AMLPattern]:
@@ -122,13 +125,17 @@ class AMLGraph:
                     self._graph.add_node(edge.originator)
                     self._graph.add_node(edge.beneficiary)
                     self._graph.add_edge(
-                        edge.originator, edge.beneficiary,
-                        tx_id=edge.tx_id, amount=edge.amount, timestamp=edge.timestamp,
+                        edge.originator,
+                        edge.beneficiary,
+                        tx_id=edge.tx_id,
+                        amount=edge.amount,
+                        timestamp=edge.timestamp,
                     )
 
     def export_gexf(self) -> str:
         """Export the transaction graph in GEXF format (Gephi-compatible)."""
         import io
+
         buf = io.BytesIO()
         with self._lock:
             nx.write_gexf(self._graph, buf)
@@ -140,6 +147,7 @@ class AMLGraph:
 
     def _detect_structuring(self, recent: list[_Edge]) -> list[AMLPattern]:
         from collections import defaultdict
+
         by_originator: dict[str, list[_Edge]] = defaultdict(list)
         for e in recent:
             if e.amount < _CTR_THRESHOLD:
@@ -152,17 +160,19 @@ class AMLGraph:
             total = sum(e.amount for e in edges)
             if total >= _CTR_THRESHOLD:
                 confidence = min(0.4 + (len(edges) - _STRUCTURING_MIN_TX) * 0.1, 0.95)
-                patterns.append(AMLPattern(
-                    pattern_type="STRUCTURING",
-                    entities=[originator],
-                    transaction_ids=[e.tx_id for e in edges],
-                    confidence=confidence,
-                    description=(
-                        f"{originator} sent {len(edges)} transactions totalling "
-                        f"${total:,.2f}, each below the ${_CTR_THRESHOLD:,.0f} "
-                        f"CTR threshold — consistent with structuring (31 U.S.C. §5324)."
-                    ),
-                ))
+                patterns.append(
+                    AMLPattern(
+                        pattern_type="STRUCTURING",
+                        entities=[originator],
+                        transaction_ids=[e.tx_id for e in edges],
+                        confidence=confidence,
+                        description=(
+                            f"{originator} sent {len(edges)} transactions totalling "
+                            f"${total:,.2f}, each below the ${_CTR_THRESHOLD:,.0f} "
+                            f"CTR threshold — consistent with structuring (31 U.S.C. §5324)."
+                        ),
+                    )
+                )
         return patterns
 
     def _detect_layering(self) -> list[AMLPattern]:
@@ -183,20 +193,23 @@ class AMLGraph:
                 if "tx_id" in edge_data:
                     tx_ids.append(edge_data["tx_id"])
 
-            patterns.append(AMLPattern(
-                pattern_type="LAYERING",
-                entities=list(cycle),
-                transaction_ids=tx_ids,
-                confidence=confidence,
-                description=(
-                    f"Circular fund flow detected: {' → '.join(cycle)} → {cycle[0]}. "
-                    f"Cycle length {len(cycle)} is consistent with layering."
-                ),
-            ))
+            patterns.append(
+                AMLPattern(
+                    pattern_type="LAYERING",
+                    entities=list(cycle),
+                    transaction_ids=tx_ids,
+                    confidence=confidence,
+                    description=(
+                        f"Circular fund flow detected: {' → '.join(cycle)} → {cycle[0]}. "
+                        f"Cycle length {len(cycle)} is consistent with layering."
+                    ),
+                )
+            )
         return patterns
 
     def _detect_fan_out(self, recent: list[_Edge]) -> list[AMLPattern]:
         from collections import defaultdict
+
         by_originator: dict[str, list[_Edge]] = defaultdict(list)
         for e in recent:
             by_originator[e.originator].append(e)
@@ -205,22 +218,27 @@ class AMLGraph:
         for originator, edges in by_originator.items():
             unique_beneficiaries = {e.beneficiary for e in edges}
             if len(unique_beneficiaries) >= _FAN_OUT_THRESHOLD:
-                confidence = min(0.4 + (len(unique_beneficiaries) - _FAN_OUT_THRESHOLD) * 0.05, 0.9)
-                patterns.append(AMLPattern(
-                    pattern_type="FAN_OUT",
-                    entities=[originator] + list(unique_beneficiaries),
-                    transaction_ids=[e.tx_id for e in edges],
-                    confidence=confidence,
-                    description=(
-                        f"{originator} sent funds to {len(unique_beneficiaries)} "
-                        f"distinct beneficiaries within the monitoring window — "
-                        f"consistent with fan-out layering."
-                    ),
-                ))
+                confidence = min(
+                    0.4 + (len(unique_beneficiaries) - _FAN_OUT_THRESHOLD) * 0.05, 0.9
+                )
+                patterns.append(
+                    AMLPattern(
+                        pattern_type="FAN_OUT",
+                        entities=[originator] + list(unique_beneficiaries),
+                        transaction_ids=[e.tx_id for e in edges],
+                        confidence=confidence,
+                        description=(
+                            f"{originator} sent funds to {len(unique_beneficiaries)} "
+                            f"distinct beneficiaries within the monitoring window — "
+                            f"consistent with fan-out layering."
+                        ),
+                    )
+                )
         return patterns
 
     def _detect_common_beneficiary(self, recent: list[_Edge]) -> list[AMLPattern]:
         from collections import defaultdict
+
         by_beneficiary: dict[str, list[_Edge]] = defaultdict(list)
         for e in recent:
             by_beneficiary[e.beneficiary].append(e)
@@ -229,15 +247,21 @@ class AMLGraph:
         for beneficiary, edges in by_beneficiary.items():
             unique_originators = {e.originator for e in edges}
             if len(unique_originators) >= _COMMON_BENEFICIARY_THRESHOLD:
-                confidence = min(0.4 + (len(unique_originators) - _COMMON_BENEFICIARY_THRESHOLD) * 0.05, 0.9)
-                patterns.append(AMLPattern(
-                    pattern_type="COMMON_BENEFICIARY",
-                    entities=[beneficiary] + list(unique_originators),
-                    transaction_ids=[e.tx_id for e in edges],
-                    confidence=confidence,
-                    description=(
-                        f"{beneficiary} received funds from {len(unique_originators)} "
-                        f"distinct originators — consistent with smurfing or aggregation."
-                    ),
-                ))
+                confidence = min(
+                    0.4
+                    + (len(unique_originators) - _COMMON_BENEFICIARY_THRESHOLD) * 0.05,
+                    0.9,
+                )
+                patterns.append(
+                    AMLPattern(
+                        pattern_type="COMMON_BENEFICIARY",
+                        entities=[beneficiary] + list(unique_originators),
+                        transaction_ids=[e.tx_id for e in edges],
+                        confidence=confidence,
+                        description=(
+                            f"{beneficiary} received funds from {len(unique_originators)} "
+                            f"distinct originators — consistent with smurfing or aggregation."
+                        ),
+                    )
+                )
         return patterns

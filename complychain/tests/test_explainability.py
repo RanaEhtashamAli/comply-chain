@@ -78,14 +78,27 @@ def test_remediation_is_list():
 def test_to_dict_keys():
     exp = ExplanationEngine().explain(_SCAN_RESULT, _TX_DATA)
     d = exp.to_dict()
-    for key in ("risk_score", "primary_driver", "narrative", "remediation", "ranked_factors"):
+    for key in (
+        "risk_score",
+        "primary_driver",
+        "narrative",
+        "remediation",
+        "ranked_factors",
+    ):
         assert key in d
 
 
 def test_to_dict_ranked_factors_structure():
     exp = ExplanationEngine().explain(_SCAN_RESULT, _TX_DATA)
     for factor in exp.to_dict()["ranked_factors"]:
-        for key in ("factor_name", "flag", "contribution", "description", "evidence", "remediation"):
+        for key in (
+            "factor_name",
+            "flag",
+            "contribution",
+            "description",
+            "evidence",
+            "remediation",
+        ):
             assert key in factor
 
 
@@ -120,15 +133,23 @@ def test_evidence_has_amount():
 
 
 def test_evidence_sanctions_has_beneficiary():
-    scan = {"risk_score": 100, "threat_flags": ["SANCTIONS_MATCH"], "fincen_compliance": {}}
+    scan = {
+        "risk_score": 100,
+        "threat_flags": ["SANCTIONS_MATCH"],
+        "fincen_compliance": {},
+    }
     exp = ExplanationEngine().explain(scan, {"amount": 100, "beneficiary": "Evil Corp"})
-    sanctions_factor = next(f for f in exp.ranked_factors if f.flag == "SANCTIONS_MATCH")
+    sanctions_factor = next(
+        f for f in exp.ranked_factors if f.flag == "SANCTIONS_MATCH"
+    )
     assert "beneficiary" in sanctions_factor.evidence
 
 
 def test_cross_border_evidence_has_destination():
     exp = ExplanationEngine().explain(_SCAN_RESULT, _TX_DATA)
-    cb = next((f for f in exp.ranked_factors if f.flag == "CROSS_BORDER_TRANSFER"), None)
+    cb = next(
+        (f for f in exp.ranked_factors if f.flag == "CROSS_BORDER_TRANSFER"), None
+    )
     if cb:
         assert "destination_country" in cb.evidence
 

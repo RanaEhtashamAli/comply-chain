@@ -17,15 +17,15 @@ from .base import (
 _S = ComplianceStatus
 
 _TITLES: dict[str, str] = {
-    "req_1":  "Req 1 — Install and maintain network security controls",
-    "req_2":  "Req 2 — Apply secure configurations to all system components",
-    "req_3":  "Req 3 — Protect stored account data",
-    "req_4":  "Req 4 — Protect cardholder data with strong cryptography in transit",
-    "req_5":  "Req 5 — Protect all systems from malicious software",
-    "req_6":  "Req 6 — Develop and maintain secure systems and software",
-    "req_7":  "Req 7 — Restrict access to system components by business need",
-    "req_8":  "Req 8 — Identify users and authenticate access to system components",
-    "req_9":  "Req 9 — Restrict physical access to cardholder data",
+    "req_1": "Req 1 — Install and maintain network security controls",
+    "req_2": "Req 2 — Apply secure configurations to all system components",
+    "req_3": "Req 3 — Protect stored account data",
+    "req_4": "Req 4 — Protect cardholder data with strong cryptography in transit",
+    "req_5": "Req 5 — Protect all systems from malicious software",
+    "req_6": "Req 6 — Develop and maintain secure systems and software",
+    "req_7": "Req 7 — Restrict access to system components by business need",
+    "req_8": "Req 8 — Identify users and authenticate access to system components",
+    "req_9": "Req 9 — Restrict physical access to cardholder data",
     "req_10": "Req 10 — Log and monitor all access to system components",
     "req_11": "Req 11 — Test security of systems and networks regularly",
     "req_12": "Req 12 — Support information security with organizational policies",
@@ -55,15 +55,15 @@ class PCIDSSRegulation(BaseRegulation):
             return self._make_non_applicable_report(profile)
 
         assessors = {
-            "req_1":  self._assess_req_1,
-            "req_2":  self._assess_req_2,
-            "req_3":  self._assess_req_3,
-            "req_4":  self._assess_req_4,
-            "req_5":  self._assess_req_5,
-            "req_6":  self._assess_req_6,
-            "req_7":  self._assess_req_7,
-            "req_8":  self._assess_req_8,
-            "req_9":  self._assess_req_9,
+            "req_1": self._assess_req_1,
+            "req_2": self._assess_req_2,
+            "req_3": self._assess_req_3,
+            "req_4": self._assess_req_4,
+            "req_5": self._assess_req_5,
+            "req_6": self._assess_req_6,
+            "req_7": self._assess_req_7,
+            "req_8": self._assess_req_8,
+            "req_9": self._assess_req_9,
             "req_10": self._assess_req_10,
             "req_11": self._assess_req_11,
             "req_12": self._assess_req_12,
@@ -107,6 +107,7 @@ class PCIDSSRegulation(BaseRegulation):
     def _assess_req_3(self) -> tuple[_S, list[str]]:
         """ACTIVE: deep verification of the cryptographic keystore."""
         from ..verification import KeyVerifier
+
         result = KeyVerifier().verify()
         if result.ok:
             return _S.COMPLIANT, []
@@ -175,6 +176,7 @@ class PCIDSSRegulation(BaseRegulation):
                 "Set COMPLYCHAIN_MFA_ENABLED=true and enrol users.",
             ]
         from ..verification import MFAVerifier
+
         result = MFAVerifier().verify()
         if result.ok:
             return _S.COMPLIANT, []
@@ -193,6 +195,7 @@ class PCIDSSRegulation(BaseRegulation):
     def _assess_req_10(self) -> tuple[_S, list[str]]:
         """ACTIVE: deep verification of the audit chain integrity."""
         from ..verification import AuditChainVerifier
+
         result = AuditChainVerifier().verify()
         if result.ok and result.total_entries > 0:
             return _S.COMPLIANT, []
@@ -204,20 +207,28 @@ class PCIDSSRegulation(BaseRegulation):
 
     def _assess_req_11(self) -> tuple[_S, list[str]]:
         days = self._days_since("COMPLYCHAIN_LAST_PENTEST_DATE")
-        model_dir = Path(os.environ.get(
-            "COMPLYCHAIN_MODEL_PATH", str(Path.home() / ".complychain" / "models")
-        ))
+        model_dir = Path(
+            os.environ.get(
+                "COMPLYCHAIN_MODEL_PATH", str(Path.home() / ".complychain" / "models")
+            )
+        )
         has_ml = (model_dir / "isolation_forest.pkl").exists()
 
         if days is not None and days <= 365 and has_ml:
             return _S.COMPLIANT, []
         findings = []
         if days is None:
-            findings.append("Set COMPLYCHAIN_LAST_PENTEST_DATE (ISO date) after penetration testing.")
+            findings.append(
+                "Set COMPLYCHAIN_LAST_PENTEST_DATE (ISO date) after penetration testing."
+            )
         elif days > 365:
-            findings.append(f"Penetration test is {days} days old — annual testing required.")
+            findings.append(
+                f"Penetration test is {days} days old — annual testing required."
+            )
         if not has_ml:
-            findings.append("Train the ML anomaly model to enable continuous security monitoring.")
+            findings.append(
+                "Train the ML anomaly model to enable continuous security monitoring."
+            )
         status = _S.PARTIAL if (days is not None or has_ml) else _S.NON_COMPLIANT
         return status, findings
 

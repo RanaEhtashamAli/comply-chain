@@ -14,6 +14,7 @@ from complychain.compliance.vendor_management import (
 # VendorRecord
 # ---------------------------------------------------------------------------
 
+
 def test_vendor_record_assessment_overdue_when_never_assessed():
     r = VendorRecord(
         vendor_id="VND-001",
@@ -103,16 +104,17 @@ def test_vendor_record_to_dict():
         registered_at=datetime.now().isoformat(),
     )
     d = r.to_dict()
-    assert d['vendor_id'] == "VND-007"
-    assert d['service_type'] == "payment_processing"
-    assert d['risk_level'] == "high"
-    assert 'contract_requirements' in d
-    assert 'assessment_findings' in d
+    assert d["vendor_id"] == "VND-007"
+    assert d["service_type"] == "payment_processing"
+    assert d["risk_level"] == "high"
+    assert "contract_requirements" in d
+    assert "assessment_findings" in d
 
 
 # ---------------------------------------------------------------------------
 # VendorManager — registration
 # ---------------------------------------------------------------------------
+
 
 def test_register_vendor_returns_id(tmp_path):
     vm = VendorManager(store_dir=tmp_path)
@@ -148,6 +150,7 @@ def test_register_vendor_store_file_permissions(tmp_path):
 # ---------------------------------------------------------------------------
 # VendorManager — assessment
 # ---------------------------------------------------------------------------
+
 
 def test_assess_vendor_updates_record(tmp_path):
     vm = VendorManager(store_dir=tmp_path)
@@ -191,6 +194,7 @@ def test_assess_vendor_returns_false_for_unknown(tmp_path):
 def test_assess_vendor_with_auditor(tmp_path):
     """With auditor, assessment events are forwarded without error."""
     from unittest.mock import MagicMock
+
     auditor = MagicMock()
     vm = VendorManager(auditor=auditor, store_dir=tmp_path)
     vid = vm.register_vendor("AuditCo", "cloud_storage", "aud@example.com")
@@ -201,6 +205,7 @@ def test_assess_vendor_with_auditor(tmp_path):
 # ---------------------------------------------------------------------------
 # VendorManager — contract management
 # ---------------------------------------------------------------------------
+
 
 def test_record_contract_updates_vendor(tmp_path):
     vm = VendorManager(store_dir=tmp_path)
@@ -221,6 +226,7 @@ def test_record_contract_returns_false_for_unknown(tmp_path):
 # ---------------------------------------------------------------------------
 # VendorManager — is_compliant / overdue / expired
 # ---------------------------------------------------------------------------
+
 
 def test_is_compliant_false_when_no_vendors(tmp_path):
     vm = VendorManager(store_dir=tmp_path)
@@ -273,11 +279,12 @@ def test_get_expired_contracts(tmp_path):
 # VendorManager — compliance_report
 # ---------------------------------------------------------------------------
 
+
 def test_compliance_report_empty(tmp_path):
     vm = VendorManager(store_dir=tmp_path)
     report = vm.compliance_report()
-    assert report['total_vendors'] == 0
-    assert report['compliance_pct'] == 0.0
+    assert report["total_vendors"] == 0
+    assert report["compliance_pct"] == 0.0
 
 
 def test_compliance_report_with_data(tmp_path):
@@ -286,15 +293,16 @@ def test_compliance_report_with_data(tmp_path):
     vm.assess_vendor(vid, "medium")
     vm.record_contract(vid, ["Encryption", "MFA"], "2028-01-01")
     report = vm.compliance_report()
-    assert report['total_vendors'] == 1
-    assert report['compliant_vendors'] == 1
-    assert report['compliance_pct'] == 100.0
-    assert report['overdue_assessments'] == 0
+    assert report["total_vendors"] == 1
+    assert report["compliant_vendors"] == 1
+    assert report["compliance_pct"] == 100.0
+    assert report["overdue_assessments"] == 0
 
 
 # ---------------------------------------------------------------------------
 # VendorManager — persistence (reload from disk)
 # ---------------------------------------------------------------------------
+
 
 def test_vendor_manager_reloads_correctly(tmp_path):
     vm = VendorManager(store_dir=tmp_path)
@@ -329,6 +337,7 @@ def test_vendor_manager_env_var(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # GLBAEngine._assess_control — vendor_management via VendorManager
 # ---------------------------------------------------------------------------
+
 
 def test_vendor_management_partial_via_vm(tmp_path, monkeypatch):
     """Vendors registered but not assessed → PARTIAL."""

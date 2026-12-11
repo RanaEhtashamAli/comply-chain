@@ -20,8 +20,10 @@ from unittest.mock import MagicMock, patch
 # export/evidence.py — sign path + event
 # ---------------------------------------------------------------------------
 
+
 def test_evidence_sign_returns_none_without_keys(tmp_path):
     from complychain.export.evidence import EvidencePackage
+
     out = tmp_path / "ev.zip"
     path = EvidencePackage().build(output_path=out, sign=True)
     with zipfile.ZipFile(path) as zf:
@@ -32,9 +34,12 @@ def test_evidence_sign_returns_none_without_keys(tmp_path):
 def test_evidence_emits_assessment_completed_event(tmp_path):
     from complychain.events import EventType, default_bus
     from complychain.export.evidence import EvidencePackage
+
     events = []
+
     def handler(e):
         return events.append(e)
+
     default_bus.subscribe(EventType.ASSESSMENT_COMPLETED, handler)
     try:
         EvidencePackage().build(output_path=tmp_path / "ev.zip", sign=False)
@@ -46,6 +51,7 @@ def test_evidence_emits_assessment_completed_event(tmp_path):
 def test_evidence_build_assessment_exception_handled(tmp_path, monkeypatch):
     from complychain.export.evidence import EvidencePackage
     from complychain.regulations import default_registry
+
     mock_reg = MagicMock()
     mock_reg.regulation_id = "glba"
     mock_reg.assess.side_effect = RuntimeError("boom")
@@ -73,6 +79,7 @@ def test_evidence_sign_manifest_with_mocked_keys(tmp_path, monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_KEY_DIR", str(key_dir))
 
     import complychain.crypto_engine as _ce
+
     with patch.object(_ce, "QuantumSafeSigner", return_value=mock_signer):
         ep = EvidencePackage()
         # _sign_manifest now returns (signature_hex, error_reason) so callers can
@@ -87,14 +94,17 @@ def test_evidence_sign_manifest_with_mocked_keys(tmp_path, monkeypatch):
 # export/siem.py — syslog + TCP
 # ---------------------------------------------------------------------------
 
+
 def test_stream_to_syslog_udp_attaches_handler(monkeypatch):
     from complychain.export.siem import SIEMExporter
+
     logger = logging.getLogger("complychain")
     initial = len(logger.handlers)
 
     class _FakeSyslogHandler(logging.Handler):
         def __init__(self, *a, **kw):
             super().__init__()
+
         def emit(self, record):
             pass
 
@@ -109,6 +119,7 @@ def test_stream_to_syslog_tcp(monkeypatch):
     class _FakeSyslogHandler(logging.Handler):
         def __init__(self, *a, **kw):
             super().__init__()
+
         def emit(self, record):
             pass
 
@@ -118,6 +129,7 @@ def test_stream_to_syslog_tcp(monkeypatch):
 
 def test_leef_no_flags_no_fincen():
     from complychain.export.siem import SIEMExporter
+
     result = {"risk_score": 5, "threat_flags": [], "fincen_compliance": {}}
     line = SIEMExporter().export_scan_result(result, fmt="leef")
     assert "LEEF:2.0" in line
@@ -128,15 +140,20 @@ def test_leef_no_flags_no_fincen():
 # key_management/rotation.py — rotate with mocked crypto
 # ---------------------------------------------------------------------------
 
+
 def test_rotate_signs_manifest_with_old_key(tmp_path):
     key_dir = tmp_path / "keys"
     key_dir.mkdir()
     (key_dir / "private_key_old.pem").write_text("PRIV")
     (key_dir / "public_key_old.pem").write_text("PUB")
-    (key_dir / "keystore.json").write_text(json.dumps({
-        "algorithm": "rsa-4096",
-        "created_at": "2025-01-01T00:00:00",
-    }))
+    (key_dir / "keystore.json").write_text(
+        json.dumps(
+            {
+                "algorithm": "rsa-4096",
+                "created_at": "2025-01-01T00:00:00",
+            }
+        )
+    )
 
     old_signer = MagicMock()
     old_signer.sign.return_value = b"\xca\xfe"
@@ -154,13 +171,16 @@ def test_rotate_signs_manifest_with_old_key(tmp_path):
     # _replace_key() step), which internally constructs the old signer second
     # to sign the chain-of-custody manifest.
     call_count = [0]
+
     def _factory():
         call_count[0] += 1
         return new_signer if call_count[0] == 1 else old_signer
 
     import complychain.crypto_engine as _ce
+
     with patch.object(_ce, "QuantumSafeSigner", side_effect=_factory):
         from complychain.key_management.rotation import KeyRotationManager
+
         mgr = KeyRotationManager(key_dir=key_dir)
         result = mgr.rotate(backup_dir=tmp_path / "backups")
 
@@ -188,13 +208,16 @@ def test_rotate_sign_exception_adds_finding(tmp_path):
     # rotate() constructs the new (good) signer first, then the old (bad)
     # signer second, inside the shared _replace_key() step.
     call_count = [0]
+
     def _factory():
         call_count[0] += 1
         return good_signer if call_count[0] == 1 else bad_signer
 
     import complychain.crypto_engine as _ce
+
     with patch.object(_ce, "QuantumSafeSigner", side_effect=_factory):
         from complychain.key_management.rotation import KeyRotationManager
+
         mgr = KeyRotationManager(key_dir=key_dir)
         result = mgr.rotate(backup_dir=tmp_path / "backups")
 
@@ -213,8 +236,10 @@ def test_rotate_keystore_malformed_continues(tmp_path):
     signer.algorithm = "rsa-4096"
 
     import complychain.crypto_engine as _ce
+
     with patch.object(_ce, "QuantumSafeSigner", return_value=signer):
         from complychain.key_management.rotation import KeyRotationManager
+
         mgr = KeyRotationManager(key_dir=key_dir)
         result = mgr.rotate(backup_dir=tmp_path / "backups")
 
@@ -231,21 +256,27 @@ def test_rotate_key_gen_failure(tmp_path):
     signer.algorithm = "rsa-4096"
 
     import complychain.crypto_engine as _ce
+
     with patch.object(_ce, "QuantumSafeSigner", return_value=signer):
         from complychain.key_management.rotation import KeyRotationManager
+
         mgr = KeyRotationManager(key_dir=key_dir)
         result = mgr.rotate(backup_dir=tmp_path / "backups")
 
     assert result.ok is False
-    assert any("key generation" in f.lower() or "failed" in f.lower() for f in result.findings)
+    assert any(
+        "key generation" in f.lower() or "failed" in f.lower() for f in result.findings
+    )
 
 
 # ---------------------------------------------------------------------------
 # rules/engine.py — empty condition + unknown variable
 # ---------------------------------------------------------------------------
 
+
 def test_validate_empty_condition(tmp_path):
     from complychain.rules.engine import RuleEngine
+
     f = tmp_path / "r.yaml"
     f.write_text("""
 rules:
@@ -264,6 +295,7 @@ rules:
 
 def test_safe_eval_unknown_var_returns_false(tmp_path):
     from complychain.rules.engine import RuleEngine
+
     f = tmp_path / "r.yaml"
     f.write_text("""
 rules:
@@ -284,8 +316,10 @@ rules:
 # detection/ml_engine.py — model info, predict, get_model_info
 # ---------------------------------------------------------------------------
 
+
 def test_ml_engine_get_model_info_not_trained():
     from complychain.detection.ml_engine import MLEngine
+
     engine = MLEngine()
     info = engine.get_model_info()
     assert isinstance(info, dict)
@@ -293,9 +327,16 @@ def test_ml_engine_get_model_info_not_trained():
 
 def test_ml_engine_predict_raises_or_returns_when_untrained():
     from complychain.detection.ml_engine import MLEngine
+
     engine = MLEngine()
-    tx = {"amount": 100, "hour": 12, "is_weekend": 0,
-          "transaction_count": 1, "avg_tx_amount": 100, "amount_deviation": 0}
+    tx = {
+        "amount": 100,
+        "hour": 12,
+        "is_weekend": 0,
+        "transaction_count": 1,
+        "avg_tx_amount": 100,
+        "amount_deviation": 0,
+    }
     try:
         result = engine.predict(tx)
         assert isinstance(result, tuple)
@@ -305,20 +346,36 @@ def test_ml_engine_predict_raises_or_returns_when_untrained():
 
 def test_ml_engine_train_and_predict(tmp_path):
     from complychain.detection.ml_engine import MLEngine
+
     engine = MLEngine(model_path=tmp_path / "model")
     training_data = [
-        {"amount": 100 + i, "transaction_type": "ach", "currency": "USD",
-         "hour": 10, "is_weekend": 0, "risk_score": 0.1}
+        {
+            "amount": 100 + i,
+            "transaction_type": "ach",
+            "currency": "USD",
+            "hour": 10,
+            "is_weekend": 0,
+            "risk_score": 0.1,
+        }
         for i in range(30)
     ]
     engine.train(training_data)
-    result = engine.predict({"amount": 100, "transaction_type": "ach", "currency": "USD",
-                              "hour": 10, "is_weekend": 0, "risk_score": 0.1})
+    result = engine.predict(
+        {
+            "amount": 100,
+            "transaction_type": "ach",
+            "currency": "USD",
+            "hour": 10,
+            "is_weekend": 0,
+            "risk_score": 0.1,
+        }
+    )
     assert isinstance(result, tuple)
 
 
 def test_ml_engine_enable_ensemble():
     from complychain.detection.ml_engine import MLEngine
+
     engine = MLEngine()
     result = engine.enable_ensemble()
     assert result is engine
@@ -326,6 +383,7 @@ def test_ml_engine_enable_ensemble():
 
 def test_ml_engine_enable_drift_detection():
     from complychain.detection.ml_engine import MLEngine
+
     engine = MLEngine()
     result = engine.enable_drift_detection()
     assert result is engine
@@ -334,6 +392,7 @@ def test_ml_engine_enable_drift_detection():
 def test_ml_engine_enable_velocity():
     from complychain.detection.ml_engine import MLEngine
     from complychain.detection.velocity import VelocityDetector
+
     engine = MLEngine()
     result = engine.enable_velocity()
     assert isinstance(result, VelocityDetector)
@@ -343,8 +402,10 @@ def test_ml_engine_enable_velocity():
 # compliance/data_disposal.py
 # ---------------------------------------------------------------------------
 
+
 def test_data_disposal_dispose_file(tmp_path):
     from complychain.compliance.data_disposal import DataDisposal
+
     mgr = DataDisposal()
     f = tmp_path / "data.txt"
     f.write_text("sensitive data")
@@ -357,6 +418,7 @@ def test_data_disposal_enforce_retention_dry_run(tmp_path):
     import time
 
     from complychain.compliance.data_disposal import DataDisposal
+
     mgr = DataDisposal()
     f = tmp_path / "old.txt"
     f.write_text("old data")
@@ -369,6 +431,7 @@ def test_data_disposal_enforce_retention_dry_run(tmp_path):
 
 def test_data_disposal_enforce_retention_missing_dir(tmp_path):
     from complychain.compliance.data_disposal import DataDisposal
+
     mgr = DataDisposal()
     result = mgr.enforce_retention(tmp_path / "nonexistent", max_age_days=30)
     assert result == []
@@ -378,8 +441,10 @@ def test_data_disposal_enforce_retention_missing_dir(tmp_path):
 # compliance/data_inventory.py
 # ---------------------------------------------------------------------------
 
+
 def test_data_inventory_scan_directory(tmp_path):
     from complychain.compliance.data_inventory import DataInventoryScanner
+
     scanner = DataInventoryScanner()
     (tmp_path / "test.txt").write_text("hello world")
     report = scanner.scan(tmp_path)
@@ -388,6 +453,7 @@ def test_data_inventory_scan_directory(tmp_path):
 
 def test_data_inventory_save_report(tmp_path):
     from complychain.compliance.data_inventory import DataInventoryScanner
+
     scanner = DataInventoryScanner()
     report = scanner.scan(tmp_path)
     out = tmp_path / "report.json"
@@ -399,8 +465,10 @@ def test_data_inventory_save_report(tmp_path):
 # compliance/mfa.py
 # ---------------------------------------------------------------------------
 
+
 def test_mfa_manager_enroll_user(tmp_path):
     from complychain.compliance.mfa import MFAManager
+
     mgr = MFAManager(store_dir=tmp_path)
     secret, uri = mgr.enroll("alice")
     assert isinstance(secret, str)
@@ -409,6 +477,7 @@ def test_mfa_manager_enroll_user(tmp_path):
 
 def test_mfa_manager_is_enrolled(tmp_path):
     from complychain.compliance.mfa import MFAManager
+
     mgr = MFAManager(store_dir=tmp_path)
     assert not mgr.is_enrolled("bob")
     mgr.enroll("bob")
@@ -417,6 +486,7 @@ def test_mfa_manager_is_enrolled(tmp_path):
 
 def test_mfa_manager_status(tmp_path):
     from complychain.compliance.mfa import MFAManager
+
     mgr = MFAManager(store_dir=tmp_path)
     mgr.enroll("carol")
     status = mgr.status("carol")
@@ -425,6 +495,7 @@ def test_mfa_manager_status(tmp_path):
 
 def test_mfa_manager_disable(tmp_path):
     from complychain.compliance.mfa import MFAManager
+
     mgr = MFAManager(store_dir=tmp_path)
     mgr.enroll("dave")
     mgr.disable("dave")
@@ -435,8 +506,10 @@ def test_mfa_manager_disable(tmp_path):
 # compliance/change_management.py
 # ---------------------------------------------------------------------------
 
+
 def test_change_manager_record_change(tmp_path):
     from complychain.compliance.change_management import ChangeManager
+
     mgr = ChangeManager(log_dir=tmp_path)
     change_id = mgr.record(
         change_type="config",
@@ -449,6 +522,7 @@ def test_change_manager_record_change(tmp_path):
 
 def test_change_manager_get_recent(tmp_path):
     from complychain.compliance.change_management import ChangeManager
+
     mgr = ChangeManager(log_dir=tmp_path)
     mgr.record("config", "auth", "change 1", changed_by="alice")
     mgr.record("config", "audit", "change 2", changed_by="bob")
@@ -458,6 +532,7 @@ def test_change_manager_get_recent(tmp_path):
 
 def test_change_manager_get_by_component(tmp_path):
     from complychain.compliance.change_management import ChangeManager
+
     mgr = ChangeManager(log_dir=tmp_path)
     mgr.record("config", "auth", "change 1", changed_by="alice")
     mgr.record("config", "keys", "change 2", changed_by="bob")
@@ -467,6 +542,7 @@ def test_change_manager_get_by_component(tmp_path):
 
 def test_change_manager_record_key_rotation(tmp_path):
     from complychain.compliance.change_management import ChangeManager
+
     mgr = ChangeManager(log_dir=tmp_path)
     change_id = mgr.record_key_rotation("rsa-4096", changed_by="system")
     assert isinstance(change_id, str)

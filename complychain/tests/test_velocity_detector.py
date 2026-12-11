@@ -11,6 +11,7 @@ from complychain.detection.velocity import VelocityDetector, VelocityWindow
 # VelocityWindow
 # ---------------------------------------------------------------------------
 
+
 def test_window_counts_and_total():
     win = VelocityWindow(window_seconds=3600)
     now = time.time()
@@ -47,6 +48,7 @@ def test_window_prunes_old_events():
 # ---------------------------------------------------------------------------
 # VelocityDetector basics
 # ---------------------------------------------------------------------------
+
 
 def test_score_zero_for_unknown_entity():
     vd = VelocityDetector()

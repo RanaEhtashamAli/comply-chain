@@ -5,7 +5,10 @@ from .key_verifier import KeyVerificationResult, KeyVerifier
 from .mfa_verifier import MFAVerificationResult, MFAVerifier
 
 __all__ = [
-    "KeyVerifier", "KeyVerificationResult",
-    "AuditChainVerifier", "AuditVerificationResult",
-    "MFAVerifier", "MFAVerificationResult",
+    "KeyVerifier",
+    "KeyVerificationResult",
+    "AuditChainVerifier",
+    "AuditVerificationResult",
+    "MFAVerifier",
+    "MFAVerificationResult",
 ]

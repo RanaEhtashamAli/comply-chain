@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 try:
     import pyotp  # type: ignore
+
     PYOTP_AVAILABLE = True
 except ImportError:
     PYOTP_AVAILABLE = False
@@ -26,7 +27,7 @@ except ImportError:
 @dataclass
 class MFARecord:
     user_id: str
-    secret: str          # base32-encoded TOTP secret
+    secret: str  # base32-encoded TOTP secret
     enabled: bool
     enrolled_at: str
     last_verified: Optional[str] = None
@@ -46,7 +47,7 @@ class MFAManager:
         ok = mgr.verify("alice", "123456")
     """
 
-    STORE_FILENAME = 'mfa_secrets.json'
+    STORE_FILENAME = "mfa_secrets.json"
 
     def __init__(self, store_dir: Optional[Path] = None):
         if not PYOTP_AVAILABLE:
@@ -57,8 +58,10 @@ class MFAManager:
         # through: with the variable unset, TOTP secrets were written to the
         # process's working directory instead of ~/.complychain/mfa. Same
         # defect as the audit chain had — see audit_system.py.
-        _env_dir = os.environ.get('COMPLYCHAIN_MFA_DIR', '').strip()
-        default_dir = Path(_env_dir) if _env_dir else Path.home() / '.complychain' / 'mfa'
+        _env_dir = os.environ.get("COMPLYCHAIN_MFA_DIR", "").strip()
+        default_dir = (
+            Path(_env_dir) if _env_dir else Path.home() / ".complychain" / "mfa"
+        )
         self._store_dir = Path(store_dir) if store_dir else default_dir
         self._store_file = self._store_dir / self.STORE_FILENAME
         self._records: dict[str, MFARecord] = {}
@@ -134,11 +137,11 @@ class MFAManager:
     def status(self, user_id: str) -> dict:
         record = self._records.get(user_id)
         if record is None:
-            return {'enrolled': False}
+            return {"enrolled": False}
         return {
-            'enrolled': record.enabled,
-            'enrolled_at': record.enrolled_at,
-            'last_verified': record.last_verified,
+            "enrolled": record.enabled,
+            "enrolled_at": record.enrolled_at,
+            "last_verified": record.last_verified,
         }
 
     # ------------------------------------------------------------------
@@ -159,11 +162,11 @@ class MFAManager:
         self._store_dir.mkdir(parents=True, exist_ok=True)
         payload = {
             uid: {
-                'user_id': r.user_id,
-                'secret': r.secret,
-                'enabled': r.enabled,
-                'enrolled_at': r.enrolled_at,
-                'last_verified': r.last_verified,
+                "user_id": r.user_id,
+                "secret": r.secret,
+                "enabled": r.enabled,
+                "enrolled_at": r.enrolled_at,
+                "last_verified": r.last_verified,
             }
             for uid, r in self._records.items()
         }

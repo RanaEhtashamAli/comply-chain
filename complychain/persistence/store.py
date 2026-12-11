@@ -39,8 +39,10 @@ class AssessmentStore:
     def __init__(self, db_path: Optional[Path] = None) -> None:
         if db_path is None:
             base = Path(
-                os.environ.get("COMPLYCHAIN_ASSESSMENT_DIR",
-                               str(Path.home() / ".complychain" / "assessments"))
+                os.environ.get(
+                    "COMPLYCHAIN_ASSESSMENT_DIR",
+                    str(Path.home() / ".complychain" / "assessments"),
+                )
             )
             base.mkdir(parents=True, exist_ok=True)
             db_path = base / "assessments.db"
@@ -153,9 +155,7 @@ class AssessmentStore:
         ).fetchone()
         return self._row_to_record(row) if row else None
 
-    def risk_trend(
-        self, regulation_id: str, days: int = 30
-    ) -> list[tuple[str, float]]:
+    def risk_trend(self, regulation_id: str, days: int = 30) -> list[tuple[str, float]]:
         """Returns [(iso_date, risk_score), ...] oldest first."""
         cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
         conn = self._connect()
@@ -190,13 +190,15 @@ class AssessmentStore:
             new_ctrl = new_controls.get(cid, {})
             old_status = old_ctrl.get("status")
             new_status = new_ctrl.get("status")
-            diffs.append(ControlDiff(
-                control_id=cid,
-                title=new_ctrl.get("title") or old_ctrl.get("title", ""),
-                old_status=old_status,
-                new_status=new_status,
-                changed=old_status != new_status,
-            ))
+            diffs.append(
+                ControlDiff(
+                    control_id=cid,
+                    title=new_ctrl.get("title") or old_ctrl.get("title", ""),
+                    old_status=old_status,
+                    new_status=new_status,
+                    changed=old_status != new_status,
+                )
+            )
 
         return AssessmentDiff(
             regulation_id=regulation_id,

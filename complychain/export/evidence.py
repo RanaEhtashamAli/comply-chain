@@ -82,6 +82,7 @@ class EvidencePackage:
             file_contents["audit_chain.json"] = audit_bytes
 
         from ..verification import KeyVerifier, MFAVerifier
+
         key_result = KeyVerifier().verify()
         file_contents["key_verification.json"] = json.dumps(
             key_result.to_dict(), indent=2
@@ -117,7 +118,9 @@ class EvidencePackage:
             manifest["signed"] = signature is not None
             manifest["signing_error"] = error
             if error:
-                logger.warning("Evidence package requested signing but could not sign: %s", error)
+                logger.warning(
+                    "Evidence package requested signing but could not sign: %s", error
+                )
 
         manifest_bytes = json.dumps(manifest, indent=2).encode("utf-8")
         file_contents["manifest.json"] = manifest_bytes
@@ -128,10 +131,16 @@ class EvidencePackage:
 
         try:
             from ..events import Event, EventType, default_bus
-            default_bus.emit(Event(EventType.ASSESSMENT_COMPLETED, {
-                "evidence_package": str(output_path),
-                "regulations": list(assessments.keys()),
-            }))
+
+            default_bus.emit(
+                Event(
+                    EventType.ASSESSMENT_COMPLETED,
+                    {
+                        "evidence_package": str(output_path),
+                        "regulations": list(assessments.keys()),
+                    },
+                )
+            )
         except Exception:
             pass
 
@@ -139,6 +148,7 @@ class EvidencePackage:
 
     def _build_assessments(self, regulations: Optional[list[str]]) -> dict[str, bytes]:
         from ..regulations import InstitutionProfile, default_registry
+
         results: dict[str, bytes] = {}
 
         profile = InstitutionProfile(name="Evidence Package Subject", jurisdiction="US")
@@ -157,17 +167,22 @@ class EvidencePackage:
         return results
 
     def _read_audit_chain(self) -> Optional[bytes]:
-        audit_dir = Path(os.environ.get(
-            "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
-        ))
+        audit_dir = Path(
+            os.environ.get(
+                "COMPLYCHAIN_AUDIT_DIR", str(Path.home() / ".complychain" / "audit")
+            )
+        )
         # Serialize from read_chain rather than copying the snapshot, which
         # lags behind the append-only log and would ship stale evidence.
         from ..audit_system import chain_exists, read_chain
+
         if chain_exists(audit_dir):
             return json.dumps(read_chain(audit_dir), indent=2, default=str).encode()
         return None
 
-    def _sign_manifest(self, hashes: dict[str, str]) -> tuple[Optional[str], Optional[str]]:
+    def _sign_manifest(
+        self, hashes: dict[str, str]
+    ) -> tuple[Optional[str], Optional[str]]:
         """
         Sign the hash manifest.
 
@@ -178,11 +193,14 @@ class EvidencePackage:
         """
         try:
             from ..crypto_engine import QuantumSafeSigner
+
             payload = json.dumps(hashes, sort_keys=True).encode("utf-8")
             signer = QuantumSafeSigner()
-            key_dir = Path(os.environ.get(
-                "COMPLYCHAIN_KEY_DIR", str(Path.home() / ".complychain" / "keys")
-            ))
+            key_dir = Path(
+                os.environ.get(
+                    "COMPLYCHAIN_KEY_DIR", str(Path.home() / ".complychain" / "keys")
+                )
+            )
             priv_pem = next(key_dir.glob("private_key_*.pem"), None)
             pub_pem = next(key_dir.glob("public_key_*.pem"), None)
             if not (priv_pem and pub_pem):

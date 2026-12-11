@@ -68,8 +68,8 @@ class MLEngine:
                 if metadata_file.exists():
                     with open(metadata_file) as f:
                         metadata = json.load(f)
-                        self.feature_names = metadata.get('feature_names', [])
-                        self.metrics = metadata.get('metrics', {})
+                        self.feature_names = metadata.get("feature_names", [])
+                        self.metrics = metadata.get("metrics", {})
 
                 self._is_fitted = True
                 logger.info("Loaded existing ML model and scaler")
@@ -102,44 +102,52 @@ class MLEngine:
         features = []
 
         # Transaction amount features
-        amount = float(transaction.get('amount', 0))
-        features.extend([
-            amount,
-            np.log1p(amount) if amount > 0 else 0,
-            amount / 1000,  # Normalized amount
-        ])
+        amount = float(transaction.get("amount", 0))
+        features.extend(
+            [
+                amount,
+                np.log1p(amount) if amount > 0 else 0,
+                amount / 1000,  # Normalized amount
+            ]
+        )
 
         # Time-based features
-        timestamp = transaction.get('timestamp', 0)
+        timestamp = transaction.get("timestamp", 0)
         if timestamp:
-            features.extend([
-                timestamp % 86400,  # Time of day
-                timestamp % 604800,  # Day of week
-                timestamp % 2592000,  # Day of month
-            ])
+            features.extend(
+                [
+                    timestamp % 86400,  # Time of day
+                    timestamp % 604800,  # Day of week
+                    timestamp % 2592000,  # Day of month
+                ]
+            )
         else:
             features.extend([0, 0, 0])
 
         # Geographic features
-        features.extend([
-            float(transaction.get('latitude', 0)),
-            float(transaction.get('longitude', 0)),
-        ])
+        features.extend(
+            [
+                float(transaction.get("latitude", 0)),
+                float(transaction.get("longitude", 0)),
+            ]
+        )
 
         # Account features
-        features.extend([
-            float(transaction.get('account_age_days', 0)),
-            float(transaction.get('transaction_count', 0)),
-            float(transaction.get('avg_transaction_amount', 0)),
-        ])
+        features.extend(
+            [
+                float(transaction.get("account_age_days", 0)),
+                float(transaction.get("transaction_count", 0)),
+                float(transaction.get("avg_transaction_amount", 0)),
+            ]
+        )
 
         # Risk indicators
         risk_indicators = [
-            'is_high_value',
-            'is_cross_border',
-            'is_wire_transfer',
-            'is_new_recipient',
-            'is_after_hours',
+            "is_high_value",
+            "is_cross_border",
+            "is_wire_transfer",
+            "is_new_recipient",
+            "is_after_hours",
         ]
 
         for indicator in risk_indicators:
@@ -147,8 +155,11 @@ class MLEngine:
 
         return np.array(features).reshape(1, -1)
 
-    def train(self, training_data: list[dict[str, Any]],
-              validation_data: Optional[list[dict[str, Any]]] = None) -> dict[str, float]:
+    def train(
+        self,
+        training_data: list[dict[str, Any]],
+        validation_data: Optional[list[dict[str, Any]]] = None,
+    ) -> dict[str, float]:
         """
         Train the ML model on transaction data.
 
@@ -171,12 +182,22 @@ class MLEngine:
         X_train = np.array(X_train)
 
         feature_names = [
-            'amount', 'log_amount', 'normalized_amount',
-            'time_of_day', 'day_of_week', 'day_of_month',
-            'latitude', 'longitude',
-            'account_age', 'transaction_count', 'avg_amount',
-            'is_high_value', 'is_cross_border', 'is_wire_transfer',
-            'is_new_recipient', 'is_after_hours',
+            "amount",
+            "log_amount",
+            "normalized_amount",
+            "time_of_day",
+            "day_of_week",
+            "day_of_month",
+            "latitude",
+            "longitude",
+            "account_age",
+            "transaction_count",
+            "avg_amount",
+            "is_high_value",
+            "is_cross_border",
+            "is_wire_transfer",
+            "is_new_recipient",
+            "is_after_hours",
         ]
 
         with self._lock:
@@ -193,9 +214,9 @@ class MLEngine:
             train_scores = self.model.score_samples(X_train_scaled)
 
         metrics: dict[str, float] = {
-            'training_samples': len(training_data),
-            'anomaly_ratio': float(np.mean(train_predictions == -1)),
-            'avg_anomaly_score': float(np.mean(train_scores)),
+            "training_samples": len(training_data),
+            "anomaly_ratio": float(np.mean(train_predictions == -1)),
+            "avg_anomaly_score": float(np.mean(train_scores)),
         }
 
         if validation_data:
@@ -210,7 +231,9 @@ class MLEngine:
         logger.info(f"Training completed. Metrics: {metrics}")
         return metrics
 
-    def _calculate_validation_metrics(self, validation_data: list[dict[str, Any]]) -> dict[str, float]:
+    def _calculate_validation_metrics(
+        self, validation_data: list[dict[str, Any]]
+    ) -> dict[str, float]:
         """Calculate validation metrics."""
         X_val = []
         y_true = []  # Assuming we have labels for validation
@@ -218,7 +241,7 @@ class MLEngine:
         for transaction in validation_data:
             features = self._extract_features(transaction)
             X_val.append(features.flatten())
-            y_true.append(transaction.get('is_anomaly', 0))
+            y_true.append(transaction.get("is_anomaly", 0))
 
         X_val = np.array(X_val)
         if self.scaler is None or self.model is None:
@@ -233,7 +256,7 @@ class MLEngine:
 
         # Calculate metrics
         precision, recall, f1, _ = precision_recall_fscore_support(
-            y_true, y_pred, average='binary', zero_division=0
+            y_true, y_pred, average="binary", zero_division=0
         )
 
         try:
@@ -242,12 +265,12 @@ class MLEngine:
             auc = 0.5  # Default if only one class present
 
         return {
-            'validation_samples': len(validation_data),
-            'precision': precision,
-            'recall': recall,
-            'f1_score': f1,
-            'auc_score': auc,
-            'val_anomaly_ratio': np.mean(y_pred),
+            "validation_samples": len(validation_data),
+            "precision": precision,
+            "recall": recall,
+            "f1_score": f1,
+            "auc_score": auc,
+            "val_anomaly_ratio": np.mean(y_pred),
         }
 
     def predict(self, transaction: dict[str, Any]) -> tuple[bool, float]:
@@ -286,14 +309,14 @@ class MLEngine:
 
             # Save metadata
             metadata = {
-                'feature_names': self.feature_names,
-                'metrics': self.metrics,
-                'model_type': 'IsolationForest',
-                'scaler_type': 'StandardScaler',
+                "feature_names": self.feature_names,
+                "metrics": self.metrics,
+                "model_type": "IsolationForest",
+                "scaler_type": "StandardScaler",
             }
 
             metadata_file = self.model_path / "model_metadata.json"
-            with open(metadata_file, 'w') as f:
+            with open(metadata_file, "w") as f:
                 json.dump(metadata, f, indent=2)
 
             logger.info(f"Saved ML model to {self.model_path}")
@@ -303,11 +326,11 @@ class MLEngine:
     def get_model_info(self) -> dict[str, Any]:
         """Get information about the current model."""
         return {
-            'model_path': str(self.model_path),
-            'is_trained': self._is_fitted,
-            'feature_count': len(self.feature_names),
-            'feature_names': self.feature_names,
-            'metrics': self.metrics,
+            "model_path": str(self.model_path),
+            "is_trained": self._is_fitted,
+            "feature_count": len(self.feature_names),
+            "feature_names": self.feature_names,
+            "metrics": self.metrics,
         }
 
     # ------------------------------------------------------------------
@@ -317,6 +340,7 @@ class MLEngine:
     def enable_ensemble(self, contamination: float = 0.1) -> "MLEngine":
         """Attach an EnsembleDetector; it trains whenever train() is called."""
         from .ensemble import EnsembleDetector
+
         with self._lock:
             self._ensemble = EnsembleDetector(contamination=contamination)
         return self
@@ -328,6 +352,7 @@ class MLEngine:
     ) -> "MLEngine":
         """Attach a DriftDetector; each predict() call feeds it a score."""
         from .drift import DriftDetector
+
         with self._lock:
             self._drift = DriftDetector(threshold=threshold, on_drift=on_drift)
         return self
@@ -340,6 +365,7 @@ class MLEngine:
     ) -> "VelocityDetector":
         """Attach a VelocityDetector and return it for direct use."""
         from .velocity import VelocityDetector
+
         vd = VelocityDetector(
             window_seconds=window_seconds,
             max_count_threshold=max_count_threshold,

@@ -18,13 +18,13 @@ from .base import (
 _S = ComplianceStatus
 
 _TITLES: dict[str, str] = {
-    "ac":          "§164.312(a)(1) — Access Control",
-    "audit":       "§164.312(b) — Audit Controls",
-    "integrity":   "§164.312(c)(1) — Integrity",
-    "auth":        "§164.312(d) — Person or Entity Authentication",
-    "transmission":"§164.312(e)(1) — Transmission Security",
+    "ac": "§164.312(a)(1) — Access Control",
+    "audit": "§164.312(b) — Audit Controls",
+    "integrity": "§164.312(c)(1) — Integrity",
+    "auth": "§164.312(d) — Person or Entity Authentication",
+    "transmission": "§164.312(e)(1) — Transmission Security",
     "contingency": "§164.308(a)(7) — Contingency Plan",
-    "risk_analysis":"§164.308(a)(1) — Security Management (Risk Analysis)",
+    "risk_analysis": "§164.308(a)(1) — Security Management (Risk Analysis)",
 }
 
 
@@ -51,13 +51,13 @@ class HIPAARegulation(BaseRegulation):
             return self._make_non_applicable_report(profile)
 
         assessors = {
-            "ac":           self._assess_access_control,
-            "audit":        self._assess_audit,
-            "integrity":    self._assess_integrity,
-            "auth":         self._assess_auth,
+            "ac": self._assess_access_control,
+            "audit": self._assess_audit,
+            "integrity": self._assess_integrity,
+            "auth": self._assess_auth,
             "transmission": self._assess_transmission,
-            "contingency":  self._assess_contingency,
-            "risk_analysis":self._assess_risk_analysis,
+            "contingency": self._assess_contingency,
+            "risk_analysis": self._assess_risk_analysis,
         }
         controls: dict[str, ControlResult] = {}
         for ctrl_id, assessor in assessors.items():
@@ -99,6 +99,7 @@ class HIPAARegulation(BaseRegulation):
         ACTIVE: verifies audit chain integrity via AuditChainVerifier.
         """
         from ..verification import AuditChainVerifier
+
         result = AuditChainVerifier().verify()
         if result.ok and result.total_entries > 0:
             return _S.COMPLIANT, []
@@ -115,6 +116,7 @@ class HIPAARegulation(BaseRegulation):
         ACTIVE: performs key round-trip verification via KeyVerifier.
         """
         from ..verification import KeyVerifier
+
         result = KeyVerifier().verify()
         if result.ok:
             return _S.COMPLIANT, []
@@ -128,6 +130,7 @@ class HIPAARegulation(BaseRegulation):
         ACTIVE: validates MFA secrets via MFAVerifier.
         """
         from ..verification import MFAVerifier
+
         if not self._mfa_enabled():
             return _S.NON_COMPLIANT, [
                 "MFA not enabled — HIPAA §164.312(d) requires entity authentication for ePHI access.",

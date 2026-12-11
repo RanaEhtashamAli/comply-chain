@@ -20,70 +20,70 @@ try:
     from complychain.compliance.glba_engine import GLBA_REQUIREMENTS
 except ImportError:
     GLBA_REQUIREMENTS = {
-        'risk_assessment': {
-            'section': '§314.4(b)',
-            'title': 'Risk Assessment',
-            'implemented': True,
+        "risk_assessment": {
+            "section": "§314.4(b)",
+            "title": "Risk Assessment",
+            "implemented": True,
         },
-        'access_controls': {
-            'section': '§314.4(c)(1)',
-            'title': 'Access Controls',
-            'implemented': True,
+        "access_controls": {
+            "section": "§314.4(c)(1)",
+            "title": "Access Controls",
+            "implemented": True,
         },
-        'data_inventory': {
-            'section': '§314.4(c)(2)',
-            'title': 'Data Inventory and Classification',
-            'implemented': False,
+        "data_inventory": {
+            "section": "§314.4(c)(2)",
+            "title": "Data Inventory and Classification",
+            "implemented": False,
         },
-        'data_encryption': {
-            'section': '§314.4(c)(3)',
-            'title': 'Data Encryption at Rest and in Transit',
-            'implemented': True,
+        "data_encryption": {
+            "section": "§314.4(c)(3)",
+            "title": "Data Encryption at Rest and in Transit",
+            "implemented": True,
         },
-        'secure_development': {
-            'section': '§314.4(c)(4)',
-            'title': 'Secure Development Practices',
-            'implemented': True,
+        "secure_development": {
+            "section": "§314.4(c)(4)",
+            "title": "Secure Development Practices",
+            "implemented": True,
         },
-        'multi_factor_auth': {
-            'section': '§314.4(c)(5)',
-            'title': 'Multi-Factor Authentication',
-            'implemented': False,
+        "multi_factor_auth": {
+            "section": "§314.4(c)(5)",
+            "title": "Multi-Factor Authentication",
+            "implemented": False,
         },
-        'data_disposal': {
-            'section': '§314.4(c)(6)',
-            'title': 'Customer Information Disposal',
-            'implemented': False,
+        "data_disposal": {
+            "section": "§314.4(c)(6)",
+            "title": "Customer Information Disposal",
+            "implemented": False,
         },
-        'change_management': {
-            'section': '§314.4(c)(7)',
-            'title': 'Change Management Procedures',
-            'implemented': False,
+        "change_management": {
+            "section": "§314.4(c)(7)",
+            "title": "Change Management Procedures",
+            "implemented": False,
         },
-        'audit_monitoring': {
-            'section': '§314.4(c)(8)',
-            'title': 'Audit Trails and Activity Monitoring',
-            'implemented': True,
+        "audit_monitoring": {
+            "section": "§314.4(c)(8)",
+            "title": "Audit Trails and Activity Monitoring",
+            "implemented": True,
         },
-        'testing_monitoring': {
-            'section': '§314.4(d)',
-            'title': 'Testing and Monitoring',
-            'implemented': True,
+        "testing_monitoring": {
+            "section": "§314.4(d)",
+            "title": "Testing and Monitoring",
+            "implemented": True,
         },
-        'employee_training': {
-            'section': '§314.4(e)',
-            'title': 'Employee Security Training',
-            'implemented': False,
+        "employee_training": {
+            "section": "§314.4(e)",
+            "title": "Employee Security Training",
+            "implemented": False,
         },
-        'vendor_management': {
-            'section': '§314.4(f)',
-            'title': 'Vendor Management and Oversight',
-            'implemented': False,
+        "vendor_management": {
+            "section": "§314.4(f)",
+            "title": "Vendor Management and Oversight",
+            "implemented": False,
         },
-        'incident_response': {
-            'section': '§314.4(h)',
-            'title': 'Incident Response Plan',
-            'implemented': True,
+        "incident_response": {
+            "section": "§314.4(h)",
+            "title": "Incident Response Plan",
+            "implemented": True,
         },
     }
 
@@ -101,12 +101,12 @@ def read_chain(audit_dir: Path) -> dict:
     unaffected. Returns zero entries when neither file exists.
     """
     audit_dir = Path(audit_dir)
-    jsonl_file = audit_dir / 'audit_chain.jsonl'
-    snapshot_file = audit_dir / 'audit_chain.json'
+    jsonl_file = audit_dir / "audit_chain.jsonl"
+    snapshot_file = audit_dir / "audit_chain.json"
 
     if jsonl_file.exists():
         entries = []
-        with jsonl_file.open('r') as handle:
+        with jsonl_file.open("r") as handle:
             for line_no, line in enumerate(handle, start=1):
                 line = line.strip()
                 if not line:
@@ -119,22 +119,22 @@ def read_chain(audit_dir: Path) -> dict:
                         f"{jsonl_file}:{line_no} (truncated write?)"
                     )
         return {
-            'chain_hash': entries[-1]['hash'] if entries else '0' * 64,
-            'merkle_root': entries[-1]['merkle_root'] if entries else '',
-            'entries': entries,
+            "chain_hash": entries[-1]["hash"] if entries else "0" * 64,
+            "merkle_root": entries[-1]["merkle_root"] if entries else "",
+            "entries": entries,
         }
 
     if snapshot_file.exists():
         return json.loads(snapshot_file.read_text())
 
-    return {'chain_hash': '0' * 64, 'merkle_root': '', 'entries': []}
+    return {"chain_hash": "0" * 64, "merkle_root": "", "entries": []}
 
 
 def chain_exists(audit_dir: Path) -> bool:
     """True when an audit chain is present in either storage format."""
     audit_dir = Path(audit_dir)
-    return (audit_dir / 'audit_chain.jsonl').exists() or (
-        audit_dir / 'audit_chain.json'
+    return (audit_dir / "audit_chain.jsonl").exists() or (
+        audit_dir / "audit_chain.json"
     ).exists()
 
 
@@ -197,7 +197,7 @@ class SimpleMerkleTree:
             else:
                 parent[index] = node
             # Nothing may survive past the node just written.
-            del parent[index + 1:]
+            del parent[index + 1 :]
 
             level += 1
 
@@ -223,13 +223,15 @@ class GLBAAuditor:
         # process's working directory, while AuditChainVerifier and
         # GET /audit/chain both read ~/.complychain/audit. Writer and reader
         # disagreed, so entries appeared to vanish. Resolve it explicitly.
-        _env_dir = os.environ.get('COMPLYCHAIN_AUDIT_DIR', '').strip()
-        default_dir = Path(_env_dir) if _env_dir else Path.home() / '.complychain' / 'audit'
+        _env_dir = os.environ.get("COMPLYCHAIN_AUDIT_DIR", "").strip()
+        default_dir = (
+            Path(_env_dir) if _env_dir else Path.home() / ".complychain" / "audit"
+        )
         self.chain_dir = Path(chain_dir) if chain_dir else default_dir
-        self.chain_file = self.chain_dir / 'audit_chain.json'
+        self.chain_file = self.chain_dir / "audit_chain.json"
         # Append-only write path. The snapshot above is rewritten in full and
         # so cannot be touched per transaction; see flush_legacy_chain.
-        self.chain_jsonl = self.chain_dir / 'audit_chain.jsonl'
+        self.chain_jsonl = self.chain_dir / "audit_chain.jsonl"
 
         self._load_chain()
 
@@ -240,17 +242,17 @@ class GLBAAuditor:
     @staticmethod
     def _restore_signature(entry: dict) -> dict:
         """Turn a hex-encoded signature back into bytes, in place."""
-        if isinstance(entry.get('sig'), str):
+        if isinstance(entry.get("sig"), str):
             try:
-                entry['sig'] = bytes.fromhex(entry['sig'])
+                entry["sig"] = bytes.fromhex(entry["sig"])
             except ValueError:
-                entry['sig'] = entry['sig'].encode()
+                entry["sig"] = entry["sig"].encode()
         return entry
 
     def _adopt_entry(self, entry: dict) -> None:
         """Add a loaded entry to the in-memory log and Merkle tree."""
         self.audit_log.append(entry)
-        self.merkle_tree.append(json.dumps(entry['tx'], sort_keys=True).encode())
+        self.merkle_tree.append(json.dumps(entry["tx"], sort_keys=True).encode())
 
     def _load_chain(self) -> None:
         """Load an existing audit chain, preferring the append-only log."""
@@ -261,7 +263,7 @@ class GLBAAuditor:
 
     def _load_from_jsonl(self) -> None:
         try:
-            with self.chain_jsonl.open('r') as handle:
+            with self.chain_jsonl.open("r") as handle:
                 for line_no, line in enumerate(handle, start=1):
                     line = line.strip()
                     if not line:
@@ -279,7 +281,7 @@ class GLBAAuditor:
                         continue
                     self._adopt_entry(self._restore_signature(entry))
             if self.audit_log:
-                self.chain_hash = self.audit_log[-1]['hash']
+                self.chain_hash = self.audit_log[-1]["hash"]
             logger.info(
                 f"Loaded audit chain: {len(self.audit_log)} entries from {self.chain_jsonl}"
             )
@@ -290,8 +292,8 @@ class GLBAAuditor:
         """Read a pre-3.2 audit_chain.json and migrate it to the JSONL log."""
         try:
             data = json.loads(self.chain_file.read_text())
-            self.chain_hash = data.get('chain_hash', '0' * 64)
-            for entry in data.get('entries', []):
+            self.chain_hash = data.get("chain_hash", "0" * 64)
+            for entry in data.get("entries", []):
                 self._adopt_entry(self._restore_signature(entry))
             logger.info(
                 f"Loaded audit chain: {len(self.audit_log)} entries from {self.chain_file}"
@@ -304,8 +306,10 @@ class GLBAAuditor:
     def _serializable(self, entry: dict) -> dict:
         """Entry with its signature hex-encoded, ready for JSON."""
         return {
-            **{k: v for k, v in entry.items() if k != 'sig'},
-            'sig': entry['sig'].hex() if isinstance(entry['sig'], bytes) else entry['sig'],
+            **{k: v for k, v in entry.items() if k != "sig"},
+            "sig": (
+                entry["sig"].hex() if isinstance(entry["sig"], bytes) else entry["sig"]
+            ),
         }
 
     def _append_jsonl(self, entry: dict) -> None:
@@ -313,8 +317,8 @@ class GLBAAuditor:
         try:
             self.chain_dir.mkdir(parents=True, exist_ok=True)
             existed = self.chain_jsonl.exists()
-            with self.chain_jsonl.open('a') as handle:
-                handle.write(json.dumps(self._serializable(entry), default=str) + '\n')
+            with self.chain_jsonl.open("a") as handle:
+                handle.write(json.dumps(self._serializable(entry), default=str) + "\n")
             if not existed:
                 os.chmod(self.chain_jsonl, 0o600)
         except Exception as e:
@@ -324,9 +328,11 @@ class GLBAAuditor:
         """Write the whole in-memory log to the JSONL file (migration only)."""
         try:
             self.chain_dir.mkdir(parents=True, exist_ok=True)
-            with self.chain_jsonl.open('w') as handle:
+            with self.chain_jsonl.open("w") as handle:
                 for entry in self.audit_log:
-                    handle.write(json.dumps(self._serializable(entry), default=str) + '\n')
+                    handle.write(
+                        json.dumps(self._serializable(entry), default=str) + "\n"
+                    )
             os.chmod(self.chain_jsonl, 0o600)
         except Exception as e:
             logger.error(f"Failed to migrate audit chain to {self.chain_jsonl}: {e}")
@@ -346,18 +352,20 @@ class GLBAAuditor:
         try:
             self.chain_dir.mkdir(parents=True, exist_ok=True)
             payload = {
-                'chain_hash': self.chain_hash,
-                'merkle_root': self.merkle_tree.merkle_root,
-                'entries': [
+                "chain_hash": self.chain_hash,
+                "merkle_root": self.merkle_tree.merkle_root,
+                "entries": [
                     {
-                        **{k: v for k, v in e.items() if k != 'sig'},
-                        'sig': e['sig'].hex() if isinstance(e['sig'], bytes) else e['sig'],
+                        **{k: v for k, v in e.items() if k != "sig"},
+                        "sig": (
+                            e["sig"].hex() if isinstance(e["sig"], bytes) else e["sig"]
+                        ),
                     }
                     for e in self.audit_log
                 ],
             }
             with tempfile.NamedTemporaryFile(
-                mode='w', dir=self.chain_dir, delete=False, suffix='.tmp'
+                mode="w", dir=self.chain_dir, delete=False, suffix=".tmp"
             ) as f:
                 json.dump(payload, f, indent=2, default=str)
                 tmp_path = f.name
@@ -413,7 +421,7 @@ class GLBAAuditor:
         if total == 0:
             return 100
         implemented = sum(
-            1 for v in GLBA_REQUIREMENTS.values() if v.get('implemented', False)
+            1 for v in GLBA_REQUIREMENTS.values() if v.get("implemented", False)
         )
         return int((implemented / total) * 100)
 
@@ -432,17 +440,17 @@ class GLBAAuditor:
         width, height = letter
 
         titles = {
-            'daily': 'GLBA Daily Report',
-            'monthly': 'GLBA Monthly Report',
-            'incident': 'GLBA Incident Report',
+            "daily": "GLBA Daily Report",
+            "monthly": "GLBA Monthly Report",
+            "incident": "GLBA Incident Report",
         }
-        title_text = titles.get(report_type, f'GLBA {report_type.title()} Report')
+        title_text = titles.get(report_type, f"GLBA {report_type.title()} Report")
 
         # Title
         c.setFont("Helvetica-Bold", 16)
         c.drawString(50, height - 50, title_text)
 
-        if report_type == 'daily':
+        if report_type == "daily":
             c.setFont("Helvetica-Bold", 14)
             c.drawString(50, height - 80, "GLBA Daily Compliance Report")
 
@@ -450,10 +458,14 @@ class GLBAAuditor:
         c.setFont("Helvetica-Bold", 12)
         c.drawString(50, height - 120, "Regulatory Citations:")
         c.setFont("Helvetica", 10)
-        c.drawString(50, height - 140, "• 16 CFR §314 — FTC Safeguards Rule (amended 2023)")
+        c.drawString(
+            50, height - 140, "• 16 CFR §314 — FTC Safeguards Rule (amended 2023)"
+        )
         c.drawString(50, height - 155, "• GLBA Title V — Privacy Rule")
         c.drawString(50, height - 170, "• NIST Cybersecurity Framework")
-        c.drawString(50, height - 185, "• NIST FIPS 204 — ML-DSA (Dilithium3 signatures)")
+        c.drawString(
+            50, height - 185, "• NIST FIPS 204 — ML-DSA (Dilithium3 signatures)"
+        )
 
         # Compliance matrix
         c.setFont("Helvetica-Bold", 12)
@@ -462,7 +474,9 @@ class GLBAAuditor:
         y_pos = height - 245
         c.setFont("Helvetica", 9)
         for _control_id, control_info in GLBA_REQUIREMENTS.items():
-            status = 'Implemented' if control_info.get('implemented', False) else 'Pending'
+            status = (
+                "Implemented" if control_info.get("implemented", False) else "Pending"
+            )
             line = f"{control_info['section']}  —  {control_info['title']}  —  {status}"
             c.drawString(50, y_pos, line)
             y_pos -= 14
@@ -475,8 +489,12 @@ class GLBAAuditor:
         c.setFont("Helvetica-Bold", 12)
         c.drawString(50, y_pos - 20, "Audit Summary:")
         c.setFont("Helvetica", 10)
-        c.drawString(50, y_pos - 40, f"Total Transactions Logged: {len(self.audit_log)}")
-        c.drawString(50, y_pos - 55, f"Merkle Root: {self.merkle_tree.merkle_root[:32]}...")
+        c.drawString(
+            50, y_pos - 40, f"Total Transactions Logged: {len(self.audit_log)}"
+        )
+        c.drawString(
+            50, y_pos - 55, f"Merkle Root: {self.merkle_tree.merkle_root[:32]}..."
+        )
         c.drawString(50, y_pos - 70, f"Chain Hash: {self.chain_hash[:32]}...")
         c.drawString(50, y_pos - 85, f"Controls Implemented: {coverage}%")
         c.drawString(50, y_pos - 100, f"Report Generated: {datetime.now().isoformat()}")

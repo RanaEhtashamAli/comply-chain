@@ -24,6 +24,7 @@ try:
 
     def _manager():
         from ...compliance.mfa import MFAManager
+
         return MFAManager()
 
     class EnrollRequest(BaseModel):
@@ -44,7 +45,9 @@ try:
         try:
             secret, uri = _manager().enroll(req.user_id, issuer=req.issuer)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Enrolment failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Enrolment failed: {exc}"
+            ) from exc
         return {
             "user_id": req.user_id,
             "secret": secret,
@@ -66,7 +69,9 @@ try:
         try:
             valid = _manager().verify(req.user_id, req.code)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Verification failed: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Verification failed: {exc}"
+            ) from exc
         return {"user_id": req.user_id, "valid": bool(valid)}
 
     @router.delete("/users/{user_id}", status_code=200)
@@ -81,6 +86,7 @@ try:
     def verification():
         """The MFAVerifier result that the evidence package embeds."""
         from ...verification import MFAVerifier
+
         return MFAVerifier().verify().to_dict()
 
 except ImportError:

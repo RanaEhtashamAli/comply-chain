@@ -174,6 +174,7 @@ def test_key_file_permissions(tmp_path):
 # RSA backend — PEM export/import roundtrip (lines 301, 310, 317, 325, 188-196)
 # ---------------------------------------------------------------------------
 
+
 def test_rsa_backend_pem_roundtrip():
     """RSA PEM export/import paths (lines 301, 310, 317, 325) and RSA verify (188-196)."""
     signer = QuantumSafeSigner(algorithm="RSA-4096")
@@ -197,6 +198,7 @@ def test_rsa_backend_pem_roundtrip():
 # RSA verify invalid signature — line 197
 # ---------------------------------------------------------------------------
 
+
 def test_rsa_verify_invalid_signature():
     """Line 197: verify() returns False for a bad signature on RSA backend."""
     signer = QuantumSafeSigner(algorithm="RSA-4096")
@@ -209,6 +211,7 @@ def test_rsa_verify_invalid_signature():
 # Unknown algorithm falls back to RSA-4096 with warning — line 108
 # ---------------------------------------------------------------------------
 
+
 def test_unknown_algorithm_falls_back_to_rsa():
     """Line 108: an unrecognised algorithm triggers a warning and defaults to RSA-4096."""
     signer = QuantumSafeSigner(algorithm="SPHINCS-256")
@@ -220,10 +223,12 @@ def test_unknown_algorithm_falls_back_to_rsa():
 # generate_keys() failure branch — lines 151-153
 # ---------------------------------------------------------------------------
 
+
 @requires_liboqs
 def test_generate_keys_failure_raises_runtimeerror(monkeypatch):
     """Lines 151-153: exception inside generate_keys is wrapped in RuntimeError."""
     import complychain.crypto_engine as ce
+
     signer = QuantumSafeSigner()  # ML-DSA-65 via liboqs
 
     def _raise(*a, **kw):
@@ -238,6 +243,7 @@ def test_generate_keys_failure_raises_runtimeerror(monkeypatch):
 # sign() with corrupt private key — lines 174-175
 # ---------------------------------------------------------------------------
 
+
 def test_sign_corrupt_private_key_raises():
     """Lines 174-175: sign() wraps low-level errors in RuntimeError('Signing failed')."""
     signer = QuantumSafeSigner(algorithm="RSA-4096")
@@ -249,6 +255,7 @@ def test_sign_corrupt_private_key_raises():
 # ---------------------------------------------------------------------------
 # save_keys() AES-GCM encryption failure — lines 227-228
 # ---------------------------------------------------------------------------
+
 
 def test_save_keys_encryption_failure(tmp_path, monkeypatch):
     """Lines 227-228: AES-GCM encrypt failure is re-raised as KeyStoreError."""
@@ -271,6 +278,7 @@ def test_save_keys_encryption_failure(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # load_keys() non-InvalidTag decrypt failure — lines 276-277
 # ---------------------------------------------------------------------------
+
 
 def test_load_keys_generic_decrypt_error(tmp_path, monkeypatch):
     """Lines 276-277: non-InvalidTag exception from decrypt is wrapped as KeyStoreError."""
@@ -297,6 +305,7 @@ def test_load_keys_generic_decrypt_error(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # load_keys() legacy "Dilithium3" algorithm renamed to ML-DSA-65 — line 287
 # ---------------------------------------------------------------------------
+
 
 @requires_liboqs
 def test_load_keys_legacy_dilithium3_algorithm(tmp_path):
@@ -366,7 +375,7 @@ def test_rsa_private_key_cache_invalidates_on_key_change():
 
     first = QuantumSafeSigner("RSA-4096")
     first.generate_keys()
-    first.sign(data)                      # populate the cache
+    first.sign(data)  # populate the cache
     old_public = first._public_key
 
     second = QuantumSafeSigner("RSA-4096")

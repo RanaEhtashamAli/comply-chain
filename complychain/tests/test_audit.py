@@ -15,7 +15,7 @@ def test_generate_report():
     auditor = GLBAAuditor()
     pdf = auditor.generate_report("daily")
     assert isinstance(pdf, bytes)
-    assert pdf[:4] == b'%PDF' or pdf[:4] == b'\x25PDF'
+    assert pdf[:4] == b"%PDF" or pdf[:4] == b"\x25PDF"
 
 
 def test_generate_report_monthly():
@@ -81,6 +81,7 @@ def test_merkle_tree_single_leaf():
 def test_chain_file_permissions(tmp_path):
     """Both the append-only log and the snapshot are owner-only."""
     import stat
+
     auditor = GLBAAuditor(chain_dir=tmp_path)
     auditor.log_transaction({"amount": 100}, b"sig")
 
@@ -103,13 +104,23 @@ def test_merkle_tree_empty_root():
 def test_load_chain_invalid_hex_sig(tmp_path):
     """A sig stored as non-hex string should fall back to .encode() without raising."""
     import json
+
     chain_file = tmp_path / "audit_chain.json"
-    chain_file.write_text(json.dumps({
-        "entries": [
-            {"tx": {"amount": 1}, "sig": "NOT_HEX_ZZ", "id": "abc", "prev_hash": "0" * 64}
-        ],
-        "chain_hash": "0" * 64,
-    }))
+    chain_file.write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {
+                        "tx": {"amount": 1},
+                        "sig": "NOT_HEX_ZZ",
+                        "id": "abc",
+                        "prev_hash": "0" * 64,
+                    }
+                ],
+                "chain_hash": "0" * 64,
+            }
+        )
+    )
     auditor = GLBAAuditor(chain_dir=tmp_path)
     assert len(auditor.audit_log) == 1
     assert isinstance(auditor.audit_log[0]["sig"], bytes)
@@ -126,14 +137,18 @@ def test_load_chain_corrupted_file(tmp_path):
 def test_save_chain_exception_does_not_raise(tmp_path, monkeypatch):
     """_save_chain error should be logged but not propagate."""
     import shutil
+
     auditor = GLBAAuditor(chain_dir=tmp_path)
-    monkeypatch.setattr(shutil, "move", lambda *a, **kw: (_ for _ in ()).throw(OSError("disk full")))
+    monkeypatch.setattr(
+        shutil, "move", lambda *a, **kw: (_ for _ in ()).throw(OSError("disk full"))
+    )
     auditor.log_transaction({"amount": 1}, b"sig")  # should not raise
 
 
 def test_calculate_coverage_no_requirements(monkeypatch):
     """calculate_coverage returns 100 when GLBA_REQUIREMENTS is empty."""
     import complychain.audit_system as _as
+
     monkeypatch.setattr(_as, "GLBA_REQUIREMENTS", {})
     auditor = GLBAAuditor()
     assert auditor.calculate_coverage() == 100
@@ -147,6 +162,7 @@ def test_generate_report_many_entries_causes_page_break(tmp_path):
     pdf = auditor.generate_report("daily")
     assert pdf[:4] in (b"%PDF", b"\x25PDF")
 
+
 # ---------------------------------------------------------------------------
 # SimpleMerkleTree — incremental root maintenance
 #
@@ -156,6 +172,7 @@ def test_generate_report_many_entries_causes_page_break(tmp_path):
 # cannot change a single stored merkle_root: chains already on disk record
 # their root per entry, and the verifier recomputes and compares them.
 # ---------------------------------------------------------------------------
+
 
 def _reference_root(leaves, hashfunc=sha256):
     """The original full-rebuild algorithm, kept as the oracle."""
@@ -232,6 +249,7 @@ def test_append_is_subquadratic():
 # per call and the run took 14s. Entries now append one line at a time.
 # ---------------------------------------------------------------------------
 
+
 def test_entries_survive_a_reopen(tmp_path):
     first = GLBAAuditor(chain_dir=tmp_path)
     ids = [first.log_transaction({"amount": i}, b"sig") for i in range(5)]
@@ -275,6 +293,7 @@ def test_a_truncated_final_line_does_not_destroy_the_chain(tmp_path):
 
 def test_legacy_snapshot_is_written_on_flush_and_verifies(tmp_path):
     from complychain.verification import AuditChainVerifier
+
     auditor = GLBAAuditor(chain_dir=tmp_path)
     for i in range(3):
         auditor.log_transaction({"amount": i}, b"sig")
@@ -285,6 +304,7 @@ def test_legacy_snapshot_is_written_on_flush_and_verifies(tmp_path):
 
 def test_read_chain_prefers_the_append_only_log(tmp_path):
     from complychain.audit_system import read_chain
+
     auditor = GLBAAuditor(chain_dir=tmp_path)
     auditor.log_transaction({"amount": 1}, b"sig")
     auditor.flush_legacy_chain()
@@ -295,6 +315,7 @@ def test_read_chain_prefers_the_append_only_log(tmp_path):
 
 def test_read_chain_on_an_empty_directory(tmp_path):
     from complychain.audit_system import chain_exists, read_chain
+
     assert chain_exists(tmp_path) is False
     assert read_chain(tmp_path)["entries"] == []
 

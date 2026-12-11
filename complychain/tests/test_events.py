@@ -14,6 +14,7 @@ from complychain.events.webhook import WebhookEmitter
 # EventType + Event dataclass
 # ---------------------------------------------------------------------------
 
+
 def test_all_event_types_are_strings():
     for et in EventType:
         assert isinstance(et.value, str)
@@ -42,6 +43,7 @@ def test_event_to_dict():
 # ---------------------------------------------------------------------------
 # EventBus — subscribe / emit / unsubscribe / clear
 # ---------------------------------------------------------------------------
+
 
 def test_subscribe_and_emit():
     bus = EventBus()
@@ -75,8 +77,10 @@ def test_handler_exception_does_not_propagate():
 def test_unsubscribe_removes_handler():
     bus = EventBus()
     received = []
+
     def handler(e):
         return received.append(e)
+
     bus.subscribe(EventType.SANCTION_HIT, handler)
     removed = bus.unsubscribe(EventType.SANCTION_HIT, handler)
     assert removed is True
@@ -86,8 +90,10 @@ def test_unsubscribe_removes_handler():
 
 def test_unsubscribe_returns_false_when_not_registered():
     bus = EventBus()
+
     def handler(e):
         return None
+
     removed = bus.unsubscribe(EventType.THREAT_DETECTED, handler)
     assert removed is False
 
@@ -151,6 +157,7 @@ def test_thread_safe_emit():
 # SlackEmitter
 # ---------------------------------------------------------------------------
 
+
 def test_slack_emitter_noop_without_url():
     """No URL → no HTTP calls, no error."""
     bus = EventBus()
@@ -169,7 +176,9 @@ def test_slack_emitter_sends_post(mock_post):
     bus.emit(Event(EventType.THREAT_DETECTED, {"risk_score": 0.9, "threat_flags": []}))
     emitter.stop()
     mock_post.assert_called()
-    payload = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
+    payload = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get(
+        "json"
+    )
     assert "text" in payload
 
 
@@ -178,11 +187,16 @@ def test_slack_format_assessment_completed(mock_post):
     bus = EventBus()
     emitter = SlackEmitter(webhook_url="https://hooks.example.com/T123", bus=bus)
     emitter.start()
-    bus.emit(Event(EventType.ASSESSMENT_COMPLETED, {
-        "regulation": "pci_dss", "risk_score": 0.3, "status": "COMPLIANT"
-    }))
+    bus.emit(
+        Event(
+            EventType.ASSESSMENT_COMPLETED,
+            {"regulation": "pci_dss", "risk_score": 0.3, "status": "COMPLIANT"},
+        )
+    )
     emitter.stop()
-    payload = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
+    payload = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get(
+        "json"
+    )
     assert "Assessment completed" in payload["text"]
 
 
@@ -195,7 +209,9 @@ def test_slack_format_missing_key_falls_back(mock_post):
     # SANCTION_HIT template uses {entity} but we don't provide it
     bus.emit(Event(EventType.SANCTION_HIT, {}))
     emitter.stop()
-    payload = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get("json")
+    payload = mock_post.call_args.kwargs.get("json") or mock_post.call_args[1].get(
+        "json"
+    )
     assert "sanction_hit" in payload["text"]
 
 
@@ -222,6 +238,7 @@ def test_slack_emitter_stop_unsubscribes(mock_post):
 # ---------------------------------------------------------------------------
 # WebhookEmitter
 # ---------------------------------------------------------------------------
+
 
 def test_webhook_emitter_noop_without_urls():
     bus = EventBus()
@@ -264,7 +281,9 @@ def test_webhook_hmac_signature(mock_post):
     assert headers["X-ComplyChain-Signature"].startswith("sha256=")
 
 
-@patch("complychain.events.webhook.requests.post", side_effect=ConnectionError("no net"))
+@patch(
+    "complychain.events.webhook.requests.post", side_effect=ConnectionError("no net")
+)
 def test_webhook_delivery_error_does_not_raise(mock_post):
     bus = EventBus()
     emitter = WebhookEmitter(urls=["https://wh.example.com/endpoint"], bus=bus)
@@ -275,7 +294,9 @@ def test_webhook_delivery_error_does_not_raise(mock_post):
 
 
 def test_webhook_urls_from_env(monkeypatch):
-    monkeypatch.setenv("COMPLYCHAIN_WEBHOOK_URLS", "https://a.example.com, https://b.example.com")
+    monkeypatch.setenv(
+        "COMPLYCHAIN_WEBHOOK_URLS", "https://a.example.com, https://b.example.com"
+    )
     emitter = WebhookEmitter()
     assert "https://a.example.com" in emitter._urls
     assert "https://b.example.com" in emitter._urls

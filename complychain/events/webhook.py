@@ -75,7 +75,9 @@ class WebhookEmitter:
         try:
             self._queue.put_nowait(event)
         except queue.Full:
-            _logger.warning("WebhookEmitter queue full — dropping event %s", event.event_id)
+            _logger.warning(
+                "WebhookEmitter queue full — dropping event %s", event.event_id
+            )
 
     def _worker(self) -> None:
         while not self._stop.is_set():

@@ -7,16 +7,23 @@ from complychain.regulations.base import ComplianceStatus, InstitutionProfile
 from complychain.regulations.pci_dss import PCIDSSRegulation
 
 _CARD_PROFILE = InstitutionProfile(
-    name="Card Processor", jurisdiction="US", entity_type="fintech", processes_card_payments=True
+    name="Card Processor",
+    jurisdiction="US",
+    entity_type="fintech",
+    processes_card_payments=True,
 )
 _NO_CARD = InstitutionProfile(
-    name="No Cards", jurisdiction="US", entity_type="fintech", processes_card_payments=False
+    name="No Cards",
+    jurisdiction="US",
+    entity_type="fintech",
+    processes_card_payments=False,
 )
 
 
 # ---------------------------------------------------------------------------
 # Metadata and applicability
 # ---------------------------------------------------------------------------
+
 
 def test_regulation_metadata():
     reg = PCIDSSRegulation()
@@ -40,6 +47,7 @@ def test_not_applicable_report():
 # Req 1 — network controls (env flag)
 # ---------------------------------------------------------------------------
 
+
 def test_req_1_compliant(monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_NETWORK_CONTROLS_ENABLED", "true")
     r = PCIDSSRegulation().assess(_CARD_PROFILE)
@@ -56,8 +64,10 @@ def test_req_1_non_compliant(monkeypatch):
 # Req 3 — ACTIVE: keystore on disk
 # ---------------------------------------------------------------------------
 
+
 def test_req_3_compliant_with_real_keys(tmp_path, monkeypatch):
     from complychain.crypto_engine import QuantumSafeSigner
+
     key_dir = tmp_path / "keys"
     key_dir.mkdir()
     signer = QuantumSafeSigner()
@@ -68,8 +78,11 @@ def test_req_3_compliant_with_real_keys(tmp_path, monkeypatch):
     (key_dir / "private_key_ml-dsa-65.pem").write_text(priv_pem)
     import json
     from datetime import datetime
+
     (key_dir / "keystore.json").write_text(
-        json.dumps({"algorithm": "ML-DSA-65", "created_at": datetime.utcnow().isoformat()})
+        json.dumps(
+            {"algorithm": "ML-DSA-65", "created_at": datetime.utcnow().isoformat()}
+        )
     )
     monkeypatch.setenv("COMPLYCHAIN_KEY_DIR", str(key_dir))
     r = PCIDSSRegulation().assess(_CARD_PROFILE)
@@ -87,6 +100,7 @@ def test_req_3_non_compliant_empty_dir(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # Req 8 — ACTIVE: MFA + secrets store
 # ---------------------------------------------------------------------------
+
 
 def test_req_8_compliant_with_mfa_secrets(tmp_path, monkeypatch):
     mfa_dir = tmp_path / "mfa"
@@ -111,11 +125,12 @@ def test_req_8_non_compliant_mfa_enabled_no_secrets_file(tmp_path, monkeypatch):
 def test_req_8_partial_mfa_enabled_invalid_secret(tmp_path, monkeypatch):
     """Secrets file exists (total_users > 0) but secret is invalid = PARTIAL."""
     import json
+
     mfa_dir = tmp_path / "mfa"
     mfa_dir.mkdir()
-    (mfa_dir / "mfa_secrets.json").write_text(json.dumps([
-        {"user_id": "alice", "secret": "!!!NOT_BASE32!!!"}
-    ]))
+    (mfa_dir / "mfa_secrets.json").write_text(
+        json.dumps([{"user_id": "alice", "secret": "!!!NOT_BASE32!!!"}])
+    )
     monkeypatch.setenv("COMPLYCHAIN_MFA_ENABLED", "true")
     monkeypatch.setenv("COMPLYCHAIN_MFA_DIR", str(mfa_dir))
     r = PCIDSSRegulation().assess(_CARD_PROFILE)
@@ -132,9 +147,11 @@ def test_req_8_non_compliant_mfa_disabled(monkeypatch):
 # Req 10 — ACTIVE: audit chain entries
 # ---------------------------------------------------------------------------
 
+
 def test_req_10_compliant_with_real_audit_chain(tmp_path, monkeypatch):
     """Use GLBAAuditor to produce a valid chain that passes integrity check."""
     from complychain.audit_system import GLBAAuditor
+
     audit_dir = tmp_path / "audit"
     audit_dir.mkdir()
     auditor = GLBAAuditor(chain_dir=audit_dir)
@@ -165,6 +182,7 @@ def test_req_10_partial_missing_file(tmp_path, monkeypatch):
 # Req 5 — date-based AV scan
 # ---------------------------------------------------------------------------
 
+
 def test_req_5_compliant_recent_scan(monkeypatch):
     recent = (date.today() - timedelta(days=15)).isoformat()
     monkeypatch.setenv("COMPLYCHAIN_AV_SCAN_DATE", recent)
@@ -183,6 +201,7 @@ def test_req_5_partial_stale_scan(monkeypatch):
 # Report structure
 # ---------------------------------------------------------------------------
 
+
 def test_assess_returns_12_controls(monkeypatch):
     monkeypatch.delenv("COMPLYCHAIN_KEY_DIR", raising=False)
     r = PCIDSSRegulation().assess(_CARD_PROFILE)
@@ -198,6 +217,7 @@ def test_assess_report_has_risk_score(monkeypatch):
 # ---------------------------------------------------------------------------
 # Req 2 — COMPLIANT (recent config date)
 # ---------------------------------------------------------------------------
+
 
 def test_req_2_compliant(monkeypatch):
     recent = (date.today() - timedelta(days=30)).isoformat()
@@ -217,6 +237,7 @@ def test_req_2_partial_stale(monkeypatch):
 # Req 4 — TLS COMPLIANT
 # ---------------------------------------------------------------------------
 
+
 def test_req_4_compliant(monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_TLS_ENABLED", "true")
     r = PCIDSSRegulation().assess(_CARD_PROFILE)
@@ -226,6 +247,7 @@ def test_req_4_compliant(monkeypatch):
 # ---------------------------------------------------------------------------
 # Req 5 — NON_COMPLIANT (>90 days)
 # ---------------------------------------------------------------------------
+
 
 def test_req_5_non_compliant_very_stale(monkeypatch):
     very_stale = (date.today() - timedelta(days=120)).isoformat()
@@ -237,6 +259,7 @@ def test_req_5_non_compliant_very_stale(monkeypatch):
 # ---------------------------------------------------------------------------
 # Req 6 — COMPLIANT (tooling + recent SAST date) / NON_COMPLIANT (no tooling)
 # ---------------------------------------------------------------------------
+
 
 def test_req_6_compliant_with_sast_date(monkeypatch):
     recent = (date.today() - timedelta(days=60)).isoformat()
@@ -257,6 +280,7 @@ def test_req_6_non_compliant_no_tooling(tmp_path, monkeypatch):
 # Req 7 — COMPLIANT
 # ---------------------------------------------------------------------------
 
+
 def test_req_7_compliant(monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_ACCESS_CONTROLS_ENABLED", "true")
     r = PCIDSSRegulation().assess(_CARD_PROFILE)
@@ -267,6 +291,7 @@ def test_req_7_compliant(monkeypatch):
 # Req 9 — COMPLIANT
 # ---------------------------------------------------------------------------
 
+
 def test_req_9_compliant(monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_PHYSICAL_CONTROLS_DOCUMENTED", "true")
     r = PCIDSSRegulation().assess(_CARD_PROFILE)
@@ -276,6 +301,7 @@ def test_req_9_compliant(monkeypatch):
 # ---------------------------------------------------------------------------
 # Req 10 — corrupted JSON triggers partial
 # ---------------------------------------------------------------------------
+
 
 def test_req_10_partial_invalid_json(tmp_path, monkeypatch):
     audit_dir = tmp_path / "audit"
@@ -289,6 +315,7 @@ def test_req_10_partial_invalid_json(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # Req 11 — COMPLIANT (recent pentest + ML model) / PARTIAL (stale pentest)
 # ---------------------------------------------------------------------------
+
 
 def test_req_11_compliant(tmp_path, monkeypatch):
     model_dir = tmp_path / "models"
@@ -312,6 +339,7 @@ def test_req_11_partial_stale_pentest(monkeypatch):
 # ---------------------------------------------------------------------------
 # Req 12 — COMPLIANT (file exists) / PARTIAL (env set but file missing)
 # ---------------------------------------------------------------------------
+
 
 def test_req_12_compliant(tmp_path, monkeypatch):
     ir = tmp_path / "ir_plan.pdf"

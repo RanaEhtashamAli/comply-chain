@@ -16,6 +16,7 @@ def client():
 # Health endpoints
 # ---------------------------------------------------------------------------
 
+
 def test_health_ok(client):
     r = client.get("/health")
     assert r.status_code == 200
@@ -46,8 +47,11 @@ def test_health_detailed_key_verification_has_ok(client):
 # Scan endpoints
 # ---------------------------------------------------------------------------
 
+
 def test_scan_low_risk(client):
-    r = client.post("/scan", json={"tx_data": {"amount": 100, "transaction_type": "ach"}})
+    r = client.post(
+        "/scan", json={"tx_data": {"amount": 100, "transaction_type": "ach"}}
+    )
     assert r.status_code == 200
     body = r.json()
     assert "risk_score" in body
@@ -55,16 +59,21 @@ def test_scan_low_risk(client):
 
 
 def test_scan_high_value_sets_flag(client):
-    r = client.post("/scan", json={"tx_data": {"amount": 15000, "transaction_type": "wire"}})
+    r = client.post(
+        "/scan", json={"tx_data": {"amount": 15000, "transaction_type": "wire"}}
+    )
     assert r.status_code == 200
     assert "HIGH_VALUE_TRANSACTION" in r.json()["threat_flags"]
 
 
 def test_scan_explain_has_explanation(client):
-    r = client.post("/scan/explain", json={
-        "tx_data": {"amount": 15000, "transaction_type": "wire"},
-        "explain": True,
-    })
+    r = client.post(
+        "/scan/explain",
+        json={
+            "tx_data": {"amount": 15000, "transaction_type": "wire"},
+            "explain": True,
+        },
+    )
     assert r.status_code == 200
     body = r.json()
     assert "explanation" in body
@@ -72,9 +81,12 @@ def test_scan_explain_has_explanation(client):
 
 
 def test_scan_explain_has_ranked_factors(client):
-    r = client.post("/scan/explain", json={
-        "tx_data": {"amount": 15000, "transaction_type": "wire"},
-    })
+    r = client.post(
+        "/scan/explain",
+        json={
+            "tx_data": {"amount": 15000, "transaction_type": "wire"},
+        },
+    )
     assert r.status_code == 200
     assert "ranked_factors" in r.json()["explanation"]
 
@@ -82,6 +94,7 @@ def test_scan_explain_has_ranked_factors(client):
 # ---------------------------------------------------------------------------
 # Regulations endpoints
 # ---------------------------------------------------------------------------
+
 
 def test_regulations_list(client):
     r = client.get("/regulations")
@@ -97,18 +110,23 @@ def test_regulations_list_includes_hipaa(client):
 
 
 def test_regulations_assess_basic(client):
-    r = client.post("/regulations/assess", json={
-        "name": "Test Bank",
-        "jurisdiction": "US",
-        "entity_type": "bank",
-    })
+    r = client.post(
+        "/regulations/assess",
+        json={
+            "name": "Test Bank",
+            "jurisdiction": "US",
+            "entity_type": "bank",
+        },
+    )
     assert r.status_code == 200
     body = r.json()
     assert "glba" in body
 
 
 def test_regulations_assess_has_overall_status(client):
-    r = client.post("/regulations/assess", json={"name": "Test Bank", "entity_type": "bank"})
+    r = client.post(
+        "/regulations/assess", json={"name": "Test Bank", "entity_type": "bank"}
+    )
     body = r.json()
     assert "overall_status" in body.get("glba", {})
 
@@ -123,8 +141,10 @@ def test_regulations_diff_404_when_no_history(tmp_path, monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_ASSESSMENT_DIR", str(tmp_path / "store"))
     # Fresh app with empty store
     from complychain.api.app import create_app
+
     fresh_app = create_app()
     from fastapi.testclient import TestClient as TC
+
     c = TC(fresh_app)
     r = c.get("/regulations/glba/diff")
     assert r.status_code == 404
@@ -133,6 +153,7 @@ def test_regulations_diff_404_when_no_history(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # Audit endpoints
 # ---------------------------------------------------------------------------
+
 
 def test_audit_status(client):
     r = client.get("/audit/status")
@@ -151,6 +172,7 @@ def test_audit_chain_returns_list_or_entries(client):
 # ---------------------------------------------------------------------------
 # Auth middleware
 # ---------------------------------------------------------------------------
+
 
 def test_auth_no_key_env_passes(client, monkeypatch):
     monkeypatch.delenv("COMPLYCHAIN_API_KEY", raising=False)
@@ -186,6 +208,7 @@ def test_auth_missing_key_header_returns_401(monkeypatch):
 # Schemas
 # ---------------------------------------------------------------------------
 
+
 def test_scan_request_missing_tx_data_422(client):
     r = client.post("/scan", json={})
     assert r.status_code == 422
@@ -199,6 +222,7 @@ def test_assess_request_defaults(client):
 # ---------------------------------------------------------------------------
 # Sign / Verify endpoints
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def signing_client(tmp_path, monkeypatch):
@@ -255,6 +279,7 @@ def test_verify_with_no_key_yet_returns_404(signing_client):
 # Keys / key-rotation endpoints
 # ---------------------------------------------------------------------------
 
+
 def test_keys_public_404_before_any_key_exists(signing_client):
     r = signing_client.get("/keys/public")
     assert r.status_code == 404
@@ -286,24 +311,31 @@ def test_keys_generate_replaces_active_key(signing_client):
 
 def test_keys_import_replaces_active_key(signing_client):
     from complychain.crypto_engine import QuantumSafeSigner
+
     external_signer = QuantumSafeSigner()
     external_signer.generate_keys()
     priv_pem = external_signer.export_private_key_pem()
     pub_pem = external_signer.export_public_key_pem()
 
-    r = signing_client.post("/keys/import", json={
-        "private_key_pem": priv_pem,
-        "public_key_pem": pub_pem,
-    })
+    r = signing_client.post(
+        "/keys/import",
+        json={
+            "private_key_pem": priv_pem,
+            "public_key_pem": pub_pem,
+        },
+    )
     assert r.status_code == 200
     assert signing_client.get("/keys/public").text.strip() == pub_pem.strip()
 
 
 def test_keys_import_malformed_pem_returns_400(signing_client):
-    r = signing_client.post("/keys/import", json={
-        "private_key_pem": "not a real key",
-        "public_key_pem": "also not real",
-    })
+    r = signing_client.post(
+        "/keys/import",
+        json={
+            "private_key_pem": "not a real key",
+            "public_key_pem": "also not real",
+        },
+    )
     assert r.status_code == 400
 
 
@@ -364,36 +396,49 @@ _SAMPLE_SCAN_RESULT = {
     "threat_flags": ["HIGH_VALUE_TRANSACTION"],
     "fincen_compliance": {"ctr_required": False, "sar_required": False},
 }
-_SAMPLE_TX_DATA = {"amount": 15000, "transaction_type": "wire", "beneficiary": "Acme Corp"}
+_SAMPLE_TX_DATA = {
+    "amount": 15000,
+    "transaction_type": "wire",
+    "beneficiary": "Acme Corp",
+}
 
 
 def test_generate_sar_pdf_default(client):
-    r = client.post("/generate-sar", json={
-        "scan_result": _SAMPLE_SCAN_RESULT,
-        "tx_data": _SAMPLE_TX_DATA,
-    })
+    r = client.post(
+        "/generate-sar",
+        json={
+            "scan_result": _SAMPLE_SCAN_RESULT,
+            "tx_data": _SAMPLE_TX_DATA,
+        },
+    )
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/pdf"
     assert r.content[:4] == b"%PDF"
 
 
 def test_generate_sar_xml(client):
-    r = client.post("/generate-sar", json={
-        "scan_result": _SAMPLE_SCAN_RESULT,
-        "tx_data": _SAMPLE_TX_DATA,
-        "format": "xml",
-    })
+    r = client.post(
+        "/generate-sar",
+        json={
+            "scan_result": _SAMPLE_SCAN_RESULT,
+            "tx_data": _SAMPLE_TX_DATA,
+            "format": "xml",
+        },
+    )
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/xml"
     assert b"<EFilingBatchXML" in r.content
 
 
 def test_generate_sar_json(client):
-    r = client.post("/generate-sar", json={
-        "scan_result": _SAMPLE_SCAN_RESULT,
-        "tx_data": _SAMPLE_TX_DATA,
-        "format": "json",
-    })
+    r = client.post(
+        "/generate-sar",
+        json={
+            "scan_result": _SAMPLE_SCAN_RESULT,
+            "tx_data": _SAMPLE_TX_DATA,
+            "format": "json",
+        },
+    )
     assert r.status_code == 200
     body = r.json()
     assert body["threat_flags"] == ["HIGH_VALUE_TRANSACTION"]
@@ -401,21 +446,27 @@ def test_generate_sar_json(client):
 
 
 def test_generate_sar_custom_filing_type(client):
-    r = client.post("/generate-sar", json={
-        "scan_result": _SAMPLE_SCAN_RESULT,
-        "tx_data": _SAMPLE_TX_DATA,
-        "filing_type": "CORRECT",
-        "format": "json",
-    })
+    r = client.post(
+        "/generate-sar",
+        json={
+            "scan_result": _SAMPLE_SCAN_RESULT,
+            "tx_data": _SAMPLE_TX_DATA,
+            "filing_type": "CORRECT",
+            "format": "json",
+        },
+    )
     assert r.json()["filing_type"] == "CORRECT"
 
 
 def test_generate_sar_invalid_format_400(client):
-    r = client.post("/generate-sar", json={
-        "scan_result": _SAMPLE_SCAN_RESULT,
-        "tx_data": _SAMPLE_TX_DATA,
-        "format": "docx",
-    })
+    r = client.post(
+        "/generate-sar",
+        json={
+            "scan_result": _SAMPLE_SCAN_RESULT,
+            "tx_data": _SAMPLE_TX_DATA,
+            "format": "docx",
+        },
+    )
     assert r.status_code == 400
 
 
@@ -427,6 +478,7 @@ def test_generate_sar_missing_scan_result_422(client):
 # ---------------------------------------------------------------------------
 # audit/report and audit/evidence endpoints
 # ---------------------------------------------------------------------------
+
 
 def test_audit_report_daily(client):
     r = client.get("/audit/report", params={"report_type": "daily"})
@@ -459,6 +511,7 @@ def test_audit_evidence_default(client):
 
     import io
     import zipfile
+
     zf = zipfile.ZipFile(io.BytesIO(r.content))
     names = zf.namelist()
     assert "manifest.json" in names
@@ -471,11 +524,13 @@ def test_audit_evidence_specific_regulations(client):
     assert r.status_code == 200
     import io
     import zipfile
+
     zf = zipfile.ZipFile(io.BytesIO(r.content))
     names = zf.namelist()
     assert "assessments/glba.json" in names
     manifest = zf.read("manifest.json")
     import json as _json
+
     assert _json.loads(manifest)["signature"] is None
 
 
@@ -483,9 +538,11 @@ def test_audit_evidence_specific_regulations(client):
 # monitor endpoints
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def monitor_client(tmp_path, monkeypatch):
     import complychain.api.routes.monitor as monitor_module
+
     monkeypatch.setenv("COMPLYCHAIN_MONITOR_DIR", str(tmp_path / "monitor"))
     monitor_module._scheduler = None
     app = create_app()
@@ -496,30 +553,50 @@ def monitor_client(tmp_path, monkeypatch):
 
 
 def test_create_monitor_unknown_regulation_400(monitor_client):
-    r = monitor_client.post("/monitor", json={
-        "regulation": "not-a-real-regulation", "schedule": "0 8 * * *", "name": "Test Bank",
-    })
+    r = monitor_client.post(
+        "/monitor",
+        json={
+            "regulation": "not-a-real-regulation",
+            "schedule": "0 8 * * *",
+            "name": "Test Bank",
+        },
+    )
     assert r.status_code == 400
 
 
 def test_create_monitor_bad_cron_wrong_token_count_400(monitor_client):
-    r = monitor_client.post("/monitor", json={
-        "regulation": "glba", "schedule": "not a cron", "name": "Test Bank",
-    })
+    r = monitor_client.post(
+        "/monitor",
+        json={
+            "regulation": "glba",
+            "schedule": "not a cron",
+            "name": "Test Bank",
+        },
+    )
     assert r.status_code == 400
 
 
 def test_create_monitor_bad_cron_out_of_range_400(monitor_client):
-    r = monitor_client.post("/monitor", json={
-        "regulation": "glba", "schedule": "99 8 * * *", "name": "Test Bank",
-    })
+    r = monitor_client.post(
+        "/monitor",
+        json={
+            "regulation": "glba",
+            "schedule": "99 8 * * *",
+            "name": "Test Bank",
+        },
+    )
     assert r.status_code == 400
 
 
 def test_create_and_list_monitor(monitor_client):
-    r = monitor_client.post("/monitor", json={
-        "regulation": "glba", "schedule": "0 8 * * *", "name": "Test Bank",
-    })
+    r = monitor_client.post(
+        "/monitor",
+        json={
+            "regulation": "glba",
+            "schedule": "0 8 * * *",
+            "name": "Test Bank",
+        },
+    )
     assert r.status_code == 200
     body = r.json()
     assert body["regulation_id"] == "glba"
@@ -532,9 +609,14 @@ def test_create_and_list_monitor(monitor_client):
 
 
 def test_delete_monitor(monitor_client):
-    r = monitor_client.post("/monitor", json={
-        "regulation": "glba", "schedule": "0 8 * * *", "name": "Test Bank",
-    })
+    r = monitor_client.post(
+        "/monitor",
+        json={
+            "regulation": "glba",
+            "schedule": "0 8 * * *",
+            "name": "Test Bank",
+        },
+    )
     job_id = r.json()["job_id"]
 
     r2 = monitor_client.delete(f"/monitor/{job_id}")
@@ -545,9 +627,14 @@ def test_delete_monitor(monitor_client):
 
 
 def test_delete_monitor_twice_second_is_404(monitor_client):
-    r = monitor_client.post("/monitor", json={
-        "regulation": "glba", "schedule": "0 8 * * *", "name": "Test Bank",
-    })
+    r = monitor_client.post(
+        "/monitor",
+        json={
+            "regulation": "glba",
+            "schedule": "0 8 * * *",
+            "name": "Test Bank",
+        },
+    )
     job_id = r.json()["job_id"]
     monitor_client.delete(f"/monitor/{job_id}")
     r2 = monitor_client.delete(f"/monitor/{job_id}")
@@ -559,14 +646,20 @@ def test_monitor_persists_across_restart(tmp_path, monkeypatch):
     scheduler singleton being torn down and recreated (simulating a container
     restart), as long as COMPLYCHAIN_MONITOR_DIR points at the same volume."""
     import complychain.api.routes.monitor as monitor_module
+
     monkeypatch.setenv("COMPLYCHAIN_MONITOR_DIR", str(tmp_path / "monitor"))
     monitor_module._scheduler = None
 
     app1 = create_app()
     client1 = TestClient(app1)
-    r = client1.post("/monitor", json={
-        "regulation": "glba", "schedule": "0 8 * * *", "name": "Test Bank",
-    })
+    r = client1.post(
+        "/monitor",
+        json={
+            "regulation": "glba",
+            "schedule": "0 8 * * *",
+            "name": "Test Bank",
+        },
+    )
     assert r.status_code == 200
     job_id = r.json()["job_id"]
     monitor_module._scheduler.stop()
@@ -587,6 +680,7 @@ def test_monitor_persists_across_restart(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # admin: sanctions-status, compliance/show
 # ---------------------------------------------------------------------------
+
 
 def test_sanctions_status(client):
     r = client.get("/sanctions-status")
@@ -675,10 +769,34 @@ import io
 import json as _json_mod
 
 _TRAINING_DATA = [
-    {"amount": 100, "timestamp": 1700000000, "latitude": 0, "longitude": 0, "account_age_days": 100},
-    {"amount": 200, "timestamp": 1700003600, "latitude": 0, "longitude": 0, "account_age_days": 100},
-    {"amount": 150, "timestamp": 1700007200, "latitude": 0, "longitude": 0, "account_age_days": 100},
-    {"amount": 175, "timestamp": 1700010800, "latitude": 0, "longitude": 0, "account_age_days": 100},
+    {
+        "amount": 100,
+        "timestamp": 1700000000,
+        "latitude": 0,
+        "longitude": 0,
+        "account_age_days": 100,
+    },
+    {
+        "amount": 200,
+        "timestamp": 1700003600,
+        "latitude": 0,
+        "longitude": 0,
+        "account_age_days": 100,
+    },
+    {
+        "amount": 150,
+        "timestamp": 1700007200,
+        "latitude": 0,
+        "longitude": 0,
+        "account_age_days": 100,
+    },
+    {
+        "amount": 175,
+        "timestamp": 1700010800,
+        "latitude": 0,
+        "longitude": 0,
+        "account_age_days": 100,
+    },
 ]
 
 
@@ -687,7 +805,10 @@ def test_train_model_returns_metrics_and_isolated_path(tmp_path, monkeypatch):
     training_file = io.BytesIO(_json_mod.dumps(_TRAINING_DATA).encode("utf-8"))
     app = create_app()
     c = TestClient(app)
-    r = c.post("/train-model", files={"training_data": ("train.json", training_file, "application/json")})
+    r = c.post(
+        "/train-model",
+        files={"training_data": ("train.json", training_file, "application/json")},
+    )
     assert r.status_code == 200
     body = r.json()
     assert "training_samples" in body["metrics"]
@@ -702,7 +823,10 @@ def test_train_model_never_touches_default_model_path(tmp_path, monkeypatch):
     training_file = io.BytesIO(_json_mod.dumps(_TRAINING_DATA).encode("utf-8"))
     app = create_app()
     c = TestClient(app)
-    r = c.post("/train-model", files={"training_data": ("train.json", training_file, "application/json")})
+    r = c.post(
+        "/train-model",
+        files={"training_data": ("train.json", training_file, "application/json")},
+    )
     assert r.status_code == 200
 
     default_model_file = tmp_path / "models" / "isolation_forest.pkl"
@@ -711,7 +835,10 @@ def test_train_model_never_touches_default_model_path(tmp_path, monkeypatch):
 
 def test_train_model_invalid_json_400(client):
     bad_file = io.BytesIO(b"not json")
-    r = client.post("/train-model", files={"training_data": ("train.json", bad_file, "application/json")})
+    r = client.post(
+        "/train-model",
+        files={"training_data": ("train.json", bad_file, "application/json")},
+    )
     assert r.status_code == 400
 
 
@@ -766,16 +893,19 @@ def test_keys_match_rejects_a_non_ascii_key_without_raising():
     a non-ASCII header at all, so the request never reaches the middleware.
     """
     from complychain.api.auth import keys_match
+
     assert keys_match("s\u00e9cret", "secretlong") is False
 
 
 def test_keys_match_handles_a_missing_header():
     from complychain.api.auth import keys_match
+
     assert keys_match(None, "secretlong") is False
 
 
 def test_keys_match_accepts_the_exact_key():
     from complychain.api.auth import keys_match
+
     assert keys_match("secretlong", "secretlong") is True
 
 
@@ -831,6 +961,7 @@ def test_key_comparison_is_constant_time():
     import inspect
 
     from complychain.api import auth
+
     source = inspect.getsource(auth)
     assert "compare_digest" in source, "API key comparison must be constant-time"
 
@@ -839,10 +970,12 @@ def test_package_exposes_its_version():
     from importlib.metadata import version
 
     import complychain
+
     assert complychain.__version__ == version("complychain")
 
 
 def test_api_advertises_the_package_version():
     """api/app.py hardcoded 3.0.0 while the package shipped as 3.1.0."""
     import complychain
+
     assert _create_app().version == complychain.__version__

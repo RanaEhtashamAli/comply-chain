@@ -44,14 +44,16 @@ class DataDisposal:
 
         size = path.stat().st_size
         try:
-            with open(path, 'r+b') as f:
+            with open(path, "r+b") as f:
                 for _ in range(self._passes):
                     f.seek(0)
                     f.write(secrets.token_bytes(size))
                     f.flush()
                     os.fsync(f.fileno())
             path.unlink()
-            logger.info(f"Securely disposed: {path} ({size} bytes, {self._passes} passes)")
+            logger.info(
+                f"Securely disposed: {path} ({size} bytes, {self._passes} passes)"
+            )
         except Exception as e:
             logger.error(f"Secure disposal failed for {path}: {e}")
             return False
@@ -63,7 +65,7 @@ class DataDisposal:
         self,
         directory: Path,
         max_age_days: int,
-        pattern: str = '*',
+        pattern: str = "*",
         dry_run: bool = False,
     ) -> list[Path]:
         """
@@ -97,9 +99,13 @@ class DataDisposal:
                         disposed.append(path)
 
         if dry_run:
-            logger.info(f"Dry-run retention scan: {len(disposed)} files would be disposed")
+            logger.info(
+                f"Dry-run retention scan: {len(disposed)} files would be disposed"
+            )
         else:
-            logger.info(f"Retention enforcement complete: {len(disposed)} files disposed")
+            logger.info(
+                f"Retention enforcement complete: {len(disposed)} files disposed"
+            )
 
         return disposed
 
@@ -109,14 +115,14 @@ class DataDisposal:
         try:
             self._auditor.log_transaction(
                 tx_data={
-                    'event': 'data_disposal',
-                    'path': str(path),
-                    'size_bytes': size,
-                    'passes': self._passes,
-                    'reason': reason,
-                    'timestamp': datetime.now().isoformat(),
+                    "event": "data_disposal",
+                    "path": str(path),
+                    "size_bytes": size,
+                    "passes": self._passes,
+                    "reason": reason,
+                    "timestamp": datetime.now().isoformat(),
                 },
-                signature=b'disposal_event',
+                signature=b"disposal_event",
             )
         except Exception as e:
             logger.warning(f"Could not log disposal event to audit chain: {e}")

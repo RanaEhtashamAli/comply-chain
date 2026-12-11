@@ -15,7 +15,7 @@ def setup_logging(
     level: str = "INFO",
     log_file: Optional[Path] = None,
     format_string: Optional[str] = None,
-    quantum_backend_monitoring: bool = True
+    quantum_backend_monitoring: bool = True,
 ) -> logging.Logger:
     """
     Set up logging configuration for ComplyChain.
@@ -73,9 +73,12 @@ def setup_logging(
         # Monitor quantum backend availability
         try:
             import oqs  # noqa: F401  # imported to probe availability
+
             quantum_logger.info("Quantum backend (liboqs) is available")
         except ImportError:
-            quantum_logger.error("Quantum backend (liboqs) is not available - falling back to RSA-4096")
+            quantum_logger.error(
+                "Quantum backend (liboqs) is not available - falling back to RSA-4096"
+            )
 
     # Prevent propagation to root logger
     logger.propagate = False
@@ -114,5 +117,5 @@ def setup_production_logging(log_file: Path) -> logging.Logger:
     return setup_logging(
         level="WARNING",
         log_file=log_file,
-        format_string="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+        format_string="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )

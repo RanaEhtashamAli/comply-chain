@@ -52,7 +52,9 @@ def test_load_counts_rules(tmp_path):
 def test_evaluate_matches_wire(tmp_path):
     path = _write_rules(tmp_path, _SIMPLE_YAML)
     engine = RuleEngine.load(path)
-    result = engine.evaluate({"amount": 8000, "transaction_type": "wire", "destination_country": "US"})
+    result = engine.evaluate(
+        {"amount": 8000, "transaction_type": "wire", "destination_country": "US"}
+    )
     assert isinstance(result, RuleResult)
     assert "HIGH_WIRE" in result.extra_flags
 
@@ -60,14 +62,18 @@ def test_evaluate_matches_wire(tmp_path):
 def test_evaluate_adds_risk(tmp_path):
     path = _write_rules(tmp_path, _SIMPLE_YAML)
     engine = RuleEngine.load(path)
-    result = engine.evaluate({"amount": 8000, "transaction_type": "wire", "destination_country": "US"})
+    result = engine.evaluate(
+        {"amount": 8000, "transaction_type": "wire", "destination_country": "US"}
+    )
     assert result.added_risk == 40
 
 
 def test_evaluate_no_match(tmp_path):
     path = _write_rules(tmp_path, _SIMPLE_YAML)
     engine = RuleEngine.load(path)
-    result = engine.evaluate({"amount": 100, "transaction_type": "ach", "destination_country": "US"})
+    result = engine.evaluate(
+        {"amount": 100, "transaction_type": "ach", "destination_country": "US"}
+    )
     assert result.added_risk == 0
     assert result.extra_flags == []
 
@@ -75,14 +81,18 @@ def test_evaluate_no_match(tmp_path):
 def test_disabled_rule_skipped(tmp_path):
     path = _write_rules(tmp_path, _SIMPLE_YAML)
     engine = RuleEngine.load(path)
-    result = engine.evaluate({"amount": 1, "transaction_type": "ach", "destination_country": "US"})
+    result = engine.evaluate(
+        {"amount": 1, "transaction_type": "ach", "destination_country": "US"}
+    )
     assert "DISABLED_FLAG" not in result.extra_flags
 
 
 def test_evaluate_multiple_matches(tmp_path):
     path = _write_rules(tmp_path, _SIMPLE_YAML)
     engine = RuleEngine.load(path)
-    result = engine.evaluate({"amount": 8000, "transaction_type": "wire", "destination_country": "MX"})
+    result = engine.evaluate(
+        {"amount": 8000, "transaction_type": "wire", "destination_country": "MX"}
+    )
     assert "HIGH_WIRE" in result.extra_flags
     assert "CROSS_BORDER" in result.extra_flags
     assert result.added_risk == 60
@@ -91,7 +101,9 @@ def test_evaluate_multiple_matches(tmp_path):
 def test_matched_rules_list(tmp_path):
     path = _write_rules(tmp_path, _SIMPLE_YAML)
     engine = RuleEngine.load(path)
-    result = engine.evaluate({"amount": 8000, "transaction_type": "wire", "destination_country": "US"})
+    result = engine.evaluate(
+        {"amount": 8000, "transaction_type": "wire", "destination_country": "US"}
+    )
     assert len(result.matched_rules) == 1
     assert result.matched_rules[0].name == "high_wire"
 
@@ -180,11 +192,15 @@ def test_rule_engine_emits_event(tmp_path):
     engine = RuleEngine.load(path)
     events = []
     from complychain.events import EventType, default_bus
+
     def handler(e):
         return events.append(e)
+
     default_bus.subscribe(EventType.RULE_TRIGGERED, handler)
     try:
-        engine.evaluate({"amount": 8000, "transaction_type": "wire", "destination_country": "US"})
+        engine.evaluate(
+            {"amount": 8000, "transaction_type": "wire", "destination_country": "US"}
+        )
         assert any(e.event_type == EventType.RULE_TRIGGERED for e in events)
     finally:
         default_bus.unsubscribe(EventType.RULE_TRIGGERED, handler)

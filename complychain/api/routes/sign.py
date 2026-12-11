@@ -1,4 +1,5 @@
 """File signing and signature verification endpoints."""
+
 from typing import Optional
 
 try:
@@ -13,14 +14,16 @@ try:
         from pathlib import Path
 
         from ...crypto_engine import DEFAULT_KEY_DIR
+
         return Path(os.environ.get("COMPLYCHAIN_KEY_DIR", str(DEFAULT_KEY_DIR)))
 
     def _resolve_signing_key(algorithm: str):
         """Load the institutional key for `algorithm`, generating it if it doesn't exist yet."""
         from ...crypto_engine import QuantumSafeSigner
+
         signer = QuantumSafeSigner(algorithm=algorithm.upper())
         key_dir = _key_dir()
-        algo_slug = signer.algorithm.lower().replace('-', '_').replace('+', 'plus')
+        algo_slug = signer.algorithm.lower().replace("-", "_").replace("+", "plus")
         priv_path = key_dir / f"private_key_{algo_slug}.pem"
         pub_path = key_dir / f"public_key_{algo_slug}.pem"
 
@@ -45,12 +48,15 @@ try:
 
     def _signer_for_public_key_pem(pem_bytes: bytes):
         from ...crypto_engine import QuantumSafeSigner
+
         text = pem_bytes.decode("utf-8", errors="ignore").strip()
         first_line = text.splitlines()[0] if text else ""
         if first_line == "-----BEGIN PUBLIC KEY-----":
             return QuantumSafeSigner(algorithm="RSA-4096")
-        if first_line.startswith("-----BEGIN ") and first_line.endswith(" PUBLIC KEY-----"):
-            algo = first_line[len("-----BEGIN "):-len(" PUBLIC KEY-----")]
+        if first_line.startswith("-----BEGIN ") and first_line.endswith(
+            " PUBLIC KEY-----"
+        ):
+            algo = first_line[len("-----BEGIN ") : -len(" PUBLIC KEY-----")]
             return QuantumSafeSigner(algorithm=algo)
         raise ValueError("Unrecognized public key PEM format")
 
@@ -63,15 +69,20 @@ try:
         try:
             signer = _resolve_signing_key(algorithm)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Could not resolve signing key: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"Could not resolve signing key: {exc}"
+            ) from exc
         try:
             signature = signer.sign(data)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Signing failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"Signing failed: {exc}"
+            ) from exc
         # The body is raw signature bytes, so the algorithm actually used is
         # reported in headers — otherwise a caller asking for a post-quantum
         # signature has no way to learn it received an RSA one.
         from ...crypto_engine import QuantumSafeSigner as _QSS
+
         info = _QSS.describe_algorithm(algorithm)
         return Response(
             content=signature,
@@ -80,7 +91,9 @@ try:
                 "Content-Disposition": f'attachment; filename="{file.filename}.sig"',
                 "X-ComplyChain-Algorithm": signer.algorithm,
                 "X-ComplyChain-Algorithm-Requested": str(algorithm),
-                "X-ComplyChain-Algorithm-Fallback": "true" if info["fallback_active"] else "false",
+                "X-ComplyChain-Algorithm-Fallback": (
+                    "true" if info["fallback_active"] else "false"
+                ),
             },
         )
 
@@ -107,7 +120,9 @@ try:
             signer = _signer_for_public_key_pem(pub_key_bytes)
             is_valid = signer.verify(data, sig_data, pub_key_bytes)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Verification failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"Verification failed: {exc}"
+            ) from exc
 
         return {"valid": is_valid, "algorithm": signer.algorithm}
 

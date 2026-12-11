@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 app = typer.Typer(
     name="complychain",
     help="Enterprise-grade GLBA compliance toolkit with quantum-safe cryptography",
-    add_completion=False
+    add_completion=False,
 )
 
 # Rich console for better output
@@ -47,10 +47,18 @@ def setup_cli_logging(log_level: str) -> None:
 
 @app.callback()
 def main(
-    verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable verbose output"),
-    dry_run: bool = typer.Option(False, "--dry-run", help="Perform dry run without making changes"),
-    log_level: str = typer.Option("INFO", "--log-level", help="Set log level (DEBUG/INFO/WARNING/ERROR)"),
-    config_file: Optional[Path] = typer.Option(None, "--config", help="Path to configuration file")
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Enable verbose output"
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Perform dry run without making changes"
+    ),
+    log_level: str = typer.Option(
+        "INFO", "--log-level", help="Set log level (DEBUG/INFO/WARNING/ERROR)"
+    ),
+    config_file: Optional[Path] = typer.Option(
+        None, "--config", help="Path to configuration file"
+    ),
 ):
     """ComplyChain - GLBA Compliance Toolkit."""
     setup_cli_logging(log_level)
@@ -75,14 +83,16 @@ def main(
 @app.command()
 def scan(
     file: Path = typer.Argument(..., help="Transaction file to scan"),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output file for results")
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Output file for results"
+    ),
 ):
     """Scan a transaction for threats and compliance."""
     try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
-            console=console
+            console=console,
         ) as progress:
             task = progress.add_task("Scanning transaction...", total=None)
 
@@ -100,7 +110,7 @@ def scan(
 
         # Display results
         if output:
-            with open(output, 'w') as f:
+            with open(output, "w") as f:
                 json.dump(result, f, indent=2)
             console.print(f"[green]Results saved to {output}[/green]")
         else:
@@ -118,8 +128,9 @@ def _resolve_keys(signer: QuantumSafeSigner, key_dir: Path = None) -> Path:
     Returns the key directory used.
     """
     from .crypto_engine import DEFAULT_KEY_DIR
+
     keys_dir = Path(key_dir) if key_dir else DEFAULT_KEY_DIR
-    algo_slug = signer.algorithm.lower().replace('-', '_').replace('+', 'plus')
+    algo_slug = signer.algorithm.lower().replace("-", "_").replace("+", "plus")
     priv_path = keys_dir / f"private_key_{algo_slug}.pem"
     pub_path = keys_dir / f"public_key_{algo_slug}.pem"
 
@@ -128,7 +139,9 @@ def _resolve_keys(signer: QuantumSafeSigner, key_dir: Path = None) -> Path:
         signer.import_public_key_pem(pub_path.read_text())
         console.print(f"[blue]Using existing keys from {keys_dir}[/blue]")
     else:
-        console.print(f"[yellow]No keys found — generating new {signer.algorithm} key pair...[/yellow]")
+        console.print(
+            f"[yellow]No keys found — generating new {signer.algorithm} key pair...[/yellow]"
+        )
         signer.generate_keys()
         keys_dir.mkdir(parents=True, exist_ok=True)
         priv_path.write_text(signer.export_private_key_pem())
@@ -145,28 +158,38 @@ def _resolve_keys(signer: QuantumSafeSigner, key_dir: Path = None) -> Path:
 @app.command()
 def sign(
     file: Path = typer.Argument(..., help="File to sign"),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output signature file"),
-    key_dir: Optional[Path] = typer.Option(None, "--key-dir", help="Key directory (default: ~/.complychain/keys/)"),
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Output signature file"
+    ),
+    key_dir: Optional[Path] = typer.Option(
+        None, "--key-dir", help="Key directory (default: ~/.complychain/keys/)"
+    ),
 ):
     """Sign a file with quantum-safe cryptography (GLBA §314.4(c)(3))."""
     try:
-        with open(file, 'rb') as f:
+        with open(file, "rb") as f:
             data = f.read()
 
         signer = QuantumSafeSigner()
         _resolve_keys(signer, key_dir)
 
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
             task = progress.add_task(f"Signing with {signer.algorithm}...", total=None)
             signature = signer.sign(data)
             progress.update(task, completed=True)
 
         if output:
-            with open(output, 'wb') as f:
+            with open(output, "wb") as f:
                 f.write(signature)
             console.print(f"[green]Signature saved to {output}[/green]")
         else:
-            console.print(f"[green]Signature generated: {len(signature)} bytes ({signer.algorithm})[/green]")
+            console.print(
+                f"[green]Signature generated: {len(signature)} bytes ({signer.algorithm})[/green]"
+            )
 
     except Exception as e:
         console.print(f"[red]Signing failed: {e}[/red]")
@@ -177,22 +200,24 @@ def sign(
 def verify(
     file: Path = typer.Argument(..., help="File to verify"),
     signature: Path = typer.Argument(..., help="Signature file"),
-    public_key: Optional[Path] = typer.Option(None, "--public-key", help="Public key file")
+    public_key: Optional[Path] = typer.Option(
+        None, "--public-key", help="Public key file"
+    ),
 ):
     """Verify a file signature."""
     try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
-            console=console
+            console=console,
         ) as progress:
             task = progress.add_task("Verifying signature...", total=None)
 
             # Load files
-            with open(file, 'rb') as f:
+            with open(file, "rb") as f:
                 data = f.read()
 
-            with open(signature, 'rb') as f:
+            with open(signature, "rb") as f:
                 sig_data = f.read()
 
             # Initialize quantum-safe signer
@@ -200,7 +225,7 @@ def verify(
 
             # Verify signature
             if public_key:
-                with open(public_key, 'rb') as f:
+                with open(public_key, "rb") as f:
                     pub_key = f.read()
                 is_valid = signer.verify(data, sig_data, pub_key)
             else:
@@ -222,14 +247,14 @@ def verify(
 @app.command()
 def report(
     report_type: str = typer.Argument(..., help="Report type (daily/monthly/incident)"),
-    output: Path = typer.Option(..., "--output", "-o", help="Output PDF file")
+    output: Path = typer.Option(..., "--output", "-o", help="Output PDF file"),
 ):
     """Generate compliance reports."""
     try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
-            console=console
+            console=console,
         ) as progress:
             task = progress.add_task("Generating report...", total=None)
 
@@ -242,7 +267,7 @@ def report(
             progress.update(task, completed=True)
 
         # Write PDF to output file
-        with open(output, 'wb') as f:
+        with open(output, "wb") as f:
             f.write(pdf_bytes)
         console.print(f"[green]Report generated: {output}[/green]")
 
@@ -254,7 +279,7 @@ def report(
 @app.command()
 def audit(
     action: str = typer.Argument(..., help="Audit action (verify/status)"),
-    audit_file: Optional[Path] = typer.Option(None, "--file", help="Audit log file")
+    audit_file: Optional[Path] = typer.Option(None, "--file", help="Audit log file"),
 ):
     """Audit log operations."""
     # Was a stub printing "not available in this release" while the REST API had
@@ -263,10 +288,14 @@ def audit(
     from .verification import AuditChainVerifier
 
     if action not in ("verify", "status"):
-        console.print(f"[red]Unknown audit action '{action}'. Use verify or status.[/red]")
+        console.print(
+            f"[red]Unknown audit action '{action}'. Use verify or status.[/red]"
+        )
         sys.exit(1)
 
-    result = AuditChainVerifier(audit_dir=audit_file.parent if audit_file else None).verify()
+    result = AuditChainVerifier(
+        audit_dir=audit_file.parent if audit_file else None
+    ).verify()
     data = result.to_dict()
     console.print_json(data=data)
     if action == "verify" and not data.get("ok"):
@@ -277,15 +306,19 @@ def audit(
 @app.command()
 def train_model(
     input_file: Path = typer.Argument(..., help="Training data file"),
-    validation_file: Optional[Path] = typer.Option(None, "--validation", help="Validation data file"),
-    model_path: Optional[Path] = typer.Option(None, "--model-path", help="Model output path")
+    validation_file: Optional[Path] = typer.Option(
+        None, "--validation", help="Validation data file"
+    ),
+    model_path: Optional[Path] = typer.Option(
+        None, "--model-path", help="Model output path"
+    ),
 ):
     """Train ML model for threat detection."""
     try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
-            console=console
+            console=console,
         ) as progress:
             task = progress.add_task("Training ML model...", total=None)
 
@@ -312,7 +345,9 @@ def train_model(
         table.add_column("Value", style="magenta")
 
         for key, value in metrics.items():
-            table.add_row(key, f"{value:.4f}" if isinstance(value, float) else str(value))
+            table.add_row(
+                key, f"{value:.4f}" if isinstance(value, float) else str(value)
+            )
 
         console.print(table)
         console.print("[green]✓ Model training completed[/green]")
@@ -325,7 +360,9 @@ def train_model(
 @app.command()
 def compliance(
     action: str = typer.Argument(..., help="Compliance action (show/check)"),
-    config_file: Optional[Path] = typer.Option(None, "--config", help="Configuration file")
+    config_file: Optional[Path] = typer.Option(
+        None, "--config", help="Configuration file"
+    ),
 ):
     """Compliance operations (partial support)."""
     if action == "show":
@@ -336,19 +373,19 @@ def compliance(
         table.add_column("Status", style="magenta")
         table.add_column("Implementation", style="green")
         glba_sections = [
-            ("§314.4(b)",    "Risk Assessment",                   "glba_engine"),
-            ("§314.4(c)(1)", "Access Controls",                   "threat_scanner"),
-            ("§314.4(c)(2)", "Data Inventory",                    "—"),
-            ("§314.4(c)(3)", "Data Encryption (FIPS 204)",        "crypto_engine"),
-            ("§314.4(c)(4)", "Secure Development Practices",      "pyproject.toml"),
-            ("§314.4(c)(5)", "Multi-Factor Authentication",       "—"),
-            ("§314.4(c)(6)", "Data Disposal",                     "—"),
-            ("§314.4(c)(7)", "Change Management",                 "—"),
-            ("§314.4(c)(8)", "Audit Trails & Activity Monitoring","audit_system"),
-            ("§314.4(d)",    "Testing and Monitoring",            "ml_engine"),
-            ("§314.4(e)",    "Employee Training",                 "—"),
-            ("§314.4(f)",    "Vendor Management",                 "—"),
-            ("§314.4(h)",    "Incident Response Plan",            "audit_system"),
+            ("§314.4(b)", "Risk Assessment", "glba_engine"),
+            ("§314.4(c)(1)", "Access Controls", "threat_scanner"),
+            ("§314.4(c)(2)", "Data Inventory", "—"),
+            ("§314.4(c)(3)", "Data Encryption (FIPS 204)", "crypto_engine"),
+            ("§314.4(c)(4)", "Secure Development Practices", "pyproject.toml"),
+            ("§314.4(c)(5)", "Multi-Factor Authentication", "—"),
+            ("§314.4(c)(6)", "Data Disposal", "—"),
+            ("§314.4(c)(7)", "Change Management", "—"),
+            ("§314.4(c)(8)", "Audit Trails & Activity Monitoring", "audit_system"),
+            ("§314.4(d)", "Testing and Monitoring", "ml_engine"),
+            ("§314.4(e)", "Employee Training", "—"),
+            ("§314.4(f)", "Vendor Management", "—"),
+            ("§314.4(h)", "Incident Response Plan", "audit_system"),
         ]
         for section, _description, module in glba_sections:
             status = "✓" if config.get(f"compliance.{section}", False) else "⚠"
@@ -361,7 +398,9 @@ def compliance(
         from .compliance.glba_engine import GLBAEngine
 
         if action != "check":
-            console.print(f"[red]Unknown compliance action '{action}'. Use show or check.[/red]")
+            console.print(
+                f"[red]Unknown compliance action '{action}'. Use show or check.[/red]"
+            )
             sys.exit(1)
 
         report = GLBAEngine("ComplyChain Institution").assess_compliance()
@@ -386,30 +425,44 @@ def compliance(
 
 @app.command()
 def quantum_sign(
-    file: Path = typer.Argument(..., help="File to sign with quantum-safe cryptography"),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output signature file"),
-    algorithm: str = typer.Option("dilithium3", "--algorithm", "-a", help="Quantum algorithm (dilithium3/rsa)"),
-    key_dir: Optional[Path] = typer.Option(None, "--key-dir", help="Key directory (default: ~/.complychain/keys/)"),
+    file: Path = typer.Argument(
+        ..., help="File to sign with quantum-safe cryptography"
+    ),
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Output signature file"
+    ),
+    algorithm: str = typer.Option(
+        "dilithium3", "--algorithm", "-a", help="Quantum algorithm (dilithium3/rsa)"
+    ),
+    key_dir: Optional[Path] = typer.Option(
+        None, "--key-dir", help="Key directory (default: ~/.complychain/keys/)"
+    ),
 ):
     """Sign a file with FIPS 204 / ML-DSA (Dilithium3) or RSA-4096 fallback (GLBA §314.4(c)(3))."""
     try:
-        with open(file, 'rb') as f:
+        with open(file, "rb") as f:
             data = f.read()
 
         signer = QuantumSafeSigner(algorithm=algorithm.upper())
         _resolve_keys(signer, key_dir)
 
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
             task = progress.add_task(f"Signing with {signer.algorithm}...", total=None)
             signature = signer.sign(data)
             progress.update(task, completed=True)
 
         if output:
-            with open(output, 'wb') as f:
+            with open(output, "wb") as f:
                 f.write(signature)
             console.print(f"[green]Quantum-safe signature saved to {output}[/green]")
         else:
-            console.print(f"[green]Quantum-safe signature generated: {len(signature)} bytes ({signer.algorithm})[/green]")
+            console.print(
+                f"[green]Quantum-safe signature generated: {len(signature)} bytes ({signer.algorithm})[/green]"
+            )
 
     except Exception as e:
         console.print(f"[red]Quantum signing failed: {e}[/red]")
@@ -420,22 +473,24 @@ def quantum_sign(
 def quantum_verify(
     file: Path = typer.Argument(..., help="File to verify"),
     signature: Path = typer.Argument(..., help="Signature file"),
-    public_key: Optional[Path] = typer.Option(None, "--public-key", help="Public key file")
+    public_key: Optional[Path] = typer.Option(
+        None, "--public-key", help="Public key file"
+    ),
 ):
     """Verify a file signature with quantum-safe cryptography."""
     try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
-            console=console
+            console=console,
         ) as progress:
             task = progress.add_task("Verifying quantum-safe signature...", total=None)
 
             # Load files
-            with open(file, 'rb') as f:
+            with open(file, "rb") as f:
                 data = f.read()
 
-            with open(signature, 'rb') as f:
+            with open(signature, "rb") as f:
                 sig_data = f.read()
 
             # Initialize quantum-safe signer
@@ -443,7 +498,7 @@ def quantum_verify(
 
             # Verify signature
             if public_key:
-                with open(public_key, 'rb') as f:
+                with open(public_key, "rb") as f:
                     pub_key = f.read()
                 is_valid = signer.verify(data, sig_data, pub_key)
             else:
@@ -455,7 +510,9 @@ def quantum_verify(
             console.print("[green]✓ Quantum-safe signature is valid[/green]")
         else:
             console.print("[red]✗ Quantum-safe signature is invalid[/red]")
-            console.print("[yellow]Note: If using fallback RSA, ensure you're using the correct public key[/yellow]")
+            console.print(
+                "[yellow]Note: If using fallback RSA, ensure you're using the correct public key[/yellow]"
+            )
             sys.exit(1)
 
     except Exception as e:
@@ -466,9 +523,18 @@ def quantum_verify(
 @app.command()
 def quantum_keys(
     action: str = typer.Argument(..., help="Key action (generate/export/import)"),
-    algorithm: str = typer.Option("dilithium3", "--algorithm", "-a", help="Quantum algorithm (dilithium3/falcon/sphincs+/rsa)"),
-    output_dir: Optional[Path] = typer.Option(None, "--output-dir", "-o", help="Output directory for keys"),
-    key_file: Optional[Path] = typer.Option(None, "--key-file", "-k", help="Key file for import/export")
+    algorithm: str = typer.Option(
+        "dilithium3",
+        "--algorithm",
+        "-a",
+        help="Quantum algorithm (dilithium3/falcon/sphincs+/rsa)",
+    ),
+    output_dir: Optional[Path] = typer.Option(
+        None, "--output-dir", "-o", help="Output directory for keys"
+    ),
+    key_file: Optional[Path] = typer.Option(
+        None, "--key-file", "-k", help="Key file for import/export"
+    ),
 ):
     """Manage quantum-safe cryptographic keys."""
     try:
@@ -478,7 +544,7 @@ def quantum_keys(
             with Progress(
                 SpinnerColumn(),
                 TextColumn("[progress.description]{task.description}"),
-                console=console
+                console=console,
             ) as progress:
                 task = progress.add_task(f"Generating {algorithm} keys...", total=None)
 
@@ -493,12 +559,14 @@ def quantum_keys(
                 private_path = output_dir / f"private_key_{algorithm}.pem"
                 public_path = output_dir / f"public_key_{algorithm}.pem"
 
-                with open(private_path, 'wb') as f:
+                with open(private_path, "wb") as f:
                     f.write(private_key)
-                with open(public_path, 'wb') as f:
+                with open(public_path, "wb") as f:
                     f.write(public_key)
 
-                console.print(f"[green]Keys generated and saved to {output_dir}[/green]")
+                console.print(
+                    f"[green]Keys generated and saved to {output_dir}[/green]"
+                )
                 console.print(f"Private key: {private_path}")
                 console.print(f"Public key: {public_path}")
             else:
@@ -511,7 +579,7 @@ def quantum_keys(
                 console.print("[red]Key file required for export[/red]")
                 sys.exit(1)
 
-            with open(key_file, 'rb') as f:
+            with open(key_file, "rb") as f:
                 key_data = f.read()
 
             # Export in PEM format
@@ -520,7 +588,7 @@ def quantum_keys(
             if output_dir:
                 output_dir.mkdir(parents=True, exist_ok=True)
                 export_path = output_dir / f"exported_key_{algorithm}.pem"
-                with open(export_path, 'wb') as f:
+                with open(export_path, "wb") as f:
                     f.write(pem_data.encode())
                 console.print(f"[green]Key exported to {export_path}[/green]")
             else:
@@ -532,7 +600,7 @@ def quantum_keys(
                 console.print("[red]Key file required for import[/red]")
                 sys.exit(1)
 
-            with open(key_file, 'rb') as f:
+            with open(key_file, "rb") as f:
                 key_data = f.read()
 
             # Import key
@@ -550,17 +618,23 @@ def quantum_keys(
 
 @app.command()
 def benchmark(
-    samples: int = typer.Option(100, "--samples", "-s", help="Number of samples to test"),
-    algorithm: str = typer.Option("dilithium3", "--algorithm", "-a", help="Algorithm to benchmark")
+    samples: int = typer.Option(
+        100, "--samples", "-s", help="Number of samples to test"
+    ),
+    algorithm: str = typer.Option(
+        "dilithium3", "--algorithm", "-a", help="Algorithm to benchmark"
+    ),
 ):
     """Run performance benchmarks for quantum-safe cryptography."""
     try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
-            console=console
+            console=console,
         ) as progress:
-            task = progress.add_task(f"Running {algorithm} benchmarks...", total=samples)
+            task = progress.add_task(
+                f"Running {algorithm} benchmarks...", total=samples
+            )
 
             signer = QuantumSafeSigner(algorithm=algorithm.upper())
 
@@ -595,7 +669,9 @@ def benchmark(
         table.add_column("Average Time (ms)", style="magenta")
         table.add_column("Samples", style="green")
 
-        table.add_row("Key Generation", f"{avg_key_gen*1000:.2f}", str(len(key_gen_times)))
+        table.add_row(
+            "Key Generation", f"{avg_key_gen*1000:.2f}", str(len(key_gen_times))
+        )
         table.add_row("Signing", f"{avg_sign*1000:.2f}", str(len(sign_times)))
 
         console.print(table)
@@ -611,7 +687,6 @@ def sanctions_status():
     """Show OFAC/FinCEN sanctions data verification status and live source connectivity."""
     import os
 
-
     scanner = GLBAScanner()
     fincen_key = os.environ.get("COMPLYCHAIN_FINCEN_API_KEY")
 
@@ -619,7 +694,9 @@ def sanctions_status():
     table.add_column("Source", style="cyan")
     table.add_column("Status", style="magenta")
 
-    status_str = scanner._sanctions_status.value if scanner._sanctions_status else "UNKNOWN"
+    status_str = (
+        scanner._sanctions_status.value if scanner._sanctions_status else "UNKNOWN"
+    )
     table.add_row("Sanctions cache", status_str)
     table.add_row("OFAC SDN List", "configured (live on next load)")
     table.add_row("UNSC Consolidated List", "configured (live on next load)")
@@ -638,7 +715,9 @@ def sanctions_status():
             "[yellow]  Export it before running: export COMPLYCHAIN_FINCEN_API_KEY=<your_key>[/yellow]"
         )
     else:
-        console.print("[green]✓ FinCEN API key is set — live BSA data will be fetched.[/green]")
+        console.print(
+            "[green]✓ FinCEN API key is set — live BSA data will be fetched.[/green]"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -661,6 +740,7 @@ def _build_profile(
     eu_nexus: bool,
 ) -> "InstitutionProfile":
     from .regulations.base import InstitutionProfile
+
     return InstitutionProfile(
         name=profile_name,
         jurisdiction=jurisdiction,
@@ -675,14 +755,20 @@ def regulations_list(
     profile_name: str = typer.Option("My Institution", "--profile-name", "-n"),
     jurisdiction: str = typer.Option("US", "--jurisdiction", "-j"),
     entity_type: str = typer.Option("fintech", "--entity-type", "-e"),
-    processes_cards: bool = typer.Option(False, "--processes-cards/--no-processes-cards"),
+    processes_cards: bool = typer.Option(
+        False, "--processes-cards/--no-processes-cards"
+    ),
     eu_nexus: bool = typer.Option(False, "--eu-nexus/--no-eu-nexus"),
-    show_all: bool = typer.Option(False, "--all", help="Show all regulations, not just applicable ones"),
+    show_all: bool = typer.Option(
+        False, "--all", help="Show all regulations, not just applicable ones"
+    ),
 ) -> None:
     """List available compliance regulations and their applicability."""
     from .regulations.registry import default_registry
 
-    profile = _build_profile(profile_name, jurisdiction, entity_type, processes_cards, eu_nexus)
+    profile = _build_profile(
+        profile_name, jurisdiction, entity_type, processes_cards, eu_nexus
+    )
     all_regs = default_registry.list_all()
 
     table = Table(title=f"Available Regulations — {profile_name} ({jurisdiction})")
@@ -713,22 +799,32 @@ def regulations_assess(
     profile_name: str = typer.Option("My Institution", "--profile-name", "-n"),
     jurisdiction: str = typer.Option("US", "--jurisdiction", "-j"),
     entity_type: str = typer.Option("fintech", "--entity-type", "-e"),
-    processes_cards: bool = typer.Option(False, "--processes-cards/--no-processes-cards"),
+    processes_cards: bool = typer.Option(
+        False, "--processes-cards/--no-processes-cards"
+    ),
     eu_nexus: bool = typer.Option(False, "--eu-nexus/--no-eu-nexus"),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Write JSON report to file"),
-    fmt: str = typer.Option("table", "--format", "-f", help="Output format: table or json"),
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="Write JSON report to file"
+    ),
+    fmt: str = typer.Option(
+        "table", "--format", "-f", help="Output format: table or json"
+    ),
 ) -> None:
     """Run a compliance assessment for one or all applicable regulations."""
     from .regulations.base import ComplianceStatus
     from .regulations.registry import default_registry
 
-    profile = _build_profile(profile_name, jurisdiction, entity_type, processes_cards, eu_nexus)
+    profile = _build_profile(
+        profile_name, jurisdiction, entity_type, processes_cards, eu_nexus
+    )
 
     if regulation_id:
         reg = default_registry.get(regulation_id)
         if reg is None:
             console.print(f"[red]Unknown regulation: '{regulation_id}'[/red]")
-            console.print(f"Available: {', '.join(r.regulation_id for r in default_registry.list_all())}")
+            console.print(
+                f"Available: {', '.join(r.regulation_id for r in default_registry.list_all())}"
+            )
             sys.exit(1)
         reports = {regulation_id: reg.assess(profile)}
     else:
@@ -748,10 +844,10 @@ def regulations_assess(
         return
 
     _status_colour = {
-        ComplianceStatus.COMPLIANT:     "green",
-        ComplianceStatus.PARTIAL:       "yellow",
+        ComplianceStatus.COMPLIANT: "green",
+        ComplianceStatus.PARTIAL: "yellow",
         ComplianceStatus.NON_COMPLIANT: "red",
-        ComplianceStatus.PENDING:       "dim",
+        ComplianceStatus.PENDING: "dim",
         ComplianceStatus.NOT_APPLICABLE: "dim",
     }
 
@@ -799,27 +895,43 @@ def regulations_assess(
         for rid, report in reports.items():
             store.save(report, run_id=run_id)
             prev = store.previous(rid)
-            default_bus.emit(Event(_ET.ASSESSMENT_COMPLETED, {
-                "regulation": rid,
-                "risk_score": report.risk_score,
-                "status": report.overall_status.value,
-            }))
+            default_bus.emit(
+                Event(
+                    _ET.ASSESSMENT_COMPLETED,
+                    {
+                        "regulation": rid,
+                        "risk_score": report.risk_score,
+                        "status": report.overall_status.value,
+                    },
+                )
+            )
             if prev and prev.overall_status != report.overall_status.value:
-                default_bus.emit(Event(_ET.COMPLIANCE_STATUS_CHANGED, {
-                    "regulation": rid,
-                    "old_status": prev.overall_status,
-                    "status": report.overall_status.value,
-                }))
+                default_bus.emit(
+                    Event(
+                        _ET.COMPLIANCE_STATUS_CHANGED,
+                        {
+                            "regulation": rid,
+                            "old_status": prev.overall_status,
+                            "status": report.overall_status.value,
+                        },
+                    )
+                )
     except Exception:
         pass
 
 
 @regulations_app.command("history")
 def regulations_history(
-    regulation: Optional[str] = typer.Option(None, "--regulation", "-r",
-                                              help="Filter by regulation ID (glba, pci_dss, dora, soc2)"),
+    regulation: Optional[str] = typer.Option(
+        None,
+        "--regulation",
+        "-r",
+        help="Filter by regulation ID (glba, pci_dss, dora, soc2)",
+    ),
     days: int = typer.Option(30, "--days", "-d", help="Look-back window in days"),
-    fmt: str = typer.Option("table", "--format", "-f", help="Output format: table or json"),
+    fmt: str = typer.Option(
+        "table", "--format", "-f", help="Output format: table or json"
+    ),
 ) -> None:
     """Show assessment history from the local store."""
     from .persistence import AssessmentStore
@@ -828,16 +940,27 @@ def regulations_history(
     records = store.query(regulation_id=regulation, days=days)
 
     if not records:
-        console.print("[yellow]No assessment history found for the given filter.[/yellow]")
+        console.print(
+            "[yellow]No assessment history found for the given filter.[/yellow]"
+        )
         return
 
     if fmt == "json":
-        print(__import__("json").dumps(
-            [{"run_id": r.run_id, "regulation_id": r.regulation_id,
-              "assessed_at": r.assessed_at, "overall_status": r.overall_status,
-              "risk_score": r.risk_score} for r in records],
-            indent=2,
-        ))
+        print(
+            __import__("json").dumps(
+                [
+                    {
+                        "run_id": r.run_id,
+                        "regulation_id": r.regulation_id,
+                        "assessed_at": r.assessed_at,
+                        "overall_status": r.overall_status,
+                        "risk_score": r.risk_score,
+                    }
+                    for r in records
+                ],
+                indent=2,
+            )
+        )
         return
 
     table = Table(title=f"Assessment History (last {days} days)")
@@ -846,8 +969,13 @@ def regulations_history(
     table.add_column("Status", style="magenta")
     table.add_column("Risk Score", justify="right")
 
-    _colours = {"COMPLIANT": "green", "PARTIAL": "yellow",
-                "NON_COMPLIANT": "red", "PENDING": "dim", "NOT_APPLICABLE": "dim"}
+    _colours = {
+        "COMPLIANT": "green",
+        "PARTIAL": "yellow",
+        "NON_COMPLIANT": "red",
+        "PENDING": "dim",
+        "NOT_APPLICABLE": "dim",
+    }
     for rec in records:
         c = _colours.get(rec.overall_status, "white")
         table.add_row(
@@ -861,9 +989,12 @@ def regulations_history(
 
 @regulations_app.command("diff")
 def regulations_diff(
-    regulation: str = typer.Option(..., "--regulation", "-r",
-                                   help="Regulation ID to diff (e.g. glba)"),
-    fmt: str = typer.Option("table", "--format", "-f", help="Output format: table or json"),
+    regulation: str = typer.Option(
+        ..., "--regulation", "-r", help="Regulation ID to diff (e.g. glba)"
+    ),
+    fmt: str = typer.Option(
+        "table", "--format", "-f", help="Output format: table or json"
+    ),
 ) -> None:
     """Show what changed between the last two assessments for a regulation."""
     from .persistence import AssessmentStore
@@ -878,18 +1009,27 @@ def regulations_diff(
         return
 
     if fmt == "json":
-        print(__import__("json").dumps({
-            "regulation_id": diff.regulation_id,
-            "old_assessed_at": diff.old_assessed_at,
-            "new_assessed_at": diff.new_assessed_at,
-            "risk_delta": diff.risk_delta,
-            "status_changed": diff.status_changed,
-            "controls": [
-                {"control_id": c.control_id, "old_status": c.old_status,
-                 "new_status": c.new_status, "changed": c.changed}
-                for c in diff.control_diffs
-            ],
-        }, indent=2))
+        print(
+            __import__("json").dumps(
+                {
+                    "regulation_id": diff.regulation_id,
+                    "old_assessed_at": diff.old_assessed_at,
+                    "new_assessed_at": diff.new_assessed_at,
+                    "risk_delta": diff.risk_delta,
+                    "status_changed": diff.status_changed,
+                    "controls": [
+                        {
+                            "control_id": c.control_id,
+                            "old_status": c.old_status,
+                            "new_status": c.new_status,
+                            "changed": c.changed,
+                        }
+                        for c in diff.control_diffs
+                    ],
+                },
+                indent=2,
+            )
+        )
         return
 
     delta_colour = "red" if diff.risk_delta > 0 else "green"
@@ -906,8 +1046,12 @@ def regulations_diff(
         table.add_column("Old Status", style="dim")
         table.add_column("New Status")
         table.add_column("Changed")
-        _colours = {"COMPLIANT": "green", "PARTIAL": "yellow",
-                    "NON_COMPLIANT": "red", "PENDING": "dim"}
+        _colours = {
+            "COMPLIANT": "green",
+            "PARTIAL": "yellow",
+            "NON_COMPLIANT": "red",
+            "PENDING": "dim",
+        }
         for c in diff.control_diffs:
             if not c.changed:
                 continue
@@ -925,12 +1069,21 @@ def regulations_diff(
 # generate-sar
 # ---------------------------------------------------------------------------
 
+
 @app.command("generate-sar")
 def generate_sar(
-    scan_result: Annotated[Path, typer.Option("--scan-result", help="JSON file with scan() output")] = None,
-    transaction: Annotated[Path, typer.Option("--transaction", help="JSON file with original tx_data")] = None,
-    output: Annotated[Path, typer.Option("--output", "-o", help="Output file (.pdf, .xml, or .json)")] = Path("sar_report.pdf"),
-    filing_type: Annotated[str, typer.Option("--filing-type", help="INITIAL, CORRECT, or JOINT")] = "INITIAL",
+    scan_result: Annotated[
+        Path, typer.Option("--scan-result", help="JSON file with scan() output")
+    ] = None,
+    transaction: Annotated[
+        Path, typer.Option("--transaction", help="JSON file with original tx_data")
+    ] = None,
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Output file (.pdf, .xml, or .json)")
+    ] = Path("sar_report.pdf"),
+    filing_type: Annotated[
+        str, typer.Option("--filing-type", help="INITIAL, CORRECT, or JOINT")
+    ] = "INITIAL",
 ):
     """Generate a Suspicious Activity Report (SAR) from a scan result."""
     import json as _json
@@ -942,7 +1095,11 @@ def generate_sar(
         raise typer.Exit(1)
 
     scan_data = _json.loads(scan_result.read_text())
-    tx_data: dict = _json.loads(transaction.read_text()) if transaction and transaction.exists() else {}
+    tx_data: dict = (
+        _json.loads(transaction.read_text())
+        if transaction and transaction.exists()
+        else {}
+    )
 
     sar = SARGenerator().generate(scan_data, tx_data, filing_type)
 
@@ -955,6 +1112,7 @@ def generate_sar(
         console.print(f"[green]SAR XML written to {output}[/green]")
     else:
         import json as _json2
+
         output.write_text(_json2.dumps(sar.to_dict(), indent=2, default=str))
         console.print(f"[green]SAR JSON written to {output}[/green]")
 
@@ -963,17 +1121,21 @@ def generate_sar(
 # serve
 # ---------------------------------------------------------------------------
 
+
 @app.command("serve")
 def serve(
     host: Annotated[str, typer.Option("--host", help="Bind host")] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port", help="Bind port")] = 8080,
-    reload: Annotated[bool, typer.Option("--reload/--no-reload", help="Auto-reload")] = False,
+    reload: Annotated[
+        bool, typer.Option("--reload/--no-reload", help="Auto-reload")
+    ] = False,
 ):
     """Start the ComplyChain REST API server (requires: pip install 'complychain[api]')."""
     try:
         import uvicorn
 
         from .api import create_app
+
         uvicorn.run(create_app(), host=host, port=port, reload=reload)
     except ImportError as exc:
         console.print(
@@ -996,10 +1158,13 @@ def rules_validate(
 ):
     """Validate a YAML rules file for syntax errors."""
     from .rules import RuleEngine
+
     engine = RuleEngine.load(file)
     errors = engine.validate()
     if not errors:
-        console.print(f"[green]Rules file is valid ({len(engine._rules)} rules).[/green]")
+        console.print(
+            f"[green]Rules file is valid ({len(engine._rules)} rules).[/green]"
+        )
     else:
         console.print(f"[red]{len(errors)} validation error(s):[/red]")
         for err in errors:
@@ -1017,15 +1182,22 @@ app.add_typer(monitor_app, name="monitor")
 
 @monitor_app.command("start")
 def monitor_start(
-    regulation: Annotated[str, typer.Option("--regulation", help="Regulation ID (e.g. glba)")],
-    schedule: Annotated[str, typer.Option("--schedule", help="Cron expression (e.g. '0 8 * * *')")] = "0 8 * * *",
-    name: Annotated[str, typer.Option("--name", help="Institution name")] = "My Institution",
+    regulation: Annotated[
+        str, typer.Option("--regulation", help="Regulation ID (e.g. glba)")
+    ],
+    schedule: Annotated[
+        str, typer.Option("--schedule", help="Cron expression (e.g. '0 8 * * *')")
+    ] = "0 8 * * *",
+    name: Annotated[
+        str, typer.Option("--name", help="Institution name")
+    ] = "My Institution",
     entity_type: Annotated[str, typer.Option("--entity-type")] = "fintech",
 ):
     """Start continuous monitoring for a regulation (requires: pip install 'complychain[monitoring]')."""
     try:
         from .monitoring import MonitoringScheduler
         from .regulations import InstitutionProfile
+
         profile = InstitutionProfile(name=name, entity_type=entity_type)
         sched = MonitoringScheduler()
         job_id = sched.schedule(regulation, schedule, profile)
@@ -1036,6 +1208,7 @@ def monitor_start(
             f"Press Ctrl+C to stop.[/green]"
         )
         import time as _time
+
         try:
             while True:
                 _time.sleep(60)
@@ -1072,14 +1245,25 @@ def monitor_stop(
 # export-evidence
 # ---------------------------------------------------------------------------
 
+
 @app.command("export-evidence")
 def export_evidence(
-    output: Annotated[Path, typer.Option("--output", "-o", help="Output ZIP path")] = None,
-    regulations: Annotated[str, typer.Option("--regulations", help="Comma-separated regulation IDs (default: all)")] = "",
-    sign: Annotated[bool, typer.Option("--sign/--no-sign", help="Sign the manifest")] = True,
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Output ZIP path")
+    ] = None,
+    regulations: Annotated[
+        str,
+        typer.Option(
+            "--regulations", help="Comma-separated regulation IDs (default: all)"
+        ),
+    ] = "",
+    sign: Annotated[
+        bool, typer.Option("--sign/--no-sign", help="Sign the manifest")
+    ] = True,
 ):
     """Export a signed evidence package ZIP for auditor review."""
     from .export.evidence import EvidencePackage
+
     reg_list = [r.strip() for r in regulations.split(",") if r.strip()] or None
     path = EvidencePackage().build(regulations=reg_list, output_path=output, sign=sign)
     console.print(f"[green]Evidence package written to {path}[/green]")
@@ -1098,6 +1282,7 @@ def key_rotation_check():
     """Check whether key rotation is needed."""
     from .key_management import KeyRotationManager
     from .verification import KeyVerifier
+
     mgr = KeyRotationManager()
     result = KeyVerifier().verify()
     age = result.key_age_days
@@ -1117,6 +1302,7 @@ def key_rotation_rotate(
 ):
     """Rotate the cryptographic key pair."""
     from .key_management import KeyRotationManager
+
     mgr = KeyRotationManager()
     result = mgr.rotate(backup_dir=backup_dir, dry_run=dry_run)
     if result.ok:
@@ -1137,6 +1323,7 @@ def key_rotation_history(
 ):
     """List past key rotations."""
     from .key_management import KeyRotationManager
+
     history = KeyRotationManager().rotation_history(backup_dir=backup_dir)
     if not history:
         console.print("[yellow]No rotation history found.[/yellow]")
