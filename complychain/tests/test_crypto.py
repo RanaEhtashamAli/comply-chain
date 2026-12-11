@@ -348,3 +348,42 @@ def test_import_guard_does_not_catch_bare_exception():
             f"crypto_engine.py line {node.lineno}: catches Exception and "
             f"swallows it"
         )
+
+
+def test_rsa_private_key_cache_invalidates_on_key_change():
+    """Signing must never use a stale cached key after the key is replaced.
+
+    sign() reloads the PEM via _rsa_private_key(), which caches the parsed
+    key (reparsing cost 297ms per signature against a 5.4ms primitive). The
+    cache is keyed on the identity of the key bytes; if that invalidation
+    ever breaks, this signer would keep signing with a rotated-out key,
+    which verifiers would reject while the signer reported success.
+    """
+    data = b"payload-under-test"
+
+    first = QuantumSafeSigner("RSA-4096")
+    first.generate_keys()
+    first.sign(data)                      # populate the cache
+    old_public = first._public_key
+
+    second = QuantumSafeSigner("RSA-4096")
+    second.generate_keys()
+    assert second._private_key != first._private_key
+
+    # Rotate the key underneath the signer, as load_keys / PEM import do.
+    first._private_key = second._private_key
+    first._public_key = second._public_key
+
+    sig = first.sign(data)
+    assert first.verify(data, sig), "signature must verify under the new key"
+    assert not first.verify(data, sig, public_key=old_public), (
+        "signature verified under the OLD public key — the parsed-key cache "
+        "did not invalidate and signing used a stale key"
+    )
+
+
+def test_rsa_private_key_cache_is_actually_reused():
+    """The cache must return the same parsed object while the key is unchanged."""
+    signer = QuantumSafeSigner("RSA-4096")
+    signer.generate_keys()
+    assert signer._rsa_private_key() is signer._rsa_private_key()

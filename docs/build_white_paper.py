@@ -49,6 +49,8 @@ S = {
                            textColor=colors.HexColor("#555555"), spaceAfter=2),
     "h2": ParagraphStyle("h2", parent=_ss["Heading2"], fontSize=13.5, leading=17,
                          textColor=ACCENT, spaceBefore=16, spaceAfter=6),
+    "h3": ParagraphStyle("h3", parent=_ss["Heading3"], fontSize=10.8, leading=14,
+                         textColor=ACCENT, spaceBefore=11, spaceAfter=4),
     "body": ParagraphStyle("body", parent=_ss["BodyText"], fontSize=9.8, leading=14.2,
                            alignment=TA_JUSTIFY, spaceAfter=7),
     "bullet": ParagraphStyle("bullet", parent=_ss["BodyText"], fontSize=9.8,
@@ -157,6 +159,10 @@ def build() -> None:
             continue
 
         # Headings
+        if line.startswith("### "):
+            flow.append(Paragraph(inline(line[4:].strip()), S["h3"]))
+            i += 1
+            continue
         if line.startswith("## "):
             flow.append(Paragraph(inline(line[3:].strip()), S["h2"]))
             flow.append(HRFlowable(width="100%", thickness=0.6, color=RULE,
