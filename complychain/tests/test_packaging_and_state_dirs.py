@@ -65,7 +65,13 @@ def _declared_modules() -> set:
     "uvicorn[standard]" and silently truncates the list it is checking.
     """
     import re
-    import tomllib
+
+    # tomllib entered the stdlib in 3.11; this project's floor is 3.9, so fall
+    # back to the tomli backport it was derived from. Declared under [dev].
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python < 3.11
+        import tomli as tomllib
 
     data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
     project = data["project"]

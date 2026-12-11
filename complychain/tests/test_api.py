@@ -781,14 +781,18 @@ def test_unauthenticated_startup_logs_a_warning(monkeypatch, caplog):
     monkeypatch.delenv("COMPLYCHAIN_API_KEY", raising=False)
     with caplog.at_level(_logging.WARNING):
         _create_app()
-    assert any("COMPLYCHAIN_API_KEY" in record.message for record in caplog.records)
+    # getMessage(), not .message: the latter is set by a Formatter and is not
+    # guaranteed to exist on a raw record, which differs across pytest versions.
+    assert any(
+        "COMPLYCHAIN_API_KEY" in record.getMessage() for record in caplog.records
+    )
 
 
 def test_no_warning_when_a_key_is_configured(monkeypatch, caplog):
     monkeypatch.setenv("COMPLYCHAIN_API_KEY", "secretlong")
     with caplog.at_level(_logging.WARNING):
         _create_app()
-    assert not any("COMPLYCHAIN_API_KEY" in r.message for r in caplog.records)
+    assert not any("COMPLYCHAIN_API_KEY" in r.getMessage() for r in caplog.records)
 
 
 def test_auth_disabled_still_serves(monkeypatch):

@@ -105,6 +105,9 @@ monitoring = [
     "apscheduler>=3.10.0",
 ]
 dev = [
+    # tomllib is stdlib only from 3.11; the suite parses pyproject.toml and
+    # this project's floor is 3.9, so the backport is required below that.
+    "tomli>=2.0.0; python_version < '3.11'",
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "pytest-mock>=3.10.0",
