@@ -3,9 +3,10 @@ title: "ComplyChain: Post-Quantum Compliance Tooling for Financial Institutions"
 message: "If you use this software, please cite it as below."
 type: software
 authors:
-  - family-names: "Ali"
-    given-names: "Rana Ehtasham"
+  - family-names: "Rana"
+    given-names: "Ehtasham Ali"
     email: "ranaehtashamali1@gmail.com"
+    orcid: "https://orcid.org/0009-0001-0313-5109"
 repository-code: "https://github.com/RanaEhtashamAli/comply-chain"
 repository-artifact: "https://pypi.org/project/complychain/"
 url: "https://github.com/RanaEhtashamAli/comply-chain"
@@ -31,3 +32,7 @@ keywords:
 license: "Apache-2.0"
 version: "3.2.0"
 date-released: 2026-12-11
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25101489"
+    description: "Concept DOI — always resolves to the latest version"
