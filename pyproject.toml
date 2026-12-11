@@ -45,7 +45,14 @@ classifiers = [
 requires-python = ">=3.9,<4"
 dependencies = [
     "scikit-learn>=1.3.0",
-    "reportlab>=4.0.0",
+    # reportlab 5.1.0 declares requires_python ">=3.9,<4" but its code raises
+    # ImportError("reportlab requires 3.10+") at import. Upstream corrected the
+    # metadata from 5.1.1 on, but 5.1.0 remains on PyPI as the newest release
+    # pip considers installable on 3.9 -- so `pip install complychain` on 3.9
+    # succeeds and then fails on first import. Capped below it for 3.9 only;
+    # 5.0.1 is the newest release that genuinely runs there.
+    "reportlab>=4.0.0,<5.1.0; python_version < '3.10'",
+    "reportlab>=4.0.0; python_version >= '3.10'",
     "click>=8.0.0",
     "cryptography>=41.0.0",
     "joblib>=1.3.0",
