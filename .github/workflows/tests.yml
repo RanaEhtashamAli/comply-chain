@@ -8,13 +8,24 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         # Quoted. An unquoted 3.10 is the float 3.1 and silently installs the
         # wrong interpreter. 3.9 is the floor declared in pyproject.toml.
-        python-version: ['3.9', '3.12']
+        #
+        # The runner is pinned per leg rather than using ubuntu-latest:
+        # ubuntu-latest has rolled to 26.04, which setup-python has no 3.9
+        # build for, so that leg failed with "The version '3.9' ... was not
+        # found for Ubuntu 26.04" before it ran a single test. 22.04 still
+        # provides 3.9. When the 3.9 floor is raised in pyproject.toml, drop
+        # this leg rather than un-pinning it.
+        include:
+          - python-version: '3.9'
+            os: ubuntu-22.04
+          - python-version: '3.12'
+            os: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
