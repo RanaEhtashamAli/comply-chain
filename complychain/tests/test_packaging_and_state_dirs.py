@@ -95,6 +95,12 @@ def _declared_modules() -> set:
 def _runtime_imports() -> dict:
     import sys
 
+    if not hasattr(sys, "stdlib_module_names"):
+        # 3.10+ only. The invariant this guards is a property of the source
+        # tree, not of the interpreter, so the 3.12 leg enforces it for every
+        # leg; approximating the stdlib list by hand would just add a second
+        # thing to keep correct.
+        pytest.skip("sys.stdlib_module_names requires Python 3.10+")
     stdlib = set(sys.stdlib_module_names)
     found: dict = {}
     for path in PACKAGE.rglob("*.py"):

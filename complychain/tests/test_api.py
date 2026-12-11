@@ -777,7 +777,27 @@ def test_keys_match_accepts_the_exact_key():
     assert keys_match("secretlong", "secretlong") is True
 
 
-def test_unauthenticated_startup_logs_a_warning(monkeypatch, caplog):
+@pytest.fixture
+def api_logs_reach_caplog(monkeypatch):
+    """Let caplog see records from the api package.
+
+    config.logging_config.setup_logging() sets propagate = False on the
+    "complychain" logger, and caplog's handler lives on the root logger, so
+    once any test in the session has called setup_logging() every record
+    from complychain.api.app stops short of caplog. Whether that has happened
+    depends on collection order, which differs between interpreter legs --
+    this test passed on 3.12 and failed on 3.9 for exactly that reason.
+    Restoring propagation for the duration makes the test independent of what
+    ran before it.
+    """
+    monkeypatch.setattr(
+        _logging.getLogger("complychain"), "propagate", True, raising=False
+    )
+
+
+def test_unauthenticated_startup_logs_a_warning(
+    monkeypatch, caplog, api_logs_reach_caplog
+):
     monkeypatch.delenv("COMPLYCHAIN_API_KEY", raising=False)
     with caplog.at_level(_logging.WARNING):
         _create_app()
@@ -788,7 +808,9 @@ def test_unauthenticated_startup_logs_a_warning(monkeypatch, caplog):
     )
 
 
-def test_no_warning_when_a_key_is_configured(monkeypatch, caplog):
+def test_no_warning_when_a_key_is_configured(
+    monkeypatch, caplog, api_logs_reach_caplog
+):
     monkeypatch.setenv("COMPLYCHAIN_API_KEY", "secretlong")
     with caplog.at_level(_logging.WARNING):
         _create_app()
