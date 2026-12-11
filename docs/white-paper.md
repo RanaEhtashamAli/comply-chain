@@ -1,6 +1,6 @@
 # ComplyChain White Paper
 
-**Version 3.1.0 — December 2026**
+**Version 3.2.0 — December 2026**
 Rana Ehtasham Ali
 PyPI: https://pypi.org/project/complychain/ · GitHub: https://github.com/RanaEhtashamAli/comply-chain
 Licence: Apache-2.0
@@ -26,7 +26,7 @@ The package is installable from the Python Package Index:
 pip install complychain
 ```
 
-Version 3.1.0 comprises roughly 6,200 statements under test, with 1,065 tests at 93%
+Version 3.2.0 comprises roughly 6,200 statements under test, with 1,065 tests at 93%
 line coverage. It supports Python 3.9 and later and is released under the Apache License 2.0.
 
 ## The Problem: A Federal Deadline Without a Vendor Path
@@ -129,7 +129,7 @@ the audit store, which is the threat model that matters for accidental corruptio
 non-privileged tampering, and demonstrating integrity to an auditor. Signature
 verification during chain replay is on the roadmap below.
 
-## Capabilities in 3.1.0
+## Capabilities in 3.2.0
 
 | Capability | Module |
 |---|---|

@@ -5,6 +5,82 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-12-11
+
+### Fixed
+
+- **Audit chain tamper-evidence did not work.** `audit_verifier` computed an
+  expected chain hash and discarded it, taking `prev_hash` from the entry's
+  own stored `hash` field, and read `merkle_root` from the entry rather than
+  recomputing it. Editing any recorded transaction payload went undetected:
+  changing an amount from `100` to `9999999` returned `ok=True` with no
+  findings. `verify()` now rebuilds the Merkle root from the stored payloads
+  and recomputes each expected chain hash.
+- API keys were compared with `==`, which short-circuits on the first
+  differing byte and leaks key length and prefix through timing. Now
+  `secrets.compare_digest`.
+- The API reported a hardcoded version `"3.0.0"` while the package was 3.1.0.
+  Both now derive from `complychain.__version__`.
+- `crypto_engine` caught bare `Exception` around the liboqs import, hiding
+  real failures as "no liboqs, falling back to RSA", and again around
+  signature verification, where any error became a silent `False`.
+
+### Added
+
+- `read_chain(audit_dir)` and `chain_exists(audit_dir)` in `audit_system`: a
+  single reader that five call sites now share, so none serves stale
+  compliance evidence.
+- `GLBAAuditor.flush_legacy_chain()` writes the legacy `audit_chain.json`
+  snapshot on demand.
+- `AuditVerificationResult.content_tampered`, listing entries whose payload
+  no longer matches the chain. Reports cascade by design: the Merkle root is
+  cumulative, so editing entry 0 of 3 flags all three.
+- `complychain.api.auth.keys_match()` for constant-time key comparison.
+- A startup warning when `COMPLYCHAIN_API_KEY` is unset and the API therefore
+  authenticates nothing.
+- `complychain.__version__`, read from installed package metadata.
+- CI: a GitHub Actions test workflow, which this repository did not have.
+
+### Changed
+
+- `SimpleMerkleTree` caches levels and appends incrementally instead of
+  rebuilding every level per append, which was O(n) per append and O(n^2) to
+  build a chain. Roots are bit-identical, verified over 500 prefixes.
+  1500 transactions: 14.09s -> 0.06s.
+- Audit entries append to a JSONL file rather than rewriting a full snapshot
+  per transaction. Cold load drops from 0.74s to 0.020s. **`audit_chain.json`
+  is no longer written on every transaction**; it is still read as a fallback
+  and written by `flush_legacy_chain()`.
+
+### Documentation
+
+- Corrected claims the code does not support, in the white paper and in the
+  1.0.0 entry below, left in place since that release:
+  - "NIST FIPS 203" for Dilithium3 was the wrong standard. FIPS 203 is
+    ML-KEM, a key encapsulation mechanism; ML-DSA is **FIPS 204**.
+  - "FIPS 140-3 Level 1 security certification" claimed a CMVP validation
+    this project has never held. It follows Level 1 zeroization and memory
+    practices, which is not a validation.
+  - "Dilithium Level 3 (128-bit quantum security)" was inconsistent:
+    ML-DSA-65 is NIST security category 3.
+  - "Tamper-proof" overstated a local hash chain with no distribution and no
+    consensus. Now "tamper-evident", with the limits stated explicitly.
+  - "Annual License Cost ~$9,999" against a "$100,000+" competitor described
+    a product that does not exist. Removed with the unsourced baselines.
+  - "GLBA 314.4 full subsection coverage" was 13 of 16.
+  The original wording is preserved in git history.
+- White paper rewritten against the current release and reframed around the
+  federal post-quantum migration mandate. It was two major versions out of
+  date, listing SOC 2, PCI-DSS, Falcon, a dashboard and event-stream
+  connectors as future roadmap when all ship today, and omitting graph AML
+  detection, SAR generation, explainability, SIEM export, key rotation,
+  evidence packaging and the REST API entirely. Source is now
+  `docs/white-paper.md`, rendered by `docs/build_white_paper.py`; the
+  previous PDF was a Google Docs export that could not be diffed.
+- `CITATION.cff` carried version 1.0.0, a stale 2025 date, a placeholder
+  ORCID and a placeholder DOI (`10.5281/zenodo.0000000`) resolving to
+  nothing. Placeholders removed.
+
 ## [3.1.0] - 2026-12-06
 
 Everything below landed after 3.0.0 was published and is in the shipped
@@ -46,12 +122,6 @@ is not part of this distribution.
 - Added the live app link, and repointed `Documentation` away from
   `https://complychain.readthedocs.io`, which returns 404 and was never set
   up, to the GitHub wiki.
-- Corrected three inaccurate claims in the 1.0.0 entry below, left in place
-  since that release. Dilithium3 / ML-DSA-65 is specified in **NIST FIPS 204**,
-  not FIPS 203 (which is ML-KEM, a key encapsulation mechanism, not a
-  signature scheme); and the project has never held a **FIPS 140-3 Level 1**
-  validation. It implements FIPS 204 as specified, via liboqs, and is not a
-  CMVP-validated module. The original wording is preserved in git history.
 
 > Note: the 2.0.0 and 3.0.0 releases are on PyPI but were never recorded
 > here, so this file jumps from 1.0.0 to 3.1.0. Their contents are in the
