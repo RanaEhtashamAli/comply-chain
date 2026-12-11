@@ -8,12 +8,10 @@ Secrets are stored encrypted via the crypto engine's key-store mechanism.
 import json
 import logging
 import os
-import secrets
-import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +61,7 @@ class MFAManager:
         default_dir = Path(_env_dir) if _env_dir else Path.home() / '.complychain' / 'mfa'
         self._store_dir = Path(store_dir) if store_dir else default_dir
         self._store_file = self._store_dir / self.STORE_FILENAME
-        self._records: Dict[str, MFARecord] = {}
+        self._records: dict[str, MFARecord] = {}
         self._load()
 
     # ------------------------------------------------------------------

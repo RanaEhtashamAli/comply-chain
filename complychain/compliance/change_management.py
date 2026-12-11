@@ -11,7 +11,7 @@ import os
 import socket
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +78,7 @@ class ChangeManager:
         default_dir = Path(_env_dir) if _env_dir else Path.home() / '.complychain' / 'changes'
         self._log_dir = Path(log_dir) if log_dir else default_dir
         self._log_file = self._log_dir / self.LOG_FILENAME
-        self._records: List[dict] = []
+        self._records: list[dict] = []
         self._load()
 
     # ------------------------------------------------------------------
@@ -150,11 +150,11 @@ class ChangeManager:
     # Query
     # ------------------------------------------------------------------
 
-    def get_recent(self, limit: int = 50) -> List[dict]:
+    def get_recent(self, limit: int = 50) -> list[dict]:
         """Return the most recent *limit* change records."""
         return self._records[-limit:]
 
-    def get_by_component(self, component: str) -> List[dict]:
+    def get_by_component(self, component: str) -> list[dict]:
         """Return all changes for a specific component."""
         return [r for r in self._records if r.get('component') == component]
 

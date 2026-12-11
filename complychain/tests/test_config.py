@@ -1,16 +1,13 @@
 """Tests for complychain.config — ConfigManager and helper functions."""
 
-import pytest
 import yaml
-from pathlib import Path
+
 from complychain.config import (
     ConfigManager,
-    get_config,
     get_setting,
-    set_setting,
     save_config,
+    set_setting,
 )
-
 
 # ---------------------------------------------------------------------------
 # ConfigManager — get / set

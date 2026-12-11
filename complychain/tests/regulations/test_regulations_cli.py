@@ -1,9 +1,7 @@
 """Tests for the `complychain regulations` CLI sub-app."""
 
 import json
-from pathlib import Path
 
-import pytest
 from typer.testing import CliRunner
 
 from complychain.cli import app

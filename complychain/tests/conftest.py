@@ -1,4 +1,5 @@
 import pytest
+
 from complychain.threat_scanner import GLBAScanner
 
 
@@ -13,7 +14,6 @@ def patch_scanner_for_speed(monkeypatch):
     """Bypass all live sanctions API calls in every test."""
     def _fallback(self):
         self._sanction_cache = self._get_ofac_fallback_data()
-        self._sanctions_status.__class__  # keep attribute access safe
         from complychain.threat_scanner import SanctionsVerificationStatus
         self._sanctions_status = SanctionsVerificationStatus.TEST_MODE
         return self._sanction_cache

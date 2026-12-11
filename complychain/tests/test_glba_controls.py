@@ -1,12 +1,12 @@
 """Tests for the 5 newly implemented GLBA §314.4 controls."""
 
-import pytest
-from pathlib import Path
-from complychain.compliance.data_inventory import DataInventoryScanner
-from complychain.compliance.data_disposal import DataDisposal
-from complychain.compliance.change_management import ChangeManager
-from complychain.compliance.training import TrainingManager, REQUIRED_COURSES
 
+import pytest
+
+from complychain.compliance.change_management import ChangeManager
+from complychain.compliance.data_disposal import DataDisposal
+from complychain.compliance.data_inventory import DataInventoryScanner
+from complychain.compliance.training import REQUIRED_COURSES, TrainingManager
 
 # ---------------------------------------------------------------------------
 # §314.4(c)(2) — Data Inventory
@@ -89,7 +89,8 @@ def test_retention_enforcement(tmp_path):
 
 
 def test_retention_dry_run(tmp_path):
-    import os, time
+    import os
+    import time
     old = tmp_path / "old.txt"
     old.write_text("data")
     old_time = time.time() - 60 * 86400

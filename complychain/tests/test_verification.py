@@ -5,14 +5,11 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import pytest
-
 from complychain.verification import (
-    AuditChainVerifier, AuditVerificationResult,
-    KeyVerifier, KeyVerificationResult,
-    MFAVerifier, MFAVerificationResult,
+    AuditChainVerifier,
+    KeyVerifier,
+    MFAVerifier,
 )
-
 
 # ===========================================================================
 # KeyVerifier
@@ -105,7 +102,8 @@ def test_key_verifier_round_trip_exception(tmp_path):
 
 def test_key_verifier_round_trip_returns_false(tmp_path):
     """Verify that returns False → finding appended, ok=False."""
-    from unittest.mock import patch, MagicMock
+    from unittest.mock import MagicMock, patch
+
     import complychain.crypto_engine as _ce
     key_dir = tmp_path / "keys"
     _write_real_keys(key_dir)
@@ -330,6 +328,7 @@ def test_mfa_verifier_empty_list(tmp_path):
 # ---------------------------------------------------------------------------
 
 import json as _json
+
 from complychain.audit_system import GLBAAuditor as _GLBAAuditor
 from complychain.verification import AuditChainVerifier as _AuditChainVerifier
 

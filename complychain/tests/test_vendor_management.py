@@ -1,13 +1,14 @@
 """Tests for complychain.compliance.vendor_management — GLBA §314.4(f)."""
 
-import json
 import stat
-import pytest
 from datetime import datetime, timedelta
-from pathlib import Path
-from complychain.compliance.vendor_management import VendorManager, VendorRecord, ASSESSMENT_VALID_DAYS
-from complychain.compliance.glba_engine import GLBAEngine, ComplianceStatus
 
+from complychain.compliance.glba_engine import ComplianceStatus, GLBAEngine
+from complychain.compliance.vendor_management import (
+    ASSESSMENT_VALID_DAYS,
+    VendorManager,
+    VendorRecord,
+)
 
 # ---------------------------------------------------------------------------
 # VendorRecord

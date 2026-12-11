@@ -18,22 +18,23 @@ limitations under the License.
 """
 
 import argparse
-import os
 import json
+import os
 from datetime import datetime
+
 
 def main():
     parser = argparse.ArgumentParser(description='ComplyChain Audit Server')
     parser.add_argument('--data-dir', default='/audit_chain', help='Audit chain data directory')
     args = parser.parse_args()
-    
+
     # Ensure audit directory exists
     os.makedirs(args.data_dir, exist_ok=True)
-    
-    print(f"ComplyChain Audit Server running with GLBA compliance mode")
+
+    print("ComplyChain Audit Server running with GLBA compliance mode")
     print(f"Audit chain directory: {args.data_dir}")
-    print(f"GLBA §314.4 compliance: Enabled")
-    
+    print("GLBA §314.4 compliance: Enabled")
+
     # Create initial audit chain file
     chain_file = os.path.join(args.data_dir, 'audit_chain.json')
     if not os.path.exists(chain_file):
@@ -51,4 +52,4 @@ def main():
         print(f"Initialized audit chain at {chain_file}")
 
 if __name__ == "__main__":
-    main() 
+    main()

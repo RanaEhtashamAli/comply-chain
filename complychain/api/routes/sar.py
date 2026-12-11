@@ -1,16 +1,17 @@
 """Suspicious Activity Report (SAR) generation endpoint."""
+from typing import Any
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel
-    from typing import Any, Dict
 
     router = APIRouter(tags=["sar"])
 
     class GenerateSarRequest(BaseModel):
-        scan_result: Dict[str, Any]
-        tx_data: Dict[str, Any]
+        scan_result: dict[str, Any]
+        tx_data: dict[str, Any]
         filing_type: str = "INITIAL"
         format: str = "pdf"
 
@@ -33,7 +34,7 @@ try:
         try:
             sar = SARGenerator().generate(req.scan_result, req.tx_data, req.filing_type)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"SAR generation failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"SAR generation failed: {exc}") from exc
 
         if fmt == "pdf":
             content = sar.to_pdf()

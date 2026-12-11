@@ -1,11 +1,12 @@
 """Pydantic v2 request/response schemas for the ComplyChain REST API."""
+from typing import Any, Optional
 
 try:
-    from pydantic import BaseModel, Field
-    from typing import Any, Dict, List, Optional
+
+    from pydantic import BaseModel
 
     class ScanRequest(BaseModel):
-        tx_data: Dict[str, Any]
+        tx_data: dict[str, Any]
         explain: bool = False
         rule_engine_path: Optional[str] = None
 

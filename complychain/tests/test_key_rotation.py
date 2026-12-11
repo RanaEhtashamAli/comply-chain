@@ -1,7 +1,6 @@
 """Tests for KeyRotationManager."""
 
 import json
-import pytest
 from pathlib import Path
 
 from complychain.key_management.rotation import KeyRotationManager, KeyRotationResult
@@ -106,8 +105,9 @@ def test_rotate_archives_existing_keys(tmp_path):
 
 def test_rotate_emits_event(tmp_path):
     events = []
-    from complychain.events import default_bus, EventType
-    handler = lambda e: events.append(e)
+    from complychain.events import EventType, default_bus
+    def handler(e):
+        return events.append(e)
     default_bus.subscribe(EventType.KEY_ROTATED, handler)
 
     key_dir = tmp_path / "keys"

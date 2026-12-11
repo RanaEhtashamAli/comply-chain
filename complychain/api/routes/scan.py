@@ -6,6 +6,7 @@ logger = logging.getLogger(__name__)
 
 try:
     from fastapi import APIRouter, HTTPException
+
     from ..schemas import ScanRequest
 
     router = APIRouter(prefix="/scan", tags=["scan"])
@@ -101,7 +102,7 @@ try:
         try:
             return GLBAScanner().check_fincen_compliance(req.tx_data)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"FinCEN check failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"FinCEN check failed: {exc}") from exc
 
     @router.post("")
     def scan(req: ScanRequest):
@@ -115,8 +116,8 @@ try:
 
     @router.post("/explain")
     def scan_explain(req: ScanRequest):
-        from ...threat_scanner import GLBAScanner
         from ...reporting import ExplanationEngine
+        from ...threat_scanner import GLBAScanner
 
         result = GLBAScanner().scan(req.tx_data)
         _audit_scan(req.tx_data, result)

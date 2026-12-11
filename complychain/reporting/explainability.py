@@ -7,11 +7,11 @@ so the explanation is always consistent with the actual scoring logic.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List
+from typing import Any
 
 from ..constants import RISK_WEIGHTS
 
-_FLAG_META: Dict[str, Dict[str, str]] = {
+_FLAG_META: dict[str, dict[str, str]] = {
     "HIGH_VALUE_TRANSACTION": {
         "description": "Transaction amount exceeds the $10,000 CTR threshold.",
         "remediation": "Ensure a Currency Transaction Report (CTR) is filed with FinCEN within 15 days.",
@@ -50,7 +50,7 @@ _FLAG_META: Dict[str, Dict[str, str]] = {
     },
 }
 
-_FLAG_TO_WEIGHT_KEY: Dict[str, str] = {
+_FLAG_TO_WEIGHT_KEY: dict[str, str] = {
     "HIGH_VALUE_TRANSACTION":       "high_value_tx",
     "CROSS_BORDER_TRANSFER":        "cross_border",
     "WIRE_TRANSFER_MONITORING":     "wire_transfer",
@@ -69,7 +69,7 @@ class ExplanationFactor:
     flag: str
     contribution: float      # 0.0–1.0 share of total raw weight
     description: str
-    evidence: Dict[str, Any] = field(default_factory=dict)
+    evidence: dict[str, Any] = field(default_factory=dict)
     remediation: str = ""
 
 
@@ -77,11 +77,11 @@ class ExplanationFactor:
 class Explanation:
     risk_score: int
     primary_driver: str
-    ranked_factors: List[ExplanationFactor]
+    ranked_factors: list[ExplanationFactor]
     narrative: str
-    remediation: List[str]
+    remediation: list[str]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "risk_score": self.risk_score,
             "primary_driver": self.primary_driver,
@@ -105,7 +105,7 @@ class ExplanationEngine:
     """Converts a scan result dict into a ranked, human-readable explanation."""
 
     def explain(self, scan_result: dict, tx_data: dict) -> Explanation:
-        flags: List[str] = scan_result.get("threat_flags", [])
+        flags: list[str] = scan_result.get("threat_flags", [])
         risk_score: int = scan_result.get("risk_score", 0)
         fincen: dict = scan_result.get("fincen_compliance", {})
 
@@ -127,9 +127,9 @@ class ExplanationEngine:
         )
 
     def _compute_contributions(
-        self, flags: List[str], tx_data: dict, fincen: dict
-    ) -> List[ExplanationFactor]:
-        factors: List[ExplanationFactor] = []
+        self, flags: list[str], tx_data: dict, fincen: dict
+    ) -> list[ExplanationFactor]:
+        factors: list[ExplanationFactor] = []
         total_raw = 0.0
 
         for flag in flags:
@@ -176,15 +176,15 @@ class ExplanationEngine:
         ),
     }
 
-    def _flag_meta(self, flag: str, fincen: dict) -> Dict[str, str]:
+    def _flag_meta(self, flag: str, fincen: dict) -> dict[str, str]:
         """Flag copy, adjusted for context where static text would be wrong."""
         if flag == "HIGH_VALUE_TRANSACTION" and not fincen.get("ctr_required", False):
             return self._HIGH_VALUE_NON_CASH
         return _FLAG_META.get(flag, {})
 
-    def _extract_evidence(self, flag: str, tx_data: dict, fincen: dict) -> Dict[str, Any]:
+    def _extract_evidence(self, flag: str, tx_data: dict, fincen: dict) -> dict[str, Any]:
         amount = tx_data.get("amount", 0)
-        evidence: Dict[str, Any] = {"amount": amount}
+        evidence: dict[str, Any] = {"amount": amount}
         if flag == "HIGH_VALUE_TRANSACTION":
             evidence["ctr_required"] = fincen.get("ctr_required", False)
         elif flag == "STRUCTURING_SUSPECTED":
@@ -198,7 +198,7 @@ class ExplanationEngine:
         return evidence
 
     def _build_narrative(
-        self, factors: List[ExplanationFactor], risk_score: int, tx_data: dict
+        self, factors: list[ExplanationFactor], risk_score: int, tx_data: dict
     ) -> str:
         if not factors:
             return f"Risk score of {risk_score} — no specific threat flags were raised."
@@ -225,9 +225,9 @@ class ExplanationEngine:
 
         return " ".join(lines)
 
-    def _build_remediation(self, factors: List[ExplanationFactor]) -> List[str]:
+    def _build_remediation(self, factors: list[ExplanationFactor]) -> list[str]:
         seen: set = set()
-        steps: List[str] = []
+        steps: list[str] = []
         for f in factors:
             if f.remediation and f.remediation not in seen:
                 steps.append(f.remediation)

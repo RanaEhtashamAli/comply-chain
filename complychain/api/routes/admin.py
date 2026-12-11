@@ -2,9 +2,9 @@
 checklist, rule validation, crypto benchmarking, and isolated model training."""
 
 try:
+
     from fastapi import APIRouter, File, HTTPException, UploadFile
     from pydantic import BaseModel
-    from typing import Optional
 
     router = APIRouter(tags=["admin"])
 
@@ -15,6 +15,7 @@ try:
     @router.get("/sanctions-status")
     def sanctions_status():
         import os
+
         from ...threat_scanner import GLBAScanner
 
         scanner = GLBAScanner()
@@ -86,6 +87,7 @@ try:
     def validate_rules(req: ValidateRulesRequest):
         import tempfile
         from pathlib import Path
+
         from ...rules import RuleEngine
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
@@ -95,7 +97,7 @@ try:
             try:
                 engine = RuleEngine.load(tmp_path)
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}")
+                raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}") from exc
             errors = engine.validate()
             return {"valid": not errors, "rule_count": len(engine._rules), "errors": errors}
         finally:
@@ -114,6 +116,7 @@ try:
     @router.post("/benchmark")
     def run_benchmark(req: BenchmarkRequest):
         import time
+
         from ...crypto_engine import QuantumSafeSigner
 
         samples = min(max(req.samples, 1), _MAX_BENCHMARK_SAMPLES)
@@ -160,12 +163,13 @@ try:
         so this is worth running first rather than discovering it afterwards.
         """
         import json
+
         from ...threat_scanner import GLBAScanner
 
         try:
             samples = json.loads(await training_data.read())
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid training_data JSON: {exc}")
+            raise HTTPException(status_code=400, detail=f"Invalid training_data JSON: {exc}") from exc
         if not isinstance(samples, list):
             raise HTTPException(status_code=400, detail="Training data must be a JSON array.")
 
@@ -184,19 +188,20 @@ try:
         import json
         from datetime import datetime, timezone
         from pathlib import Path
+
         from ...detection.ml_engine import MLEngine
 
         try:
             train_json = json.loads(await training_data.read())
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid training_data JSON: {exc}")
+            raise HTTPException(status_code=400, detail=f"Invalid training_data JSON: {exc}") from exc
 
         val_json = None
         if validation_data is not None:
             try:
                 val_json = json.loads(await validation_data.read())
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Invalid validation_data JSON: {exc}")
+                raise HTTPException(status_code=400, detail=f"Invalid validation_data JSON: {exc}") from exc
 
         ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
         # Was a bare relative Path("models"), which resolved against the process
@@ -214,7 +219,7 @@ try:
             engine = MLEngine(model_path=model_path)
             metrics = engine.train(train_json, val_json)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Training failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Training failed: {exc}") from exc
 
         return {"metrics": metrics, "model_path": str(model_path)}
 

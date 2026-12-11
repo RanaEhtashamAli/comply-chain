@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 import yaml
 
@@ -51,11 +51,11 @@ class Rule:
 
 @dataclass
 class RuleResult:
-    matched_rules: List[Rule] = field(default_factory=list)
+    matched_rules: list[Rule] = field(default_factory=list)
     added_risk: int = 0
-    extra_flags: List[str] = field(default_factory=list)
+    extra_flags: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "added_risk": self.added_risk,
             "extra_flags": self.extra_flags,
@@ -75,13 +75,13 @@ class RuleResult:
 class RuleEngine:
     """Evaluates YAML-defined compliance rules against transaction data."""
 
-    def __init__(self, rules: Optional[List[Rule]] = None) -> None:
-        self._rules: List[Rule] = rules or []
+    def __init__(self, rules: Optional[list[Rule]] = None) -> None:
+        self._rules: list[Rule] = rules or []
 
     @classmethod
-    def load(cls, path: Path) -> "RuleEngine":
+    def load(cls, path: Path) -> RuleEngine:
         """Load rules from a YAML file."""
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             doc = yaml.safe_load(fh)
 
         raw_rules = doc.get("rules", []) if isinstance(doc, dict) else []
@@ -110,7 +110,7 @@ class RuleEngine:
                     result.extra_flags.append(rule.flag)
 
                 try:
-                    from ..events import default_bus, Event, EventType
+                    from ..events import Event, EventType, default_bus
                     default_bus.emit(Event(EventType.RULE_TRIGGERED, {
                         "rule_name": rule.name,
                         "flag": rule.flag,
@@ -122,9 +122,9 @@ class RuleEngine:
 
         return result
 
-    def validate(self) -> List[str]:
+    def validate(self) -> list[str]:
         """Return a list of syntax/validation errors (empty list = valid)."""
-        errors: List[str] = []
+        errors: list[str] = []
         if not _SIMPLEEVAL_AVAILABLE:
             errors.append(
                 "simpleeval is not installed — rule conditions cannot be validated. "

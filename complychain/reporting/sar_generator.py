@@ -15,13 +15,11 @@ Usage:
 
 import uuid
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from .explainability import ExplanationEngine
-
-_FLAG_NARRATIVES: Dict[str, str] = {
+_FLAG_NARRATIVES: dict[str, str] = {
     # States the threshold as a fact without asserting a CTR is due for THIS
     # transaction — CTRs cover currency (cash) movements, so a wire can exceed
     # $10,000 without triggering one. The conditional "a CTR is required"
@@ -73,13 +71,13 @@ class SARReport:
     filing_type: str
     generated_at: datetime
     narrative: str
-    subject_info: Dict[str, Any]
-    transaction_summary: Dict[str, Any]
+    subject_info: dict[str, Any]
+    transaction_summary: dict[str, Any]
     risk_score: int
-    threat_flags: List[str]
-    fincen_compliance: Dict[str, Any]
+    threat_flags: list[str]
+    fincen_compliance: dict[str, Any]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "sar_id": self.sar_id,
             "filing_type": self.filing_type,
@@ -130,14 +128,19 @@ class SARReport:
 
     def to_pdf(self) -> bytes:
         """Generates a PDF SAR document using ReportLab."""
+        from io import BytesIO
+
+        from reportlab.lib import colors
         from reportlab.lib.pagesizes import letter
-        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
         from reportlab.lib.units import inch
         from reportlab.platypus import (
-            SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+            Paragraph,
+            SimpleDocTemplate,
+            Spacer,
+            Table,
+            TableStyle,
         )
-        from reportlab.lib import colors
-        from io import BytesIO
 
         buf = BytesIO()
         doc = SimpleDocTemplate(buf, pagesize=letter,
@@ -223,7 +226,7 @@ class SARGenerator:
         tx_data: dict,
         filing_type: str = "INITIAL",
     ) -> SARReport:
-        flags: List[str] = scan_result.get("threat_flags", [])
+        flags: list[str] = scan_result.get("threat_flags", [])
         fincen: dict = scan_result.get("fincen_compliance", {})
         risk_score: int = scan_result.get("risk_score", 0)
 
@@ -247,7 +250,7 @@ class SARGenerator:
         )
 
         try:
-            from ..events import default_bus, Event, EventType
+            from ..events import Event, EventType, default_bus
             default_bus.emit(Event(EventType.SAR_GENERATED, {
                 "sar_id": report.sar_id,
                 "risk_score": risk_score,
@@ -260,7 +263,7 @@ class SARGenerator:
         return report
 
     def _build_narrative(
-        self, flags: List[str], tx_data: dict, fincen: dict
+        self, flags: list[str], tx_data: dict, fincen: dict
     ) -> str:
         amount = tx_data.get("amount", 0)
         tx_type = tx_data.get("transaction_type", "transaction")
@@ -269,7 +272,7 @@ class SARGenerator:
         destination = tx_data.get("destination_country", "an unknown destination")
         tx_count = tx_data.get("transaction_count", 1)
 
-        sentences: List[str] = [
+        sentences: list[str] = [
             f"The following suspicious activity was identified involving a {tx_type} "
             f"of ${amount:,.2f}."
         ]
@@ -312,7 +315,7 @@ class SARGenerator:
 
         return " ".join(sentences)
 
-    def _extract_subject(self, tx_data: dict) -> Dict[str, Any]:
+    def _extract_subject(self, tx_data: dict) -> dict[str, Any]:
         # `sender`/`receiver` are the field names the scanner and the Scanner
         # UI's own placeholder use, so accept them as aliases for
         # originator/beneficiary. Without them every SAR generated from a
@@ -333,7 +336,7 @@ class SARGenerator:
             "Address": _first("address"),
         }
 
-    def _extract_tx_summary(self, tx_data: dict, scan_result: dict) -> Dict[str, Any]:
+    def _extract_tx_summary(self, tx_data: dict, scan_result: dict) -> dict[str, Any]:
         return {
             "Amount": tx_data.get("amount", 0),
             "Currency": scan_result.get("currency", "USD"),

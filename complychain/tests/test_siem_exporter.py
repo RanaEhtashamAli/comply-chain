@@ -1,10 +1,10 @@
 """Tests for SIEMExporter."""
 
 import json
+
 import pytest
 
 from complychain.export.siem import SIEMExporter, _risk_to_cef_severity
-
 
 _SCAN_RESULT = {
     "risk_score": 80,

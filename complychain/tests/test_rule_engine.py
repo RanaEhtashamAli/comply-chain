@@ -1,9 +1,8 @@
 """Tests for RuleEngine."""
 
-import pytest
 from pathlib import Path
 
-from complychain.rules.engine import RuleEngine, RuleResult, Rule
+from complychain.rules.engine import Rule, RuleEngine, RuleResult
 
 
 def _write_rules(tmp_path, content: str) -> Path:
@@ -180,8 +179,9 @@ def test_rule_engine_emits_event(tmp_path):
     path = _write_rules(tmp_path, _SIMPLE_YAML)
     engine = RuleEngine.load(path)
     events = []
-    from complychain.events import default_bus, EventType
-    handler = lambda e: events.append(e)
+    from complychain.events import EventType, default_bus
+    def handler(e):
+        return events.append(e)
     default_bus.subscribe(EventType.RULE_TRIGGERED, handler)
     try:
         engine.evaluate({"amount": 8000, "transaction_type": "wire", "destination_country": "US"})

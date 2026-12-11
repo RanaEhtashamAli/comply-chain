@@ -725,7 +725,9 @@ def test_train_model_invalid_json_400(client):
 # ---------------------------------------------------------------------------
 
 import logging as _logging
+
 from fastapi.testclient import TestClient as _TestClient
+
 from complychain.api import create_app as _create_app
 
 _KEY_HEADER = "X-ComplyChain-API-Key"
@@ -827,14 +829,16 @@ def test_key_comparison_is_constant_time():
     """Guards the implementation, not just the behaviour: a `!=` here passes
     every status-code test above while still leaking timing."""
     import inspect
+
     from complychain.api import auth
     source = inspect.getsource(auth)
     assert "compare_digest" in source, "API key comparison must be constant-time"
 
 
 def test_package_exposes_its_version():
-    import complychain
     from importlib.metadata import version
+
+    import complychain
     assert complychain.__version__ == version("complychain")
 
 

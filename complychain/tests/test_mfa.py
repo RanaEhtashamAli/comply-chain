@@ -1,8 +1,9 @@
 """Tests for complychain.compliance.mfa (§314.4(c)(5))."""
 
 import stat
-import pytest
+
 import pyotp
+
 from complychain.compliance.mfa import MFAManager
 
 

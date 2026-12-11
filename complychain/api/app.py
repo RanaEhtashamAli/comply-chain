@@ -24,22 +24,23 @@ try:
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import JSONResponse
     from starlette.middleware.base import BaseHTTPMiddleware
+
     from .auth import APIKeyMiddleware
-    from .routes.health import router as health_router
-    from .routes.scan import router as scan_router
-    from .routes.regulations import router as regulations_router
-    from .routes.audit import router as audit_router
-    from .routes.sign import router as sign_router
-    from .routes.keys import keys_router, key_rotation_router
-    from .routes.sar import router as sar_router
-    from .routes.monitor import router as monitor_router
     from .routes.admin import router as admin_router
-    from .routes.compliance import router as compliance_router
     from .routes.aml import router as aml_router
-    from .routes.mfa import router as mfa_router
-    from .routes.rules import router as rules_router
+    from .routes.audit import router as audit_router
+    from .routes.compliance import router as compliance_router
     from .routes.detection import router as detection_router
+    from .routes.health import router as health_router
     from .routes.integrations import router as integrations_router
+    from .routes.keys import key_rotation_router, keys_router
+    from .routes.mfa import router as mfa_router
+    from .routes.monitor import router as monitor_router
+    from .routes.regulations import router as regulations_router
+    from .routes.rules import router as rules_router
+    from .routes.sar import router as sar_router
+    from .routes.scan import router as scan_router
+    from .routes.sign import router as sign_router
 
     class ExceptionToJSONMiddleware(BaseHTTPMiddleware):
         """
@@ -146,8 +147,13 @@ try:
         return app
 
 except ImportError as _exc:
+    # Python unbinds the `as` name when the handler exits, so referring to
+    # _exc from inside create_app() raised NameError instead of the intended
+    # ImportError. Keep the cause in a module-level name that survives.
+    _fastapi_import_error = _exc
+
     def create_app():  # type: ignore[misc]
         raise ImportError(
             "FastAPI is required to use the ComplyChain REST API. "
             "Install with: pip install 'complychain[api]'"
-        ) from _exc
+        ) from _fastapi_import_error

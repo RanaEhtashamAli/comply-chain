@@ -1,10 +1,10 @@
-import pytest
-import time
-import hashlib
-from complychain.threat_scanner import GLBAScanner
-from complychain.audit_system import GLBAAuditor
 import io
+import time
+
 import pypdf
+
+from complychain.audit_system import GLBAAuditor
+from complychain.threat_scanner import GLBAScanner
 
 
 def extract_text_from_pdf(pdf_bytes):
@@ -32,7 +32,7 @@ def test_glba_incident_report():
     auditor = GLBAAuditor()
     pdf = auditor.generate_report("incident")
     text = extract_text_from_pdf(pdf)
-    assert "GLBA Incident Report" in text 
+    assert "GLBA Incident Report" in text
 
 def test_realtime_scan_performance():
     """Test that real-time scan meets <50ms requirement per GLBA §314.4(c)(1)."""
@@ -71,8 +71,8 @@ def test_cryptographic_chain_integrity():
     tx2 = {'amount': 75000, 'beneficiary': 'ben2'}
     sig1 = b'test_signature_1'
     sig2 = b'test_signature_2'
-    audit_id1 = auditor.log_transaction(tx1, sig1)
-    audit_id2 = auditor.log_transaction(tx2, sig2)
+    auditor.log_transaction(tx1, sig1)
+    auditor.log_transaction(tx2, sig2)
     # Verify chain integrity
     assert len(auditor.audit_log) == 2
     entry1 = auditor.audit_log[0]
@@ -100,4 +100,4 @@ def test_audit_chain_persistence():
     # Test Merkle root consistency
     merkle_root1 = auditor.calculate_merkle_root()
     merkle_root2 = auditor.calculate_merkle_root()
-    assert merkle_root1 == merkle_root2  # Should be deterministic 
+    assert merkle_root1 == merkle_root2  # Should be deterministic

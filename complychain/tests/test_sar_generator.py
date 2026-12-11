@@ -1,11 +1,8 @@
 """Tests for SARGenerator and SARReport."""
 
-import json
 import pytest
-from unittest.mock import patch, MagicMock
 
 from complychain.reporting.sar_generator import SARGenerator, SARReport
-
 
 _SCAN_RESULT = {
     "risk_score": 85,
@@ -144,8 +141,9 @@ def test_narrative_no_flags():
 
 def test_generate_emits_event():
     events = []
-    from complychain.events import default_bus, EventType
-    handler = lambda e: events.append(e)
+    from complychain.events import EventType, default_bus
+    def handler(e):
+        return events.append(e)
     default_bus.subscribe(EventType.SAR_GENERATED, handler)
     try:
         SARGenerator().generate(_SCAN_RESULT, _TX_DATA)

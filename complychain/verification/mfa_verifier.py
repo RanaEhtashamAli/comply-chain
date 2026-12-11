@@ -10,16 +10,16 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 
 @dataclass
 class MFAVerificationResult:
     ok: bool
     total_users: int
-    invalid_secrets: List[str] = field(default_factory=list)
-    expired_users: List[str] = field(default_factory=list)
-    findings: List[str] = field(default_factory=list)
+    invalid_secrets: list[str] = field(default_factory=list)
+    expired_users: list[str] = field(default_factory=list)
+    findings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -67,8 +67,8 @@ class MFAVerifier:
                 findings=["mfa_secrets.json has unexpected format."],
             )
 
-        invalid: List[str] = []
-        expired: List[str] = []
+        invalid: list[str] = []
+        expired: list[str] = []
         now = datetime.utcnow()
 
         for rec in records:

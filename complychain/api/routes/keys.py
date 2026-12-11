@@ -1,10 +1,11 @@
 """Institutional signing key management and rotation endpoints."""
+from typing import Optional
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel
-    from typing import Optional
 
     keys_router = APIRouter(prefix="/keys", tags=["keys"])
     key_rotation_router = APIRouter(prefix="/key-rotation", tags=["key-rotation"])
@@ -16,6 +17,7 @@ try:
     def _key_dir():
         import os
         from pathlib import Path
+
         from ...crypto_engine import DEFAULT_KEY_DIR
         return Path(os.environ.get("COMPLYCHAIN_KEY_DIR", str(DEFAULT_KEY_DIR)))
 
@@ -40,7 +42,7 @@ try:
         algorithms as static strings, which is how RSA timings ended up labelled
         "dilithium3".
         """
-        from ...crypto_engine import QuantumSafeSigner, OQS_AVAILABLE
+        from ...crypto_engine import OQS_AVAILABLE, QuantumSafeSigner
 
         # get_available_algorithms() reports what liboqs exposes in principle
         # (it lists falcon variants whenever liboqs is present). This image is

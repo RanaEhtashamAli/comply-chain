@@ -3,16 +3,20 @@ PCI-DSS v4.0 — Payment Card Industry Data Security Standard.
 Applies to any entity that stores, processes, or transmits cardholder data.
 """
 
-import json
 import os
 from pathlib import Path
-from typing import Dict, List, Tuple
 
-from .base import BaseRegulation, ComplianceStatus, ControlResult, InstitutionProfile, RegulationReport
+from .base import (
+    BaseRegulation,
+    ComplianceStatus,
+    ControlResult,
+    InstitutionProfile,
+    RegulationReport,
+)
 
 _S = ComplianceStatus
 
-_TITLES: Dict[str, str] = {
+_TITLES: dict[str, str] = {
     "req_1":  "Req 1 — Install and maintain network security controls",
     "req_2":  "Req 2 — Apply secure configurations to all system components",
     "req_3":  "Req 3 — Protect stored account data",
@@ -64,7 +68,7 @@ class PCIDSSRegulation(BaseRegulation):
             "req_11": self._assess_req_11,
             "req_12": self._assess_req_12,
         }
-        controls: Dict[str, ControlResult] = {}
+        controls: dict[str, ControlResult] = {}
         for req_id, assessor in assessors.items():
             status, findings = assessor()
             controls[req_id] = ControlResult(
@@ -79,7 +83,7 @@ class PCIDSSRegulation(BaseRegulation):
     # Requirement assessors
     # ------------------------------------------------------------------
 
-    def _assess_req_1(self) -> Tuple[_S, List[str]]:
+    def _assess_req_1(self) -> tuple[_S, list[str]]:
         if self._env_true("COMPLYCHAIN_NETWORK_CONTROLS_ENABLED"):
             return _S.COMPLIANT, []
         return _S.NON_COMPLIANT, [
@@ -87,7 +91,7 @@ class PCIDSSRegulation(BaseRegulation):
             "Set COMPLYCHAIN_NETWORK_CONTROLS_ENABLED=true once configured.",
         ]
 
-    def _assess_req_2(self) -> Tuple[_S, List[str]]:
+    def _assess_req_2(self) -> tuple[_S, list[str]]:
         days = self._days_since("COMPLYCHAIN_SECURE_CONFIG_DATE")
         if days is None:
             return _S.NON_COMPLIANT, [
@@ -100,7 +104,7 @@ class PCIDSSRegulation(BaseRegulation):
             "Perform a secure configuration review and update COMPLYCHAIN_SECURE_CONFIG_DATE.",
         ]
 
-    def _assess_req_3(self) -> Tuple[_S, List[str]]:
+    def _assess_req_3(self) -> tuple[_S, list[str]]:
         """ACTIVE: deep verification of the cryptographic keystore."""
         from ..verification import KeyVerifier
         result = KeyVerifier().verify()
@@ -110,7 +114,7 @@ class PCIDSSRegulation(BaseRegulation):
             return _S.PARTIAL, result.findings
         return _S.NON_COMPLIANT, result.findings
 
-    def _assess_req_4(self) -> Tuple[_S, List[str]]:
+    def _assess_req_4(self) -> tuple[_S, list[str]]:
         if self._env_true("COMPLYCHAIN_TLS_ENABLED"):
             return _S.COMPLIANT, []
         return _S.NON_COMPLIANT, [
@@ -118,7 +122,7 @@ class PCIDSSRegulation(BaseRegulation):
             "Set COMPLYCHAIN_TLS_ENABLED=true after configuring TLS ≥ 1.2.",
         ]
 
-    def _assess_req_5(self) -> Tuple[_S, List[str]]:
+    def _assess_req_5(self) -> tuple[_S, list[str]]:
         days = self._days_since("COMPLYCHAIN_AV_SCAN_DATE")
         if days is None:
             return _S.NON_COMPLIANT, [
@@ -136,7 +140,7 @@ class PCIDSSRegulation(BaseRegulation):
             "Run a malware scan and update COMPLYCHAIN_AV_SCAN_DATE.",
         ]
 
-    def _assess_req_6(self) -> Tuple[_S, List[str]]:
+    def _assess_req_6(self) -> tuple[_S, list[str]]:
         days = self._days_since("COMPLYCHAIN_SAST_DATE")
         pyproject = Path("pyproject.toml")
         has_tooling = pyproject.exists() and any(
@@ -155,7 +159,7 @@ class PCIDSSRegulation(BaseRegulation):
             "Integrate SAST tooling (bandit, ruff) and set COMPLYCHAIN_SAST_DATE.",
         ]
 
-    def _assess_req_7(self) -> Tuple[_S, List[str]]:
+    def _assess_req_7(self) -> tuple[_S, list[str]]:
         if self._env_true("COMPLYCHAIN_ACCESS_CONTROLS_ENABLED"):
             return _S.COMPLIANT, []
         return _S.NON_COMPLIANT, [
@@ -163,7 +167,7 @@ class PCIDSSRegulation(BaseRegulation):
             "Set COMPLYCHAIN_ACCESS_CONTROLS_ENABLED=true after configuring RBAC.",
         ]
 
-    def _assess_req_8(self) -> Tuple[_S, List[str]]:
+    def _assess_req_8(self) -> tuple[_S, list[str]]:
         """ACTIVE: deep verification of MFA secrets."""
         if not self._mfa_enabled():
             return _S.NON_COMPLIANT, [
@@ -178,7 +182,7 @@ class PCIDSSRegulation(BaseRegulation):
             return _S.PARTIAL, result.findings
         return _S.NON_COMPLIANT, result.findings
 
-    def _assess_req_9(self) -> Tuple[_S, List[str]]:
+    def _assess_req_9(self) -> tuple[_S, list[str]]:
         if self._env_true("COMPLYCHAIN_PHYSICAL_CONTROLS_DOCUMENTED"):
             return _S.COMPLIANT, []
         return _S.NON_COMPLIANT, [
@@ -186,7 +190,7 @@ class PCIDSSRegulation(BaseRegulation):
             "Set COMPLYCHAIN_PHYSICAL_CONTROLS_DOCUMENTED=true once documented.",
         ]
 
-    def _assess_req_10(self) -> Tuple[_S, List[str]]:
+    def _assess_req_10(self) -> tuple[_S, list[str]]:
         """ACTIVE: deep verification of the audit chain integrity."""
         from ..verification import AuditChainVerifier
         result = AuditChainVerifier().verify()
@@ -198,7 +202,7 @@ class PCIDSSRegulation(BaseRegulation):
             "Audit chain is empty or missing — log a transaction first.",
         ]
 
-    def _assess_req_11(self) -> Tuple[_S, List[str]]:
+    def _assess_req_11(self) -> tuple[_S, list[str]]:
         days = self._days_since("COMPLYCHAIN_LAST_PENTEST_DATE")
         model_dir = Path(os.environ.get(
             "COMPLYCHAIN_MODEL_PATH", str(Path.home() / ".complychain" / "models")
@@ -217,7 +221,7 @@ class PCIDSSRegulation(BaseRegulation):
         status = _S.PARTIAL if (days is not None or has_ml) else _S.NON_COMPLIANT
         return status, findings
 
-    def _assess_req_12(self) -> Tuple[_S, List[str]]:
+    def _assess_req_12(self) -> tuple[_S, list[str]]:
         if self._env_path_exists("COMPLYCHAIN_IR_PLAN_PATH"):
             return _S.COMPLIANT, []
         if os.environ.get("COMPLYCHAIN_IR_PLAN_PATH"):

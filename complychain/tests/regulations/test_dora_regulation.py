@@ -1,8 +1,6 @@
 """Tests for DORARegulation — applicability, all 5 pillars, VendorManager active check."""
 
-import json
 from datetime import date, timedelta
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest

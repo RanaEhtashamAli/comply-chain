@@ -8,23 +8,21 @@ Falls back to RSA-4096 when liboqs is not available.
 Key storage uses AES-GCM-256 with Scrypt key derivation (OWASP 2024 parameters).
 """
 
-import os
-import json
-import secrets
 import ctypes
-import tempfile
-import shutil
+import json
 import logging
+import os
+import secrets
+import shutil
+import tempfile
 from pathlib import Path
-from contextlib import contextmanager
 from typing import Optional
 
+from cryptography.exceptions import InvalidSignature, InvalidTag
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
-from cryptography.hazmat.primitives import serialization
-from cryptography.exceptions import InvalidTag, InvalidSignature
-from cryptography.hazmat.primitives.asymmetric import rsa, padding
-from cryptography.hazmat.primitives import hashes
 
 from .exceptions import KeyValidationError
 
@@ -189,7 +187,7 @@ class QuantumSafeSigner:
 
         except Exception as e:
             logger.error(f"Key generation failed: {e}")
-            raise RuntimeError(f"Failed to generate {self.algorithm} keys: {e}")
+            raise RuntimeError(f"Failed to generate {self.algorithm} keys: {e}") from e
 
     # ------------------------------------------------------------------
     # Sign / Verify
@@ -231,7 +229,7 @@ class QuantumSafeSigner:
                     hashes.SHA256(),
                 )
         except Exception as e:
-            raise RuntimeError(f"Signing failed: {e}")
+            raise RuntimeError(f"Signing failed: {e}") from e
 
     def verify(self, message: bytes, signature: bytes, public_key: bytes = None) -> bool:
         """Verify a signature. Uses internal public key when public_key is None."""
@@ -259,7 +257,7 @@ class QuantumSafeSigner:
                     # below and surface as a RuntimeError naming the cause.
                     return False
         except Exception as e:
-            raise RuntimeError(f"Verification failed: {e}")
+            raise RuntimeError(f"Verification failed: {e}") from e
 
     # ------------------------------------------------------------------
     # Encrypted key storage (AES-GCM-256 + Scrypt)
@@ -288,7 +286,7 @@ class QuantumSafeSigner:
             aesgcm = AESGCM(derived)
             encrypted_priv = aesgcm.encrypt(nonce, self._private_key, b"")
         except Exception as e:
-            raise KeyStoreError(f"Key encryption failed: {e}")
+            raise KeyStoreError(f"Key encryption failed: {e}") from e
         finally:
             self._zeroize(bytearray(derived))
 
@@ -334,10 +332,10 @@ class QuantumSafeSigner:
         try:
             aesgcm = AESGCM(derived)
             self._private_key = aesgcm.decrypt(nonce, encrypted_priv, b"")
-        except InvalidTag:
-            raise KeyStoreError("Authentication failed — incorrect password or corrupted key store")
+        except InvalidTag as exc:
+            raise KeyStoreError("Authentication failed — incorrect password or corrupted key store") from exc
         except Exception as e:
-            raise KeyStoreError(f"Key decryption failed: {e}")
+            raise KeyStoreError(f"Key decryption failed: {e}") from e
         finally:
             self._zeroize(bytearray(derived))
 
@@ -436,7 +434,11 @@ class QuantumSafeSigner:
             self._public_key = pem_data.encode('ascii')
         else:
             import base64
-            lines = [l for l in pem_data.strip().splitlines() if not l.startswith("-----")]
+            lines = [
+                line
+                for line in pem_data.strip().splitlines()
+                if not line.startswith("-----")
+            ]
             self._public_key = base64.b64decode(''.join(lines))
 
     def import_private_key_pem(self, pem_data: str) -> None:
@@ -445,7 +447,11 @@ class QuantumSafeSigner:
             self._private_key = pem_data.encode('ascii')
         else:
             import base64
-            lines = [l for l in pem_data.strip().splitlines() if not l.startswith("-----")]
+            lines = [
+                line
+                for line in pem_data.strip().splitlines()
+                if not line.startswith("-----")
+            ]
             self._private_key = base64.b64decode(''.join(lines))
 
     def get_public_key(self) -> bytes:

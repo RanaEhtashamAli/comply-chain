@@ -9,19 +9,24 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import TYPE_CHECKING, Annotated, Optional
+
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.table import Table
 
-from .config.logging_config import setup_logging, get_logger
-from .config import get_config
-from .exceptions import ComplyChainError
-from .threat_scanner import GLBAScanner
-from .crypto_engine import QuantumSafeSigner
 from .audit_system import GLBAAuditor
+from .config import get_config
+from .config.logging_config import get_logger, setup_logging
+from .crypto_engine import QuantumSafeSigner
 from .detection.ml_engine import MLEngine
+from .threat_scanner import GLBAScanner
+
+if TYPE_CHECKING:
+    # Imported lazily at call time to keep CLI start-up light; the
+    # annotation still needs the name to resolve for a type checker.
+    from .regulations.base import InstitutionProfile
 
 # Create Typer app
 app = typer.Typer(
@@ -49,14 +54,14 @@ def main(
 ):
     """ComplyChain - GLBA Compliance Toolkit."""
     setup_cli_logging(log_level)
-    
+
     if verbose:
         console.print("[bold blue]ComplyChain[/bold blue] - GLBA Compliance Toolkit")
         console.print(f"Log level: {log_level}")
         console.print(f"Dry run: {dry_run}")
         if config_file:
             console.print(f"Config file: {config_file}")
-    
+
     # Load configuration
     try:
         config = get_config(config_file)
@@ -80,19 +85,19 @@ def scan(
             console=console
         ) as progress:
             task = progress.add_task("Scanning transaction...", total=None)
-            
+
             # Load transaction
-            with open(file, 'r') as f:
+            with open(file) as f:
                 transaction = json.load(f)
-            
+
             # Initialize scanner
             scanner = GLBAScanner()
-            
+
             # Perform scan
             result = scanner.scan(transaction)
-            
+
             progress.update(task, completed=True)
-        
+
         # Display results
         if output:
             with open(output, 'w') as f:
@@ -100,7 +105,7 @@ def scan(
             console.print(f"[green]Results saved to {output}[/green]")
         else:
             console.print_json(data=result)
-            
+
     except Exception as e:
         console.print(f"[red]Scan failed: {e}[/red]")
         sys.exit(1)
@@ -182,17 +187,17 @@ def verify(
             console=console
         ) as progress:
             task = progress.add_task("Verifying signature...", total=None)
-            
+
             # Load files
             with open(file, 'rb') as f:
                 data = f.read()
-            
+
             with open(signature, 'rb') as f:
                 sig_data = f.read()
-            
+
             # Initialize quantum-safe signer
             signer = QuantumSafeSigner()
-            
+
             # Verify signature
             if public_key:
                 with open(public_key, 'rb') as f:
@@ -200,15 +205,15 @@ def verify(
                 is_valid = signer.verify(data, sig_data, pub_key)
             else:
                 is_valid = signer.verify(data, sig_data)
-            
+
             progress.update(task, completed=True)
-        
+
         if is_valid:
             console.print("[green]✓ Signature is valid[/green]")
         else:
             console.print("[red]✗ Signature is invalid[/red]")
             sys.exit(1)
-            
+
     except Exception as e:
         console.print(f"[red]Verification failed: {e}[/red]")
         sys.exit(1)
@@ -227,20 +232,20 @@ def report(
             console=console
         ) as progress:
             task = progress.add_task("Generating report...", total=None)
-            
+
             # Initialize auditor
             auditor = GLBAAuditor()
-            
+
             # Generate report
             pdf_bytes = auditor.generate_report(report_type)
-            
+
             progress.update(task, completed=True)
-        
+
         # Write PDF to output file
         with open(output, 'wb') as f:
             f.write(pdf_bytes)
         console.print(f"[green]Report generated: {output}[/green]")
-        
+
     except Exception as e:
         console.print(f"[red]Report generation failed: {e}[/red]")
         sys.exit(1)
@@ -283,35 +288,35 @@ def train_model(
             console=console
         ) as progress:
             task = progress.add_task("Training ML model...", total=None)
-            
+
             # Load training data
-            with open(input_file, 'r') as f:
+            with open(input_file) as f:
                 training_data = json.load(f)
-            
+
             validation_data = None
             if validation_file:
-                with open(validation_file, 'r') as f:
+                with open(validation_file) as f:
                     validation_data = json.load(f)
-            
+
             # Initialize ML engine
             ml_engine = MLEngine(model_path=model_path)
-            
+
             # Train model
             metrics = ml_engine.train(training_data, validation_data)
-            
+
             progress.update(task, completed=True)
-        
+
         # Display metrics
         table = Table(title="Training Metrics")
         table.add_column("Metric", style="cyan")
         table.add_column("Value", style="magenta")
-        
+
         for key, value in metrics.items():
             table.add_row(key, f"{value:.4f}" if isinstance(value, float) else str(value))
-        
+
         console.print(table)
         console.print("[green]✓ Model training completed[/green]")
-        
+
     except Exception as e:
         console.print(f"[red]Model training failed: {e}[/red]")
         sys.exit(1)
@@ -345,7 +350,7 @@ def compliance(
             ("§314.4(f)",    "Vendor Management",                 "—"),
             ("§314.4(h)",    "Incident Response Plan",            "audit_system"),
         ]
-        for section, description, module in glba_sections:
+        for section, _description, module in glba_sections:
             status = "✓" if config.get(f"compliance.{section}", False) else "⚠"
             table.add_row(section, status, module)
         console.print(table)
@@ -425,17 +430,17 @@ def quantum_verify(
             console=console
         ) as progress:
             task = progress.add_task("Verifying quantum-safe signature...", total=None)
-            
+
             # Load files
             with open(file, 'rb') as f:
                 data = f.read()
-            
+
             with open(signature, 'rb') as f:
                 sig_data = f.read()
-            
+
             # Initialize quantum-safe signer
             signer = QuantumSafeSigner()
-            
+
             # Verify signature
             if public_key:
                 with open(public_key, 'rb') as f:
@@ -443,16 +448,16 @@ def quantum_verify(
                 is_valid = signer.verify(data, sig_data, pub_key)
             else:
                 is_valid = signer.verify(data, sig_data)
-            
+
             progress.update(task, completed=True)
-        
+
         if is_valid:
             console.print("[green]✓ Quantum-safe signature is valid[/green]")
         else:
             console.print("[red]✗ Quantum-safe signature is invalid[/red]")
             console.print("[yellow]Note: If using fallback RSA, ensure you're using the correct public key[/yellow]")
             sys.exit(1)
-            
+
     except Exception as e:
         console.print(f"[red]Quantum verification failed: {e}[/red]")
         sys.exit(1)
@@ -468,7 +473,7 @@ def quantum_keys(
     """Manage quantum-safe cryptographic keys."""
     try:
         signer = QuantumSafeSigner(algorithm=algorithm.upper())
-        
+
         if action == "generate":
             with Progress(
                 SpinnerColumn(),
@@ -476,23 +481,23 @@ def quantum_keys(
                 console=console
             ) as progress:
                 task = progress.add_task(f"Generating {algorithm} keys...", total=None)
-                
+
                 # Generate key pair
                 private_key, public_key = signer.generate_keys()
-                
+
                 progress.update(task, completed=True)
-            
+
             # Save keys
             if output_dir:
                 output_dir.mkdir(parents=True, exist_ok=True)
                 private_path = output_dir / f"private_key_{algorithm}.pem"
                 public_path = output_dir / f"public_key_{algorithm}.pem"
-                
+
                 with open(private_path, 'wb') as f:
                     f.write(private_key)
                 with open(public_path, 'wb') as f:
                     f.write(public_key)
-                
+
                 console.print(f"[green]Keys generated and saved to {output_dir}[/green]")
                 console.print(f"Private key: {private_path}")
                 console.print(f"Public key: {public_path}")
@@ -500,18 +505,18 @@ def quantum_keys(
                 console.print(f"[green]{algorithm.upper()} keys generated[/green]")
                 console.print(f"Private key: {len(private_key)} bytes")
                 console.print(f"Public key: {len(public_key)} bytes")
-        
+
         elif action == "export":
             if not key_file:
                 console.print("[red]Key file required for export[/red]")
                 sys.exit(1)
-            
+
             with open(key_file, 'rb') as f:
                 key_data = f.read()
-            
+
             # Export in PEM format
             pem_data = signer.export_public_key_pem()
-            
+
             if output_dir:
                 output_dir.mkdir(parents=True, exist_ok=True)
                 export_path = output_dir / f"exported_key_{algorithm}.pem"
@@ -521,23 +526,23 @@ def quantum_keys(
             else:
                 console.print("[green]Key exported in PEM format[/green]")
                 console.print(pem_data)
-        
+
         elif action == "import":
             if not key_file:
                 console.print("[red]Key file required for import[/red]")
                 sys.exit(1)
-            
+
             with open(key_file, 'rb') as f:
                 key_data = f.read()
-            
+
             # Import key
             signer.import_public_key_pem(key_data.decode())
-            console.print(f"[green]Key imported successfully[/green]")
-        
+            console.print("[green]Key imported successfully[/green]")
+
         else:
             console.print("[red]Invalid action. Use: generate, export, or import[/red]")
             sys.exit(1)
-            
+
     except Exception as e:
         console.print(f"[red]Key operation failed: {e}[/red]")
         sys.exit(1)
@@ -556,46 +561,46 @@ def benchmark(
             console=console
         ) as progress:
             task = progress.add_task(f"Running {algorithm} benchmarks...", total=samples)
-            
+
             signer = QuantumSafeSigner(algorithm=algorithm.upper())
-            
+
             # Generate test data
             test_data = b"benchmark_test_data" * 1000
-            
+
             # Benchmark key generation
             key_gen_times = []
-            for i in range(min(samples, 10)):  # Limit key generation tests
+            for _ in range(min(samples, 10)):  # Limit key generation tests
                 start_time = time.time()
                 signer.generate_keys()
                 key_gen_times.append(time.time() - start_time)
                 progress.update(task, advance=1)
-            
+
             # Benchmark signing
             sign_times = []
-            for i in range(samples):
+            for _i in range(samples):
                 start_time = time.time()
                 signer.sign(test_data)
                 sign_times.append(time.time() - start_time)
                 progress.update(task, advance=1)
-            
+
             progress.update(task, completed=True)
-        
+
         # Calculate statistics
         avg_key_gen = sum(key_gen_times) / len(key_gen_times)
         avg_sign = sum(sign_times) / len(sign_times)
-        
+
         # Display results
         table = Table(title=f"{algorithm.upper()} Performance Benchmark")
         table.add_column("Operation", style="cyan")
         table.add_column("Average Time (ms)", style="magenta")
         table.add_column("Samples", style="green")
-        
+
         table.add_row("Key Generation", f"{avg_key_gen*1000:.2f}", str(len(key_gen_times)))
         table.add_row("Signing", f"{avg_sign*1000:.2f}", str(len(sign_times)))
-        
+
         console.print(table)
         console.print("[green]✓ Benchmark completed[/green]")
-        
+
     except Exception as e:
         console.print(f"[red]Benchmark failed: {e}[/red]")
         sys.exit(1)
@@ -605,7 +610,7 @@ def benchmark(
 def sanctions_status():
     """Show OFAC/FinCEN sanctions data verification status and live source connectivity."""
     import os
-    from .threat_scanner import SanctionsVerificationStatus
+
 
     scanner = GLBAScanner()
     fincen_key = os.environ.get("COMPLYCHAIN_FINCEN_API_KEY")
@@ -714,8 +719,8 @@ def regulations_assess(
     fmt: str = typer.Option("table", "--format", "-f", help="Output format: table or json"),
 ) -> None:
     """Run a compliance assessment for one or all applicable regulations."""
-    from .regulations.registry import default_registry
     from .regulations.base import ComplianceStatus
+    from .regulations.registry import default_registry
 
     profile = _build_profile(profile_name, jurisdiction, entity_type, processes_cards, eu_nexus)
 
@@ -750,7 +755,7 @@ def regulations_assess(
         ComplianceStatus.NOT_APPLICABLE: "dim",
     }
 
-    for rid, report in reports.items():
+    for report in reports.values():
         colour = _status_colour.get(report.overall_status, "white")
         table = Table(
             title=f"{report.regulation_name} — {profile_name}",
@@ -784,8 +789,10 @@ def regulations_assess(
     # Persist results and emit events
     try:
         import uuid as _uuid
+
+        from .events import Event, default_bus
+        from .events import EventType as _ET
         from .persistence import AssessmentStore
-        from .events import default_bus, Event, EventType as _ET
 
         store = AssessmentStore()
         run_id = str(_uuid.uuid4())
@@ -927,6 +934,7 @@ def generate_sar(
 ):
     """Generate a Suspicious Activity Report (SAR) from a scan result."""
     import json as _json
+
     from .reporting import SARGenerator
 
     if scan_result is None or not scan_result.exists():
@@ -964,13 +972,14 @@ def serve(
     """Start the ComplyChain REST API server (requires: pip install 'complychain[api]')."""
     try:
         import uvicorn
+
         from .api import create_app
         uvicorn.run(create_app(), host=host, port=port, reload=reload)
-    except ImportError:
+    except ImportError as exc:
         console.print(
             "[red]FastAPI/uvicorn not installed. Run: pip install 'complychain[api]'[/red]"
         )
-        raise typer.Exit(1)
+        raise typer.Exit(1) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -1033,11 +1042,11 @@ def monitor_start(
         except KeyboardInterrupt:
             sched.stop()
             console.print("[yellow]Monitoring stopped.[/yellow]")
-    except ImportError:
+    except ImportError as exc2:
         console.print(
             "[red]apscheduler not installed. Run: pip install 'complychain[monitoring]'[/red]"
         )
-        raise typer.Exit(1)
+        raise typer.Exit(1) from exc2
 
 
 @monitor_app.command("list")

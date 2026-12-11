@@ -1,10 +1,10 @@
 """Tests for complychain.detection.ml_engine."""
 
+
 import pytest
-from pathlib import Path
+
 from complychain.detection.ml_engine import MLEngine
 from complychain.exceptions import ModelTrainingError, ThreatScanException
-
 
 SAMPLE_TX = [
     {'amount': 5_000,  'beneficiary': 'Alice', 'sender': 'Bob',  'cross_border': False},

@@ -1,8 +1,10 @@
 """Tests for ExplanationEngine and related dataclasses."""
 
-import pytest
-from complychain.reporting.explainability import ExplanationEngine, Explanation, ExplanationFactor
-
+from complychain.reporting.explainability import (
+    Explanation,
+    ExplanationEngine,
+    ExplanationFactor,
+)
 
 _SCAN_RESULT = {
     "risk_score": 75,

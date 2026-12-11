@@ -1,13 +1,14 @@
 """Tests for complychain.config.logging_config."""
 
 import logging
+
 import pytest
-from pathlib import Path
+
 from complychain.config.logging_config import (
-    setup_logging,
     get_logger,
-    setup_default_logging,
     setup_debug_logging,
+    setup_default_logging,
+    setup_logging,
     setup_production_logging,
 )
 
@@ -55,7 +56,7 @@ def test_setup_logging_with_log_file(tmp_path):
 
 def test_setup_logging_with_nested_log_dir(tmp_path):
     log_file = tmp_path / "subdir" / "nested" / "complychain.log"
-    logger = setup_logging(level="INFO", log_file=log_file)
+    setup_logging(level="INFO", log_file=log_file)
     assert log_file.parent.exists()
 
 

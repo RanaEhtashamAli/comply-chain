@@ -1,6 +1,9 @@
 import pytest
-from complychain.threat_scanner import GLBAScanner, SanctionsVerificationStatus, SecurityError
 
+from complychain.threat_scanner import (
+    GLBAScanner,
+    SecurityError,
+)
 
 # ---------------------------------------------------------------------------
 # Basic scan

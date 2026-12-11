@@ -22,7 +22,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ def _store_file() -> Path:
     return aml_dir() / _FILENAME
 
 
-def append_edge(tx_data: Dict[str, Any], tx_id: str) -> None:
+def append_edge(tx_data: dict[str, Any], tx_id: str) -> None:
     """Record one transaction. Best-effort: never fail the caller's request."""
     try:
         directory = aml_dir()
@@ -56,7 +56,7 @@ def append_edge(tx_data: Dict[str, Any], tx_id: str) -> None:
         logger.warning("Could not persist AML edge: %s", exc)
 
 
-def load_edges(window_seconds: Optional[int] = None) -> List[Dict[str, Any]]:
+def load_edges(window_seconds: Optional[int] = None) -> list[dict[str, Any]]:
     """
     Replay persisted edges, optionally dropping anything older than the window.
 
@@ -68,9 +68,9 @@ def load_edges(window_seconds: Optional[int] = None) -> List[Dict[str, Any]]:
         return []
 
     cutoff = (time.time() - window_seconds) if window_seconds else None
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     try:
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             for line in fh:
                 line = line.strip()
                 if not line:
@@ -88,7 +88,7 @@ def load_edges(window_seconds: Optional[int] = None) -> List[Dict[str, Any]]:
     return rows
 
 
-def rewrite(rows: List[Dict[str, Any]]) -> None:
+def rewrite(rows: list[dict[str, Any]]) -> None:
     """
     Replace the store with `rows`, atomically.
 

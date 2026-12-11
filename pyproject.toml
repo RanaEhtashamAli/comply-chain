@@ -171,6 +171,10 @@ extend-exclude = '''
 [tool.ruff]
 target-version = "py39"
 line-length = 88
+
+# These three live under [tool.ruff.lint]; at the top level ruff warns on
+# every invocation that they are deprecated.
+[tool.ruff.lint]
 select = [
     "E",  # pycodestyle errors
     "W",  # pycodestyle warnings
@@ -184,11 +188,23 @@ ignore = [
     "E501",  # line too long, handled by black
     "B008",  # do not perform function calls in argument defaults
     "C901",  # too complex
+    # PEP 604 unions (`X | None`) are a syntax error at runtime on 3.9, which
+    # is this package's floor. PEP 585 generics (`list[str]`, rule UP006) are
+    # fine there and stay enabled; only the union rules are off.
+    "UP007",
+    "UP045",
 ]
 
-[tool.ruff.per-file-ignores]
+[tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
-"tests/**/*" = ["B011"]
+# The tests live inside the package, so the old "tests/**/*" glob matched
+# nothing and these were never actually ignored.
+"complychain/tests/**" = [
+    "B011",
+    # Several long test modules group a section's imports with the tests that
+    # use them, under the comment block explaining what the section guards.
+    "E402",
+]
 
 [tool.mypy]
 python_version = "3.9"

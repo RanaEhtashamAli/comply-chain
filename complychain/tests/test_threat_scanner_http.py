@@ -7,13 +7,12 @@ method objects at import time (before any fixture runs) so that it can call the
 real bodies directly, while still mocking out requests.get via monkeypatch.
 """
 
-import time
-import pytest
 from unittest.mock import MagicMock
+
+import complychain.threat_scanner as _ts_module
 
 # Capture originals at module-import time, before any fixture patches the class.
 from complychain.threat_scanner import GLBAScanner as _GLBAScanner
-import complychain.threat_scanner as _ts_module
 
 _real_load_ofac         = _GLBAScanner._load_ofac_sdn_list
 _real_load_fincen       = _GLBAScanner._load_fincen_bsa_data
@@ -284,9 +283,6 @@ def test_validate_training_source_calls_load_when_no_cache(monkeypatch):
     # Ensure cache is empty
     scanner._sanction_cache = set()
 
-    samples = [
-        {"amount": 1000, "beneficiary": "SafeParty", "sender": "LegitCorp"},
-    ]
     # Should succeed (the patched _load_* methods return set(), so no sanctions match)
     result = _real_load_sanction_list(scanner)
     assert isinstance(result, set)

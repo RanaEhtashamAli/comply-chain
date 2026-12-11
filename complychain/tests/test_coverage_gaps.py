@@ -11,13 +11,10 @@ Covers:
 """
 
 import json
+import logging
 import os
 import zipfile
-import logging
-import pytest
-from pathlib import Path
-from unittest.mock import patch, MagicMock
-
+from unittest.mock import MagicMock, patch
 
 # ---------------------------------------------------------------------------
 # export/evidence.py — sign path + event
@@ -33,10 +30,11 @@ def test_evidence_sign_returns_none_without_keys(tmp_path):
 
 
 def test_evidence_emits_assessment_completed_event(tmp_path):
+    from complychain.events import EventType, default_bus
     from complychain.export.evidence import EvidencePackage
-    from complychain.events import default_bus, EventType
     events = []
-    handler = lambda e: events.append(e)
+    def handler(e):
+        return events.append(e)
     default_bus.subscribe(EventType.ASSESSMENT_COMPLETED, handler)
     try:
         EvidencePackage().build(output_path=tmp_path / "ev.zip", sign=False)
@@ -90,7 +88,6 @@ def test_evidence_sign_manifest_with_mocked_keys(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_stream_to_syslog_udp_attaches_handler(monkeypatch):
-    import logging
     from complychain.export.siem import SIEMExporter
     logger = logging.getLogger("complychain")
     initial = len(logger.handlers)
@@ -107,7 +104,6 @@ def test_stream_to_syslog_udp_attaches_handler(monkeypatch):
 
 
 def test_stream_to_syslog_tcp(monkeypatch):
-    import logging
     from complychain.export.siem import SIEMExporter
 
     class _FakeSyslogHandler(logging.Handler):
@@ -358,8 +354,9 @@ def test_data_disposal_dispose_file(tmp_path):
 
 
 def test_data_disposal_enforce_retention_dry_run(tmp_path):
-    from complychain.compliance.data_disposal import DataDisposal
     import time
+
+    from complychain.compliance.data_disposal import DataDisposal
     mgr = DataDisposal()
     f = tmp_path / "old.txt"
     f.write_text("old data")

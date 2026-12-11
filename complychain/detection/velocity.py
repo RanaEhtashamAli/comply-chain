@@ -9,7 +9,7 @@ summing to $49,900 over 24 hours).
 import threading
 import time
 from collections import deque
-from typing import Deque, Dict, Optional, Tuple
+from typing import Optional
 
 
 class VelocityWindow:
@@ -18,8 +18,8 @@ class VelocityWindow:
     __slots__ = ("_timestamps", "_amounts", "_window_seconds")
 
     def __init__(self, window_seconds: int) -> None:
-        self._timestamps: Deque[float] = deque()
-        self._amounts: Deque[float] = deque()
+        self._timestamps: deque[float] = deque()
+        self._amounts: deque[float] = deque()
         self._window_seconds = window_seconds
 
     def record(self, timestamp: float, amount: float) -> None:
@@ -64,7 +64,7 @@ class VelocityDetector:
         self._window_seconds = window_seconds
         self._max_count_threshold = max_count_threshold
         self._max_total_threshold = max_total_threshold
-        self._windows: Dict[str, VelocityWindow] = {}
+        self._windows: dict[str, VelocityWindow] = {}
         self._lock = threading.RLock()
 
     def observe(
@@ -92,7 +92,7 @@ class VelocityDetector:
         with self._lock:
             self._windows.pop(entity_id, None)
 
-    def summary(self, entity_id: str) -> Dict[str, float]:
+    def summary(self, entity_id: str) -> dict[str, float]:
         with self._lock:
             win = self._windows.get(entity_id)
         if win is None:

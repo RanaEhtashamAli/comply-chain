@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 from complychain.audit_system import SimpleMerkleTree, chain_exists, read_chain
 
@@ -18,12 +18,12 @@ from complychain.audit_system import SimpleMerkleTree, chain_exists, read_chain
 class AuditVerificationResult:
     ok: bool
     total_entries: int
-    tampered_entries: List[int] = field(default_factory=list)
-    findings: List[str] = field(default_factory=list)
+    tampered_entries: list[int] = field(default_factory=list)
+    findings: list[str] = field(default_factory=list)
     # Entries whose stored merkle_root or hash does not match what the
     # transaction payloads actually produce. tampered_entries covers only the
     # prev_hash linkage, which an editor who rewrites the file keeps intact.
-    content_tampered: List[int] = field(default_factory=list)
+    content_tampered: list[int] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -70,8 +70,8 @@ class AuditChainVerifier:
         if not entries:
             return AuditVerificationResult(ok=True, total_entries=0)
 
-        tampered: List[int] = []
-        content_tampered: List[int] = []
+        tampered: list[int] = []
+        content_tampered: list[int] = []
         prev_hash = self.GENESIS_HASH
 
         # Recompute the Merkle root from the transaction payloads as we go.

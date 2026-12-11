@@ -7,7 +7,6 @@ import pytest
 
 from complychain.detection.ensemble import EnsembleDetector
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -51,7 +50,7 @@ def test_predict_raises_when_not_fitted():
 
 def test_normal_sample_not_anomaly(fitted):
     is_anom, score = fitted.predict(np.array([0.0, 0.0]))
-    assert is_anom == False
+    assert not is_anom
     assert 0.0 <= score <= 1.0
 
 
@@ -97,7 +96,7 @@ def test_small_training_extreme_outlier():
     det = EnsembleDetector(contamination=0.1, lof_n_neighbors=20)
     det.fit(small_data)
     is_anom, score = det.predict(np.array([100.0, 100.0]))
-    assert is_anom == True
+    assert is_anom
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +105,8 @@ def test_small_training_extreme_outlier():
 
 def test_fit_from_transactions():
     transactions = [{"amount": float(i), "count": float(i % 5)} for i in range(50)]
-    extractor = lambda tx: np.array([tx["amount"], tx["count"]])
+    def extractor(tx):
+        return np.array([tx["amount"], tx["count"]])
     det = EnsembleDetector(lof_n_neighbors=20)
     det.fit_from_transactions(transactions, extractor)
     assert det.is_fitted
@@ -116,11 +116,12 @@ def test_fit_from_transactions():
 
 def test_fit_from_transactions_extreme():
     transactions = [{"amount": float(i)} for i in range(50)]
-    extractor = lambda tx: np.array([tx["amount"]])
+    def extractor(tx):
+        return np.array([tx["amount"]])
     det = EnsembleDetector()
     det.fit_from_transactions(transactions, extractor)
     is_anom, score = det.predict(np.array([1_000_000.0]))
-    assert is_anom == True
+    assert is_anom
 
 
 # ---------------------------------------------------------------------------

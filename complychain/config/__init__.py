@@ -7,10 +7,11 @@ with singleton pattern and caching support.
 
 import os
 import threading
-import yaml
-from pathlib import Path
-from typing import Any, Dict, Optional
 from functools import lru_cache
+from pathlib import Path
+from typing import Any, Optional
+
+import yaml
 
 
 class ConfigManager:
@@ -24,14 +25,14 @@ class ConfigManager:
     def __new__(cls):
         with cls._class_lock:
             if cls._instance is None:
-                cls._instance = super(ConfigManager, cls).__new__(cls)
+                cls._instance = super().__new__(cls)
                 cls._instance._lock = threading.Lock()
         return cls._instance
-    
+
     def __init__(self):
         if self._config is None:
             self._load_default_config()
-    
+
     def _load_default_config(self):
         """Load default configuration."""
         self._config = {
@@ -75,14 +76,14 @@ class ConfigManager:
                 "quantum_backend_monitoring": True
             }
         }
-    
-    def load_config(self, config_file: Optional[Path] = None) -> Dict[str, Any]:
+
+    def load_config(self, config_file: Optional[Path] = None) -> dict[str, Any]:
         """
         Load configuration from file.
-        
+
         Args:
             config_file: Path to configuration file
-            
+
         Returns:
             Configuration dictionary
         """
@@ -94,35 +95,35 @@ class ConfigManager:
                 Path("/etc/complychain/config.yaml"),
                 Path(__file__).parent.parent.parent / "config.yaml"
             ]
-            
+
             for location in config_locations:
                 if location.exists():
                     config_file = location
                     break
-        
+
         if config_file and config_file.exists():
             try:
-                with open(config_file, 'r') as f:
+                with open(config_file) as f:
                     file_config = yaml.safe_load(f)
-                
+
                 # Merge with default config if file_config is not None
                 if file_config is not None:
                     self._merge_config(self._config, file_config)
                 self._config_file = config_file
-                
+
             except Exception as e:
                 print(f"Warning: Failed to load config file {config_file}: {e}")
-        
+
         return self._config
-    
-    def _merge_config(self, base: Dict[str, Any], override: Dict[str, Any]):
+
+    def _merge_config(self, base: dict[str, Any], override: dict[str, Any]):
         """Recursively merge configuration dictionaries."""
         for key, value in override.items():
             if key in base and isinstance(base[key], dict) and isinstance(value, dict):
                 self._merge_config(base[key], value)
             else:
                 base[key] = value
-    
+
     def get(self, key: str, default: Any = None) -> Any:
         """Get configuration value by dot-notation key."""
         with self._lock:
@@ -152,22 +153,22 @@ class ConfigManager:
                     config[k] = {}
                 config = config[k]
             config[keys[-1]] = value
-    
+
     def save_config(self, config_file: Optional[Path] = None):
         """
         Save current configuration to file.
-        
+
         Args:
             config_file: Path to save configuration (uses loaded file if None)
         """
         if config_file is None:
             config_file = self._config_file or Path("config.yaml")
-        
+
         config_file.parent.mkdir(parents=True, exist_ok=True)
-        
+
         with open(config_file, 'w') as f:
             yaml.dump(self._config, f, default_flow_style=False, indent=2)
-    
+
     def reload(self):
         """Reload configuration from file."""
         if self._config_file:
@@ -179,13 +180,13 @@ _config_manager = ConfigManager()
 
 
 @lru_cache(maxsize=1)
-def get_config(config_file: Optional[Path] = None) -> Dict[str, Any]:
+def get_config(config_file: Optional[Path] = None) -> dict[str, Any]:
     """
     Get ComplyChain configuration.
-    
+
     Args:
         config_file: Optional path to configuration file
-        
+
     Returns:
         Configuration dictionary
     """
@@ -195,11 +196,11 @@ def get_config(config_file: Optional[Path] = None) -> Dict[str, Any]:
 def get_setting(key: str, default: Any = None) -> Any:
     """
     Get a specific configuration setting.
-    
+
     Args:
         key: Configuration key (dot notation supported)
         default: Default value if key not found
-        
+
     Returns:
         Configuration value
     """
@@ -209,7 +210,7 @@ def get_setting(key: str, default: Any = None) -> Any:
 def set_setting(key: str, value: Any):
     """
     Set a specific configuration setting.
-    
+
     Args:
         key: Configuration key (dot notation supported)
         value: Value to set
@@ -220,8 +221,8 @@ def set_setting(key: str, value: Any):
 def save_config(config_file: Optional[Path] = None):
     """
     Save current configuration to file.
-    
+
     Args:
         config_file: Optional path to save configuration
     """
-    _config_manager.save_config(config_file) 
+    _config_manager.save_config(config_file)

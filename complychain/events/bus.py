@@ -9,7 +9,7 @@ Thread-safe: RLock protects the handler registry.
 import logging
 import threading
 from collections import defaultdict
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Optional
 
 from .types import Event, EventType
 
@@ -20,7 +20,7 @@ _logger = logging.getLogger(__name__)
 class EventBus:
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._handlers: Dict[EventType, List[_Handler]] = defaultdict(list)
+        self._handlers: dict[EventType, list[_Handler]] = defaultdict(list)
 
     def subscribe(self, event_type: EventType, handler: _Handler) -> None:
         with self._lock:

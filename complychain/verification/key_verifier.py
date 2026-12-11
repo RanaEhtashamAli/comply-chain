@@ -12,13 +12,13 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 
 @dataclass
 class KeyVerificationResult:
     ok: bool
-    findings: List[str] = field(default_factory=list)
+    findings: list[str] = field(default_factory=list)
     key_algorithm: Optional[str] = None
     key_age_days: Optional[int] = None
     round_trip_passed: Optional[bool] = None
@@ -51,7 +51,7 @@ class KeyVerifier:
         self._max_key_age_days = max_key_age_days
 
     def verify(self) -> KeyVerificationResult:
-        findings: List[str] = []
+        findings: list[str] = []
         key_age_days: Optional[int] = None
         key_algorithm: Optional[str] = None
 

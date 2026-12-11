@@ -15,14 +15,15 @@ absolute paths — see complychain/compliance/sandbox.py for why.
 
 import logging
 from dataclasses import asdict
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from fastapi.responses import PlainTextResponse
     from pydantic import BaseModel
-    from typing import Any, Dict, List, Optional
 
     from ...compliance.sandbox import (
         SandboxViolation,
@@ -45,11 +46,11 @@ try:
 
     class AssessVendorRequest(BaseModel):
         risk_level: str
-        findings: Optional[List[str]] = None
+        findings: Optional[list[str]] = None
         assessor: Optional[str] = None
 
     class ContractRequest(BaseModel):
-        requirements: List[str]
+        requirements: list[str]
         expiry_date: str
 
     def _vendors():
@@ -70,7 +71,7 @@ try:
                 risk_level=req.risk_level,
             )
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not register vendor: {exc}")
+            raise HTTPException(status_code=400, detail=f"Could not register vendor: {exc}") from exc
         return {"vendor_id": vendor_id}
 
     @router.get("/vendors/report")
@@ -151,7 +152,7 @@ try:
             records = m.assign_all_required(req.employee_id, due_days=req.due_days)
             return {"assigned": [asdict(r) for r in records]}
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not assign training: {exc}")
+            raise HTTPException(status_code=400, detail=f"Could not assign training: {exc}") from exc
 
     @router.post("/training/complete")
     def complete_training(req: CompleteTrainingRequest):
@@ -216,7 +217,7 @@ try:
                 ticket_id=req.ticket_id,
             )
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not record change: {exc}")
+            raise HTTPException(status_code=400, detail=f"Could not record change: {exc}") from exc
         return {"change_id": change_id}
 
     # -----------------------------------------------------------------
@@ -228,7 +229,7 @@ try:
 
     class ScanRequest(BaseModel):
         subpath: Optional[str] = None
-        extensions: Optional[List[str]] = None
+        extensions: Optional[list[str]] = None
 
     class DisposeRequest(BaseModel):
         subpath: str
@@ -268,7 +269,7 @@ try:
         try:
             target = resolve_managed_path(req.subpath)
         except SandboxViolation as exc:
-            raise _sandbox_error(exc)
+            raise _sandbox_error(exc) from exc
 
         if not target.is_dir():
             raise HTTPException(status_code=400, detail="Scan target must be a directory.")
@@ -276,7 +277,7 @@ try:
         try:
             report = DataInventoryScanner().scan(target, extensions=req.extensions)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Scan failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"Scan failed: {exc}") from exc
 
         data = asdict(report)
         # Report paths relative to the root; the absolute layout is not the
@@ -290,7 +291,7 @@ try:
     class SaveReportRequest(BaseModel):
         subpath: Optional[str] = None
         filename: str = "data_inventory_report.json"
-        extensions: Optional[List[str]] = None
+        extensions: Optional[list[str]] = None
 
     @router.post("/data-inventory/save-report")
     def save_inventory_report(req: SaveReportRequest):
@@ -306,7 +307,7 @@ try:
             target = resolve_managed_path(req.subpath)
             destination = resolve_managed_path(req.filename, must_exist=False)
         except SandboxViolation as exc:
-            raise _sandbox_error(exc)
+            raise _sandbox_error(exc) from exc
         if not target.is_dir():
             raise HTTPException(status_code=400, detail="Scan target must be a directory.")
 
@@ -315,7 +316,7 @@ try:
             report = scanner.scan(target, extensions=req.extensions)
             scanner.save_report(report, destination)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Could not save report: {exc}")
+            raise HTTPException(status_code=500, detail=f"Could not save report: {exc}") from exc
         return {"saved_to": relative_to_root(destination), "total_files": report.total_files}
 
     @router.post("/data-disposal/dispose")
@@ -331,7 +332,7 @@ try:
         try:
             target = resolve_managed_path(req.subpath)
         except SandboxViolation as exc:
-            raise _sandbox_error(exc)
+            raise _sandbox_error(exc) from exc
 
         if target.is_dir():
             raise HTTPException(
@@ -398,7 +399,7 @@ try:
             report = GLBAEngine(req.institution_name).assess_compliance()
         except Exception as exc:
             logger.exception("Compliance assessment failed")
-            raise HTTPException(status_code=500, detail=f"Compliance assessment failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"Compliance assessment failed: {exc}") from exc
 
         if fmt == "text":
             return PlainTextResponse(format_glba_report(report))
@@ -445,7 +446,7 @@ try:
                 politically_exposed=req.politically_exposed,
             )
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Transaction check failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Transaction check failed: {exc}") from exc
 
     @router.get("/matrix")
     def compliance_matrix(institution_name: str = "ComplyChain Institution"):
@@ -487,7 +488,7 @@ try:
         try:
             target = resolve_managed_path(req.subpath)
         except SandboxViolation as exc:
-            raise _sandbox_error(exc)
+            raise _sandbox_error(exc) from exc
         if not target.is_dir():
             raise HTTPException(status_code=400, detail="Retention target must be a directory.")
 
@@ -496,7 +497,7 @@ try:
                 target, max_age_days=req.max_age_days, pattern=req.pattern, dry_run=req.dry_run
             )
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Retention enforcement failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"Retention enforcement failed: {exc}") from exc
 
         return {
             "dry_run": req.dry_run,

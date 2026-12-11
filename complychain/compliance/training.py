@@ -8,10 +8,10 @@ enforcement, and compliance reporting.
 import json
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +75,7 @@ class TrainingManager:
         self._store_dir = Path(store_dir) if store_dir else default_dir
         self._store_file = self._store_dir / self.STORE_FILENAME
         # keyed by (employee_id, course_id)
-        self._records: Dict[str, TrainingRecord] = {}
+        self._records: dict[str, TrainingRecord] = {}
         self._load()
 
     # ------------------------------------------------------------------
@@ -103,7 +103,7 @@ class TrainingManager:
         logger.info(f"Training assigned: {employee_id} → {course_id} (due {due[:10]})")
         return record
 
-    def assign_all_required(self, employee_id: str, due_days: Optional[int] = None) -> List[TrainingRecord]:
+    def assign_all_required(self, employee_id: str, due_days: Optional[int] = None) -> list[TrainingRecord]:
         """Assign all REQUIRED_COURSES to an employee."""
         return [self.assign(employee_id, course, due_days) for course in REQUIRED_COURSES]
 
@@ -129,7 +129,7 @@ class TrainingManager:
     # Status & reporting
     # ------------------------------------------------------------------
 
-    def refresh_overdue(self) -> List[TrainingRecord]:
+    def refresh_overdue(self) -> list[TrainingRecord]:
         """Update status of overdue records and return the overdue list."""
         overdue = []
         for record in self._records.values():
@@ -173,7 +173,7 @@ class TrainingManager:
     def compliance_report(self) -> dict:
         """Return organisation-wide training compliance summary."""
         self.refresh_overdue()
-        employees: Dict[str, dict] = {}
+        employees: dict[str, dict] = {}
         for record in self._records.values():
             eid = record.employee_id
             if eid not in employees:

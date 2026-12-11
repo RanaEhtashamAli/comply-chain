@@ -17,14 +17,13 @@ Usage:
 
 import hashlib
 import json
+import logging
 import os
 import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
-
-import logging
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +61,7 @@ class EvidencePackage:
 
     def build(
         self,
-        regulations: Optional[List[str]] = None,
+        regulations: Optional[list[str]] = None,
         output_path: Optional[Path] = None,
         sign: bool = True,
     ) -> Path:
@@ -70,7 +69,7 @@ class EvidencePackage:
         if output_path is None:
             output_path = Path(tempfile.gettempdir()) / f"complychain_evidence_{ts}.zip"
 
-        file_contents: Dict[str, bytes] = {}
+        file_contents: dict[str, bytes] = {}
 
         file_contents["README.txt"] = _AUDIT_README.encode("utf-8")
 
@@ -93,11 +92,11 @@ class EvidencePackage:
             mfa_result.to_dict(), indent=2
         ).encode("utf-8")
 
-        hashes: Dict[str, str] = {
+        hashes: dict[str, str] = {
             name: _sha256_bytes(data) for name, data in file_contents.items()
         }
 
-        manifest: Dict[str, Any] = {
+        manifest: dict[str, Any] = {
             "generated_at": datetime.now(tz=timezone.utc).isoformat(),
             "version": _VERSION,
             "sha256_hashes": hashes,
@@ -128,7 +127,7 @@ class EvidencePackage:
                 zf.writestr(name, data)
 
         try:
-            from ..events import default_bus, Event, EventType
+            from ..events import Event, EventType, default_bus
             default_bus.emit(Event(EventType.ASSESSMENT_COMPLETED, {
                 "evidence_package": str(output_path),
                 "regulations": list(assessments.keys()),
@@ -138,9 +137,9 @@ class EvidencePackage:
 
         return output_path
 
-    def _build_assessments(self, regulations: Optional[List[str]]) -> Dict[str, bytes]:
-        from ..regulations import default_registry, InstitutionProfile
-        results: Dict[str, bytes] = {}
+    def _build_assessments(self, regulations: Optional[list[str]]) -> dict[str, bytes]:
+        from ..regulations import InstitutionProfile, default_registry
+        results: dict[str, bytes] = {}
 
         profile = InstitutionProfile(name="Evidence Package Subject", jurisdiction="US")
 
@@ -168,7 +167,7 @@ class EvidencePackage:
             return json.dumps(read_chain(audit_dir), indent=2, default=str).encode()
         return None
 
-    def _sign_manifest(self, hashes: Dict[str, str]) -> Tuple[Optional[str], Optional[str]]:
+    def _sign_manifest(self, hashes: dict[str, str]) -> tuple[Optional[str], Optional[str]]:
         """
         Sign the hash manifest.
 

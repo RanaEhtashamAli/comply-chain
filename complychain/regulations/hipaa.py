@@ -6,14 +6,18 @@ Protected Health Information (PHI) electronically (ePHI).
 """
 
 import os
-from pathlib import Path
-from typing import Dict, List, Tuple
 
-from .base import BaseRegulation, ComplianceStatus, ControlResult, InstitutionProfile, RegulationReport
+from .base import (
+    BaseRegulation,
+    ComplianceStatus,
+    ControlResult,
+    InstitutionProfile,
+    RegulationReport,
+)
 
 _S = ComplianceStatus
 
-_TITLES: Dict[str, str] = {
+_TITLES: dict[str, str] = {
     "ac":          "§164.312(a)(1) — Access Control",
     "audit":       "§164.312(b) — Audit Controls",
     "integrity":   "§164.312(c)(1) — Integrity",
@@ -55,7 +59,7 @@ class HIPAARegulation(BaseRegulation):
             "contingency":  self._assess_contingency,
             "risk_analysis":self._assess_risk_analysis,
         }
-        controls: Dict[str, ControlResult] = {}
+        controls: dict[str, ControlResult] = {}
         for ctrl_id, assessor in assessors.items():
             status, findings = assessor()
             controls[ctrl_id] = ControlResult(
@@ -70,7 +74,7 @@ class HIPAARegulation(BaseRegulation):
     # Control assessors
     # ------------------------------------------------------------------
 
-    def _assess_access_control(self) -> Tuple[_S, List[str]]:
+    def _assess_access_control(self) -> tuple[_S, list[str]]:
         """§164.312(a)(1) — Unique user IDs, automatic logoff, encryption/decryption."""
         access_ok = self._env_true("COMPLYCHAIN_ACCESS_CONTROLS_ENABLED")
         mfa_ok = self._mfa_enabled()
@@ -90,7 +94,7 @@ class HIPAARegulation(BaseRegulation):
             )
         return (_S.PARTIAL if access_ok or mfa_ok else _S.NON_COMPLIANT), findings
 
-    def _assess_audit(self) -> Tuple[_S, List[str]]:
+    def _assess_audit(self) -> tuple[_S, list[str]]:
         """§164.312(b) — Audit controls: mechanisms that record/examine ePHI activity.
         ACTIVE: verifies audit chain integrity via AuditChainVerifier.
         """
@@ -106,7 +110,7 @@ class HIPAARegulation(BaseRegulation):
             "Audit chain is empty — log transactions before assessing HIPAA compliance.",
         ]
 
-    def _assess_integrity(self) -> Tuple[_S, List[str]]:
+    def _assess_integrity(self) -> tuple[_S, list[str]]:
         """§164.312(c)(1) — Integrity controls: protect ePHI from improper alteration.
         ACTIVE: performs key round-trip verification via KeyVerifier.
         """
@@ -119,7 +123,7 @@ class HIPAARegulation(BaseRegulation):
             "ePHI integrity mechanisms.",
         ]
 
-    def _assess_auth(self) -> Tuple[_S, List[str]]:
+    def _assess_auth(self) -> tuple[_S, list[str]]:
         """§164.312(d) — Person or entity authentication.
         ACTIVE: validates MFA secrets via MFAVerifier.
         """
@@ -134,7 +138,7 @@ class HIPAARegulation(BaseRegulation):
             return _S.COMPLIANT, []
         return _S.PARTIAL, result.findings
 
-    def _assess_transmission(self) -> Tuple[_S, List[str]]:
+    def _assess_transmission(self) -> tuple[_S, list[str]]:
         """§164.312(e)(1) — Transmission security: guard against unauthorized ePHI access."""
         if self._env_true("COMPLYCHAIN_TLS_ENABLED"):
             return _S.COMPLIANT, []
@@ -143,7 +147,7 @@ class HIPAARegulation(BaseRegulation):
             "Set COMPLYCHAIN_TLS_ENABLED=true and enforce TLS 1.2+ for all ePHI transmission.",
         ]
 
-    def _assess_contingency(self) -> Tuple[_S, List[str]]:
+    def _assess_contingency(self) -> tuple[_S, list[str]]:
         """§164.308(a)(7) — Contingency plan: data backup and disaster recovery."""
         if self._env_path_exists("COMPLYCHAIN_IR_PLAN_PATH"):
             return _S.COMPLIANT, []
@@ -158,7 +162,7 @@ class HIPAARegulation(BaseRegulation):
             "Create a contingency plan and set COMPLYCHAIN_IR_PLAN_PATH.",
         ]
 
-    def _assess_risk_analysis(self) -> Tuple[_S, List[str]]:
+    def _assess_risk_analysis(self) -> tuple[_S, list[str]]:
         """§164.308(a)(1)(ii)(A) — Risk analysis: assess potential risks to ePHI confidentiality."""
         days = self._days_since("COMPLYCHAIN_RISK_ASSESSMENT_DATE")
         if days is None:

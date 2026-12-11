@@ -16,9 +16,9 @@ import logging
 logger = logging.getLogger(__name__)
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from pydantic import BaseModel
-    from typing import Optional
 
     router = APIRouter(prefix="/mfa", tags=["mfa"])
 
@@ -44,7 +44,7 @@ try:
         try:
             secret, uri = _manager().enroll(req.user_id, issuer=req.issuer)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Enrolment failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Enrolment failed: {exc}") from exc
         return {
             "user_id": req.user_id,
             "secret": secret,
@@ -66,7 +66,7 @@ try:
         try:
             valid = _manager().verify(req.user_id, req.code)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Verification failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Verification failed: {exc}") from exc
         return {"user_id": req.user_id, "valid": bool(valid)}
 
     @router.delete("/users/{user_id}", status_code=200)

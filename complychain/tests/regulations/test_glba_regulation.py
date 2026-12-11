@@ -1,13 +1,12 @@
 """Tests for GLBARegulation — GLBA adapter over GLBAEngine."""
 
 from datetime import datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
 from complychain.regulations.base import ComplianceStatus, InstitutionProfile
 from complychain.regulations.glba import GLBARegulation
-
 
 _US_FINTECH = InstitutionProfile(name="US Fintech", jurisdiction="US", entity_type="fintech")
 _EU_BANK = InstitutionProfile(name="EU Bank", jurisdiction="EU", entity_type="bank")

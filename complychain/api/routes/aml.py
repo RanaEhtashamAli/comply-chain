@@ -16,14 +16,15 @@ import logging
 import threading
 import uuid
 from dataclasses import asdict
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel
-    from typing import Any, Dict, List, Optional
 
     from ...persistence import aml_store
 
@@ -62,7 +63,7 @@ try:
             _graph = graph
             return _graph
 
-    def record_transaction(tx_data: Dict[str, Any], tx_id: Optional[str] = None) -> str:
+    def record_transaction(tx_data: dict[str, Any], tx_id: Optional[str] = None) -> str:
         """
         Add one transaction to the graph and the store.
 
@@ -100,7 +101,7 @@ try:
         tx_id: Optional[str] = None
 
     class AddTransactionsRequest(BaseModel):
-        transactions: List[TransactionIn]
+        transactions: list[TransactionIn]
 
     @router.post("/transactions")
     def add_transactions(req: AddTransactionsRequest):
@@ -111,7 +112,7 @@ try:
             try:
                 ids.append(record_transaction(tx.model_dump(), tx_id=tx.tx_id))
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Could not add transaction: {exc}")
+                raise HTTPException(status_code=400, detail=f"Could not add transaction: {exc}") from exc
         return {"added": len(ids), "tx_ids": ids}
 
     @router.get("/patterns")
@@ -129,7 +130,7 @@ try:
         try:
             gexf = _get_graph().export_gexf()
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"GEXF export failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"GEXF export failed: {exc}") from exc
         return Response(
             content=gexf,
             media_type="application/xml",

@@ -1,9 +1,11 @@
 """Tests for complychain.crypto_engine (§314.4(c)(3))."""
 
 import stat
+
 import pytest
+
 import complychain.crypto_engine as _ce
-from complychain.crypto_engine import QuantumSafeSigner, KeyStoreError
+from complychain.crypto_engine import KeyStoreError, QuantumSafeSigner
 
 # These two tests drive the ML-DSA backend specifically. They used to pass
 # only because the developer's venv happened to have liboqs-python; in a
@@ -326,6 +328,7 @@ def test_import_guard_does_not_catch_bare_exception():
     """
     import ast
     import inspect
+
     import complychain.crypto_engine as crypto_engine
 
     tree = ast.parse(inspect.getsource(crypto_engine))

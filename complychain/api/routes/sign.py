@@ -1,15 +1,17 @@
 """File signing and signature verification endpoints."""
+from typing import Optional
 
 try:
+
     from fastapi import APIRouter, File, Form, HTTPException, UploadFile
     from fastapi.responses import Response
-    from typing import Optional
 
     router = APIRouter(tags=["sign"])
 
     def _key_dir():
         import os
         from pathlib import Path
+
         from ...crypto_engine import DEFAULT_KEY_DIR
         return Path(os.environ.get("COMPLYCHAIN_KEY_DIR", str(DEFAULT_KEY_DIR)))
 
@@ -61,11 +63,11 @@ try:
         try:
             signer = _resolve_signing_key(algorithm)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Could not resolve signing key: {exc}")
+            raise HTTPException(status_code=500, detail=f"Could not resolve signing key: {exc}") from exc
         try:
             signature = signer.sign(data)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Signing failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"Signing failed: {exc}") from exc
         # The body is raw signature bytes, so the algorithm actually used is
         # reported in headers — otherwise a caller asking for a post-quantum
         # signature has no way to learn it received an RSA one.
@@ -105,7 +107,7 @@ try:
             signer = _signer_for_public_key_pem(pub_key_bytes)
             is_valid = signer.verify(data, sig_data, pub_key_bytes)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Verification failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"Verification failed: {exc}") from exc
 
         return {"valid": is_valid, "algorithm": signer.algorithm}
 

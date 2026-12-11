@@ -12,7 +12,7 @@ import threading
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Optional
 
 from ..regulations.base import RegulationReport
 from .models import AssessmentDiff, AssessmentRecord, ControlDiff
@@ -101,7 +101,7 @@ class AssessmentStore:
         regulation_id: Optional[str] = None,
         days: int = 30,
         limit: int = 200,
-    ) -> List[AssessmentRecord]:
+    ) -> list[AssessmentRecord]:
         """Return records within the last `days`, newest first."""
         cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
         conn = self._connect()
@@ -155,7 +155,7 @@ class AssessmentStore:
 
     def risk_trend(
         self, regulation_id: str, days: int = 30
-    ) -> List[Tuple[str, float]]:
+    ) -> list[tuple[str, float]]:
         """Returns [(iso_date, risk_score), ...] oldest first."""
         cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
         conn = self._connect()
@@ -184,7 +184,7 @@ class AssessmentStore:
         new_controls = latest.report.get("controls", {})
         all_ids = set(old_controls) | set(new_controls)
 
-        diffs: List[ControlDiff] = []
+        diffs: list[ControlDiff] = []
         for cid in sorted(all_ids):
             old_ctrl = old_controls.get(cid, {})
             new_ctrl = new_controls.get(cid, {})

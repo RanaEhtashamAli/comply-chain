@@ -1,20 +1,24 @@
-import os
-import time
 import logging
+import os
 import threading
+import time
 import xml.etree.ElementTree as ET
 from enum import Enum
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Optional
 
-import numpy as np
 import requests
 from sklearn.ensemble import IsolationForest
 
 from .constants import (
-    CTR_THRESHOLD, SAR_THRESHOLD, WIRE_THRESHOLD,
-    STRUCTURING_TX_COUNT, TRAINING_AMOUNT_RATIO_MAX,
-    SANCTIONS_CACHE_TTL, API_TIMEOUT,
-    ML_ANOMALY_THRESHOLD, RISK_WEIGHTS,
+    API_TIMEOUT,
+    CTR_THRESHOLD,
+    ML_ANOMALY_THRESHOLD,
+    RISK_WEIGHTS,
+    SANCTIONS_CACHE_TTL,
+    SAR_THRESHOLD,
+    STRUCTURING_TX_COUNT,
+    TRAINING_AMOUNT_RATIO_MAX,
+    WIRE_THRESHOLD,
 )
 
 logger = logging.getLogger(__name__)
@@ -86,7 +90,7 @@ class GLBAScanner:
         self.glb_risk_factors = dict(RISK_WEIGHTS)
 
         # Sanctions cache
-        self._sanction_cache: Set[str] = set()
+        self._sanction_cache: set[str] = set()
         self._cache_expiry = SANCTIONS_CACHE_TTL
         self._last_cache_update = 0.0
         self._fincen_timeout = API_TIMEOUT
@@ -96,7 +100,7 @@ class GLBAScanner:
         # was attempted and fell back to static data. Callers reporting sanctions
         # coverage need that distinction; a count alone cannot say which list is
         # stale.
-        self._sanctions_sources: Dict[str, Optional[bool]] = {
+        self._sanctions_sources: dict[str, Optional[bool]] = {
             "ofac": None, "unsc": None, "uk": None, "fincen": None,
         }
 
@@ -113,12 +117,12 @@ class GLBAScanner:
     # ------------------------------------------------------------------
 
     @property
-    def sanction_cache(self) -> Set[str]:
+    def sanction_cache(self) -> set[str]:
         with self._lock:
             return self._sanction_cache
 
     @sanction_cache.setter
-    def sanction_cache(self, value: Set[str]) -> None:
+    def sanction_cache(self, value: set[str]) -> None:
         with self._lock:
             self._sanction_cache = value
 
@@ -189,7 +193,7 @@ class GLBAScanner:
         """
         tx_data = _normalise_tx_fields(tx_data)
         risk_score = 0
-        threat_flags: List[str] = []
+        threat_flags: list[str] = []
 
         amount = tx_data.get('amount', 0)
         if amount > self.CTR_THRESHOLD:
@@ -240,7 +244,7 @@ class GLBAScanner:
 
         # Emit events — deferred import to avoid circular dependency
         try:
-            from .events import default_bus, Event, EventType
+            from .events import Event, EventType, default_bus
             final_risk = result['risk_score']
             if threat_flags:
                 default_bus.emit(Event(
@@ -329,7 +333,7 @@ class GLBAScanner:
     # Sanctions screening
     # ------------------------------------------------------------------
 
-    def load_sanction_list(self) -> Set[str]:
+    def load_sanction_list(self) -> set[str]:
         """
         Load OFAC SDN, UNSC consolidated, and UK HMT sanctions lists.
         Results are cached for SANCTIONS_CACHE_TTL seconds.
@@ -352,10 +356,10 @@ class GLBAScanner:
                 return self._sanction_cache
 
         # --- load from live sources outside the lock to avoid blocking ---
-        entities: Set[str] = set()
+        entities: set[str] = set()
         live_sources_loaded = 0
 
-        sources: Dict[str, Optional[bool]] = {
+        sources: dict[str, Optional[bool]] = {
             "ofac": None, "unsc": None, "uk": None, "fincen": None,
         }
 
@@ -412,7 +416,7 @@ class GLBAScanner:
 
         return entities
 
-    def sanctions_coverage(self) -> Dict[str, Any]:
+    def sanctions_coverage(self) -> dict[str, Any]:
         """
         Report which sanctions sources are live, loading them first if needed.
 
@@ -428,7 +432,7 @@ class GLBAScanner:
                 "sources": dict(self._sanctions_sources),
             }
 
-    def _load_ofac_sdn_list(self) -> Set[str]:
+    def _load_ofac_sdn_list(self) -> set[str]:
         """Load OFAC Specially Designated Nationals (SDN) list (publicly available)."""
         try:
             response = requests.get(
@@ -441,7 +445,7 @@ class GLBAScanner:
             ns_uri = 'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN'
             root = ET.fromstring(response.content)
 
-            entities: Set[str] = set()
+            entities: set[str] = set()
             for sdn in (root.findall(f'.//{{{ns_uri}}}sdnEntry') or root.findall('.//sdnEntry')):
                 for tag in ('lastName', 'firstName', f'{{{ns_uri}}}lastName'):
                     name_elem = sdn.find(tag)
@@ -460,7 +464,7 @@ class GLBAScanner:
 
         return self._get_ofac_fallback_data()
 
-    def _load_fincen_bsa_data(self, api_key: str) -> Set[str]:
+    def _load_fincen_bsa_data(self, api_key: str) -> set[str]:
         """Load FinCEN BSA data (requires COMPLYCHAIN_FINCEN_API_KEY)."""
         try:
             response = requests.get(
@@ -474,7 +478,7 @@ class GLBAScanner:
             )
             response.raise_for_status()
             data = response.json()
-            entities: Set[str] = set()
+            entities: set[str] = set()
             for entity in data.get('suspicious_entities', []):
                 if 'name' in entity:
                     entities.add(entity['name'].upper())
@@ -483,7 +487,7 @@ class GLBAScanner:
             logger.warning(f"FinCEN BSA data unavailable: {e}")
             return self._get_fincen_fallback_data()
 
-    def _load_unsc_sanctions(self) -> Set[str]:
+    def _load_unsc_sanctions(self) -> set[str]:
         """Load UN Security Council consolidated sanctions list."""
         try:
             response = requests.get(
@@ -493,7 +497,7 @@ class GLBAScanner:
             )
             response.raise_for_status()
             root = ET.fromstring(response.content)
-            entities: Set[str] = set()
+            entities: set[str] = set()
             for individual in root.findall('.//INDIVIDUAL'):
                 for tag in ('FIRST_NAME', 'SECOND_NAME', 'THIRD_NAME'):
                     elem = individual.find(tag)
@@ -506,7 +510,7 @@ class GLBAScanner:
             logger.warning(f"UNSC sanctions list unavailable: {e}")
         return self._get_unsc_fallback_data()
 
-    def _load_uk_sanctions(self) -> Set[str]:
+    def _load_uk_sanctions(self) -> set[str]:
         """Load UK HMT consolidated sanctions list (CSV)."""
         try:
             import csv
@@ -518,7 +522,7 @@ class GLBAScanner:
                 headers={'User-Agent': 'ComplyChain-GLBA-Scanner/1.0'},
             )
             response.raise_for_status()
-            entities: Set[str] = set()
+            entities: set[str] = set()
             for row in csv.DictReader(StringIO(response.text)):
                 name = row.get('Name') or row.get('name')
                 if name:
@@ -534,23 +538,23 @@ class GLBAScanner:
     # Fallback data (used when live lists are unreachable)
     # ------------------------------------------------------------------
 
-    def _get_ofac_fallback_data(self) -> Set[str]:
+    def _get_ofac_fallback_data(self) -> set[str]:
         return {
             'AL-QAIDA', 'ISIS', 'ISLAMIC STATE', 'TALIBAN', 'HAMAS',
             'HEZBOLLAH', 'BOKO HARAM', 'AL SHABAAB', 'WAGNER GROUP',
             'NORTH KOREA', 'DPRK', 'IRAN REVOLUTIONARY GUARD', 'IRGC',
         }
 
-    def _get_fincen_fallback_data(self) -> Set[str]:
+    def _get_fincen_fallback_data(self) -> set[str]:
         return {
             'MONEY LAUNDERING ORG 1', 'TERROR FINANCING GROUP',
             'CYBER CRIME SYNDICATE', 'DRUG TRAFFICKING ORG', 'CORRUPTION NETWORK',
         }
 
-    def _get_unsc_fallback_data(self) -> Set[str]:
+    def _get_unsc_fallback_data(self) -> set[str]:
         return {'UNSC DESIGNATED 1', 'UNSC DESIGNATED 2', 'UNSC DESIGNATED 3'}
 
-    def _get_uk_fallback_data(self) -> Set[str]:
+    def _get_uk_fallback_data(self) -> set[str]:
         return {'UK SANCTIONED 1', 'UK SANCTIONED 2', 'UK SANCTIONED 3'}
 
     # ------------------------------------------------------------------
@@ -605,9 +609,9 @@ class GLBAScanner:
             for entity in cache
         )
 
-    def _get_compliance_requirements(self, tx_data: dict) -> List[str]:
+    def _get_compliance_requirements(self, tx_data: dict) -> list[str]:
         """Return applicable GLBA/FinCEN requirements for this transaction."""
-        requirements: List[str] = []
+        requirements: list[str] = []
         amount = tx_data.get('amount', 0)
 
         if amount > self.CTR_THRESHOLD:

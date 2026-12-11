@@ -1,7 +1,8 @@
 """Tests for MonitoringScheduler."""
 
-import pytest
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from complychain.monitoring.scheduler import MonitoringScheduler, ScheduledJob
 from complychain.regulations.base import InstitutionProfile
@@ -129,8 +130,9 @@ def test_run_assessment_unknown_regulation():
 
 def test_run_assessment_emits_status_change_event():
     events = []
-    from complychain.events import default_bus, EventType
-    handler = lambda e: events.append(e)
+    from complychain.events import EventType, default_bus
+    def handler(e):
+        return events.append(e)
     default_bus.subscribe(EventType.COMPLIANCE_STATUS_CHANGED, handler)
     try:
         sched = MonitoringScheduler()

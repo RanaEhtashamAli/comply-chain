@@ -74,4 +74,4 @@ __all__ = [
     'FilePermissionError',
     'SignatureVerificationError',
     'MemoryProtectionError',
-] 
+]

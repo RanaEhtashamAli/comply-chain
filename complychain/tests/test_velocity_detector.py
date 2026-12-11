@@ -7,7 +7,6 @@ import pytest
 
 from complychain.detection.velocity import VelocityDetector, VelocityWindow
 
-
 # ---------------------------------------------------------------------------
 # VelocityWindow
 # ---------------------------------------------------------------------------

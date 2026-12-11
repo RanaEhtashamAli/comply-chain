@@ -6,7 +6,7 @@ Uses only sklearn + numpy (already in requirements); no new dependencies.
 """
 
 import threading
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Optional
 
 import numpy as np
 from sklearn.ensemble import IsolationForest
@@ -72,7 +72,7 @@ class EnsembleDetector:
             self._is_fitted = True
         return self
 
-    def predict(self, x: np.ndarray) -> Tuple[bool, float]:
+    def predict(self, x: np.ndarray) -> tuple[bool, float]:
         """
         Returns (is_anomaly, ensemble_score) for a single sample.
         is_anomaly = True when ≥2 of 3 sub-models flag anomaly.
@@ -109,8 +109,8 @@ class EnsembleDetector:
 
     def fit_from_transactions(
         self,
-        transactions: List[Dict[str, Any]],
-        feature_extractor: Callable[[Dict[str, Any]], np.ndarray],
+        transactions: list[dict[str, Any]],
+        feature_extractor: Callable[[dict[str, Any]], np.ndarray],
     ) -> "EnsembleDetector":
         """Convenience: build feature matrix from transactions then call fit()."""
         rows = [feature_extractor(tx).flatten() for tx in transactions]

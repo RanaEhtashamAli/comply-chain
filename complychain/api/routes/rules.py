@@ -11,15 +11,16 @@ The active rule set is persisted on the volume so it survives a restart, and
 
 import logging
 from dataclasses import asdict, is_dataclass
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 _RULES_DOC = "rules.yaml.json"   # {"yaml": "<source>"} — the source is the record
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from pydantic import BaseModel
-    from typing import Any, Dict, Optional
 
     from ...persistence import json_store
 
@@ -29,7 +30,7 @@ try:
         yaml_content: str
 
     class EvaluateRequest(BaseModel):
-        tx_data: Dict[str, Any]
+        tx_data: dict[str, Any]
         # Evaluate ad-hoc YAML instead of the stored set, for trying a rule out
         # before committing to it.
         yaml_content: Optional[str] = None
@@ -38,6 +39,7 @@ try:
         """Build a RuleEngine from YAML source via a temp file (RuleEngine.load takes a path)."""
         import tempfile
         from pathlib import Path
+
         from ...rules import RuleEngine
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as fh:
@@ -95,7 +97,7 @@ try:
         try:
             engine = _engine_from_yaml(req.yaml_content)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}")
+            raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}") from exc
 
         errors = engine.validate()
         if errors:
@@ -124,7 +126,7 @@ try:
             try:
                 engine = _engine_from_yaml(req.yaml_content)
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}")
+                raise HTTPException(status_code=400, detail=f"Could not parse YAML: {exc}") from exc
         else:
             engine = active_engine()
             if engine is None:
@@ -136,7 +138,7 @@ try:
         try:
             result = engine.evaluate(req.tx_data)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Rule evaluation failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Rule evaluation failed: {exc}") from exc
 
         return {"result": _serialise(result)}
 

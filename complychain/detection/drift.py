@@ -10,7 +10,7 @@ Pure stdlib + numpy; no scipy required.
 
 import threading
 from collections import deque
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Optional
 
 
 class DriftDetector:
@@ -82,7 +82,7 @@ class DriftDetector:
     def n_seen(self) -> int:
         return self._n_seen
 
-    def summary(self) -> Dict[str, Any]:
+    def summary(self) -> dict[str, Any]:
         with self._lock:
             scores = list(self._scores)
         n = len(scores)

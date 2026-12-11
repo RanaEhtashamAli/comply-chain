@@ -10,7 +10,6 @@ import os
 import secrets
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +65,7 @@ class DataDisposal:
         max_age_days: int,
         pattern: str = '*',
         dry_run: bool = False,
-    ) -> List[Path]:
+    ) -> list[Path]:
         """
         Delete files in *directory* matching *pattern* older than *max_age_days*.
 
@@ -84,7 +83,7 @@ class DataDisposal:
             return []
 
         cutoff = datetime.now() - timedelta(days=max_age_days)
-        disposed: List[Path] = []
+        disposed: list[Path] = []
 
         for path in directory.glob(pattern):
             if not path.is_file():

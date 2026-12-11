@@ -3,15 +3,12 @@
 import json
 import threading
 import time
-from unittest.mock import MagicMock, patch
-
-import pytest
+from unittest.mock import patch
 
 from complychain.events.bus import EventBus
-from complychain.events.types import Event, EventType
 from complychain.events.slack import SlackEmitter
+from complychain.events.types import Event, EventType
 from complychain.events.webhook import WebhookEmitter
-
 
 # ---------------------------------------------------------------------------
 # EventType + Event dataclass
@@ -78,7 +75,8 @@ def test_handler_exception_does_not_propagate():
 def test_unsubscribe_removes_handler():
     bus = EventBus()
     received = []
-    handler = lambda e: received.append(e)
+    def handler(e):
+        return received.append(e)
     bus.subscribe(EventType.SANCTION_HIT, handler)
     removed = bus.unsubscribe(EventType.SANCTION_HIT, handler)
     assert removed is True
@@ -88,7 +86,8 @@ def test_unsubscribe_removes_handler():
 
 def test_unsubscribe_returns_false_when_not_registered():
     bus = EventBus()
-    handler = lambda e: None
+    def handler(e):
+        return None
     removed = bus.unsubscribe(EventType.THREAT_DETECTED, handler)
     assert removed is False
 
@@ -290,7 +289,6 @@ def test_webhook_empty_env_no_urls(monkeypatch):
 
 def test_webhook_queue_full_drops_event():
     """When queue is full, event is dropped with a log warning — no exception."""
-    import queue as _q
     bus = EventBus()
     emitter = WebhookEmitter(urls=["https://wh.example.com/"], bus=bus)
     # Fill the queue manually to force queue.Full on the next put_nowait

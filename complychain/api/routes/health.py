@@ -2,6 +2,7 @@
 
 try:
     from fastapi import APIRouter
+
     from ..schemas import HealthResponse
 
     router = APIRouter(tags=["health"])
@@ -12,7 +13,7 @@ try:
 
     @router.get("/health/detailed")
     def health_detailed():
-        from ...verification import KeyVerifier, AuditChainVerifier, MFAVerifier
+        from ...verification import AuditChainVerifier, KeyVerifier, MFAVerifier
         return {
             "status": "ok",
             "version": "3.0.0",

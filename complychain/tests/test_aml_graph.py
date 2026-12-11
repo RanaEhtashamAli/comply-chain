@@ -1,7 +1,7 @@
 """Tests for AMLGraph graph-based AML pattern detection."""
 
 import time
-import pytest
+
 from complychain.detection.graph import AMLGraph, AMLPattern
 
 

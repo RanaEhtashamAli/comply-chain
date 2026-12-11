@@ -2,9 +2,6 @@
 
 import json
 from datetime import date, timedelta
-from pathlib import Path
-
-import pytest
 
 from complychain.regulations.base import ComplianceStatus, InstitutionProfile
 from complychain.regulations.pci_dss import PCIDSSRegulation

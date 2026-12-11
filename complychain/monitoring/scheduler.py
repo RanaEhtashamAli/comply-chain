@@ -19,9 +19,9 @@ Usage:
 """
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from ..regulations.base import InstitutionProfile
 
@@ -46,7 +46,7 @@ class MonitoringScheduler:
     ) -> None:
         self._store = store
         self._bus = bus
-        self._jobs: Dict[str, ScheduledJob] = {}
+        self._jobs: dict[str, ScheduledJob] = {}
         self._scheduler: Optional[Any] = None
         self._running = False
 
@@ -123,7 +123,7 @@ class MonitoringScheduler:
         self._running = False
         self._emit("MONITORING_STOPPED", {"job_count": len(self._jobs)})
 
-    def list_jobs(self) -> List[ScheduledJob]:
+    def list_jobs(self) -> list[ScheduledJob]:
         return list(self._jobs.values())
 
     @property
@@ -185,9 +185,9 @@ class MonitoringScheduler:
                 "new_status": new_status,
             })
 
-    def _emit(self, event_type_str: str, payload: Dict[str, Any]) -> None:
+    def _emit(self, event_type_str: str, payload: dict[str, Any]) -> None:
         try:
-            from ..events import default_bus, Event, EventType
+            from ..events import Event, EventType, default_bus
             et = EventType(event_type_str.lower())
             default_bus.emit(Event(et, payload))
         except Exception:

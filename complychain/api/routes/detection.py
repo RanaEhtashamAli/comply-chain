@@ -22,15 +22,16 @@ thousand transactions or none:
 import logging
 import threading
 import time
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 _DRIFT_DOC = "drift_scores.json"
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from pydantic import BaseModel
-    from typing import Any, Dict, List, Optional
 
     from ...persistence import aml_store, json_store
 
@@ -82,7 +83,7 @@ try:
             _drift = detector
             return _drift
 
-    def observe_scan(tx_data: Dict[str, Any], result: Dict[str, Any]) -> None:
+    def observe_scan(tx_data: dict[str, Any], result: dict[str, Any]) -> None:
         """
         Feed a scan to the velocity and drift detectors.
 
@@ -160,11 +161,11 @@ try:
         return {"ok": True}
 
     class EnsembleFitRequest(BaseModel):
-        transactions: List[Dict[str, Any]]
+        transactions: list[dict[str, Any]]
         contamination: float = 0.1
 
     class EnsemblePredictRequest(BaseModel):
-        tx_data: Dict[str, Any]
+        tx_data: dict[str, Any]
 
     @router.post("/ensemble/fit")
     def ensemble_fit(req: EnsembleFitRequest):
@@ -183,12 +184,12 @@ try:
             detector = EnsembleDetector(contamination=req.contamination)
             detector.fit_from_transactions(req.transactions, engine._extract_features)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Ensemble fit failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"Ensemble fit failed: {exc}") from exc
 
         _ENSEMBLE["detector"] = detector
         return {"fitted": detector.is_fitted, "samples": len(req.transactions)}
 
-    _ENSEMBLE: Dict[str, Any] = {"detector": None}
+    _ENSEMBLE: dict[str, Any] = {"detector": None}
 
     @router.post("/ensemble/predict")
     def ensemble_predict(req: EnsemblePredictRequest):

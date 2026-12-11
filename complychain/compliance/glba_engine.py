@@ -5,14 +5,12 @@ Implements Gramm-Leach-Bliley Act (GLBA) compliance controls per 16 CFR §314
 (FTC Safeguards Rule, amended 2023)
 """
 
-import os
-import json
 import logging
-from datetime import datetime, timedelta
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+import os
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from enum import Enum
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # GLBA Compliance Requirements (16 CFR §314.4, FTC Safeguards Rule 2023)
@@ -180,7 +178,7 @@ class ComplianceControl:
     status: ComplianceStatus
     last_audit: datetime
     next_audit: datetime
-    findings: List[str] = field(default_factory=list)
+    findings: list[str] = field(default_factory=list)
     remediation_required: bool = False
 
 
@@ -189,9 +187,9 @@ class GLBAComplianceReport:
     institution_name: str
     report_date: datetime
     overall_status: ComplianceStatus
-    controls: Dict[str, ComplianceControl]
+    controls: dict[str, ComplianceControl]
     risk_score: float
-    recommendations: List[str]
+    recommendations: list[str]
     next_review_date: datetime
 
 
@@ -203,7 +201,7 @@ class GLBAEngine:
     def __init__(self, institution_name: str):
         self.institution_name = institution_name
         self.logger = logging.getLogger(__name__)
-        self.controls: Dict[str, ComplianceControl] = {}
+        self.controls: dict[str, ComplianceControl] = {}
         self.risk_calculator = GLBARiskCalculator()
         self._initialize_controls()
 
@@ -239,12 +237,12 @@ class GLBAEngine:
             next_review_date=datetime.now() + timedelta(days=30),
         )
 
-    def _assess_control(self, control_id: str) -> Tuple[ComplianceStatus, List[str]]:
+    def _assess_control(self, control_id: str) -> tuple[ComplianceStatus, list[str]]:
         """
         Assess a single GLBA control against observable system state.
         Checks environment variables, file-system artifacts, and configuration.
         """
-        findings: List[str] = []
+        findings: list[str] = []
 
         if control_id == 'risk_assessment':
             last_date = os.environ.get('COMPLYCHAIN_RISK_ASSESSMENT_DATE')
@@ -422,7 +420,7 @@ class GLBAEngine:
         return ComplianceStatus.PENDING, findings
 
     def _calculate_overall_status(self) -> ComplianceStatus:
-        counts = {s: 0 for s in ComplianceStatus}
+        counts = dict.fromkeys(ComplianceStatus, 0)
         for c in self.controls.values():
             counts[c.status] += 1
         if counts[ComplianceStatus.NON_COMPLIANT] > 0:
@@ -433,7 +431,7 @@ class GLBAEngine:
             return ComplianceStatus.PENDING
         return ComplianceStatus.COMPLIANT
 
-    def _generate_recommendations(self) -> List[str]:
+    def _generate_recommendations(self) -> list[str]:
         recommendations = []
         for control in self.controls.values():
             if control.status == ComplianceStatus.NON_COMPLIANT:
@@ -454,7 +452,7 @@ class GLBAEngine:
         transaction_type: str,
         high_risk_customer: bool = False,
         politically_exposed: bool = False,
-    ) -> Dict:
+    ) -> dict:
         """
         Evaluate one transaction against the BSA/FinCEN reporting thresholds.
 
@@ -486,7 +484,7 @@ class GLBAEngine:
             'STRUCTURED_TRANSACTION': False,
         }
 
-        compliance_check: Dict = {
+        compliance_check: dict = {
             'compliant': True,
             'transaction_type': tx_type or 'unspecified',
             'thresholds_exceeded': [],
@@ -517,7 +515,7 @@ class GLBAEngine:
             compliance_check['compliant'] = False
         return compliance_check
 
-    def generate_compliance_matrix(self) -> Dict:
+    def generate_compliance_matrix(self) -> dict:
         return {
             'institution': self.institution_name,
             'assessment_date': datetime.now().isoformat(),
@@ -563,7 +561,7 @@ class GLBARiskCalculator:
         ComplianceStatus.PENDING: 0.5,
     }
 
-    def calculate_risk_score(self, controls: Dict[str, ComplianceControl]) -> float:
+    def calculate_risk_score(self, controls: dict[str, ComplianceControl]) -> float:
         if not controls:
             return 1.0
         weighted_sum = 0.0
@@ -590,7 +588,7 @@ def validate_glba_requirements() -> bool:
     return required_sections.issubset(present)
 
 
-def get_glba_section_mapping() -> Dict[str, str]:
+def get_glba_section_mapping() -> dict[str, str]:
     """Return mapping of control IDs to GLBA sections."""
     return {cid: info['section'] for cid, info in GLBA_REQUIREMENTS.items()}
 

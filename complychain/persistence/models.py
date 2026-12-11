@@ -1,7 +1,7 @@
 """Plain dataclasses for persisted assessment records — no ORM dependency."""
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 
 @dataclass
@@ -13,7 +13,7 @@ class AssessmentRecord:
     assessed_at: str        # ISO-8601
     overall_status: str
     risk_score: float
-    report: Dict[str, Any]  # deserialized RegulationReport.to_dict()
+    report: dict[str, Any]  # deserialized RegulationReport.to_dict()
 
 
 @dataclass
@@ -36,4 +36,4 @@ class AssessmentDiff:
     new_risk_score: float
     risk_delta: float               # positive = degraded, negative = improved
     status_changed: bool
-    control_diffs: List[ControlDiff] = field(default_factory=list)
+    control_diffs: list[ControlDiff] = field(default_factory=list)

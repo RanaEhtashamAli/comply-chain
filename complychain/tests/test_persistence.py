@@ -1,15 +1,12 @@
 """Tests for AssessmentStore — SQLite persistence for RegulationReport."""
 
 import time
-from datetime import datetime
-from pathlib import Path
 
 import pytest
 
-from complychain.persistence import AssessmentStore, AssessmentDiff, AssessmentRecord
-from complychain.regulations.glba import GLBARegulation
+from complychain.persistence import AssessmentDiff, AssessmentStore
 from complychain.regulations.base import InstitutionProfile
-
+from complychain.regulations.glba import GLBARegulation
 
 _PROFILE = InstitutionProfile(
     name="Test Bank", jurisdiction="US", entity_type="bank"
@@ -36,7 +33,7 @@ def test_store_creates_db_file(tmp_path):
 
 def test_store_uses_env_var(tmp_path, monkeypatch):
     monkeypatch.setenv("COMPLYCHAIN_ASSESSMENT_DIR", str(tmp_path))
-    store = AssessmentStore()
+    AssessmentStore()
     assert (tmp_path / "assessments.db").exists()
 
 

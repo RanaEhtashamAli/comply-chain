@@ -1,13 +1,12 @@
 """Tests for HIPAARegulation."""
 
-import os
-import pytest
-from unittest.mock import patch
 
-from complychain.regulations.hipaa import HIPAARegulation
 from complychain.regulations.base import (
-    ComplianceStatus, InstitutionProfile, RegulationReport,
+    ComplianceStatus,
+    InstitutionProfile,
+    RegulationReport,
 )
+from complychain.regulations.hipaa import HIPAARegulation
 
 
 def _covered(name="Test Hospital"):

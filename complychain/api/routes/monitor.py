@@ -1,9 +1,10 @@
 """Continuous monitoring job endpoints."""
+from typing import Any
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from pydantic import BaseModel
-    from typing import Any, Dict, Optional
 
     router = APIRouter(prefix="/monitor", tags=["monitor"])
 
@@ -30,14 +31,15 @@ try:
     def _jobs_file():
         return _monitor_dir() / "jobs.json"
 
-    def _job_to_dict(job) -> Dict[str, Any]:
+    def _job_to_dict(job) -> dict[str, Any]:
         from dataclasses import asdict
         d = asdict(job)
         d["last_run"] = job.last_run.isoformat() if job.last_run else None
         return d
 
-    def _job_from_dict(data: Dict[str, Any]):
+    def _job_from_dict(data: dict[str, Any]):
         from datetime import datetime
+
         from ...monitoring.scheduler import ScheduledJob
         from ...regulations.base import InstitutionProfile
         return ScheduledJob(
@@ -70,7 +72,7 @@ try:
 
     @router.post("")
     def create_monitor(req: CreateMonitorRequest):
-        from ...regulations import default_registry, InstitutionProfile
+        from ...regulations import InstitutionProfile, default_registry
 
         if default_registry.get(req.regulation) is None:
             raise HTTPException(status_code=400, detail=f"Unknown regulation '{req.regulation}'.")
@@ -94,7 +96,7 @@ try:
         try:
             job_id = scheduler.schedule(req.regulation, req.schedule, profile)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid schedule: {exc}")
+            raise HTTPException(status_code=400, detail=f"Invalid schedule: {exc}") from exc
 
         _persist(scheduler)
         job = next(j for j in scheduler.list_jobs() if j.job_id == job_id)

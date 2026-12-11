@@ -12,33 +12,34 @@ on startup, so a restart does not silently unsubscribe every consumer.
 
 import logging
 import threading
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 _SUBSCRIBERS_DOC = "event_subscribers.json"
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel
-    from typing import Any, Dict, List, Optional
 
     from ...persistence import json_store
 
     router = APIRouter(tags=["integrations"])
 
-    _emitters: Dict[str, Any] = {}
+    _emitters: dict[str, Any] = {}
     _lock = threading.Lock()
 
     # -----------------------------------------------------------------
     # Event subscribers
     # -----------------------------------------------------------------
 
-    def _config() -> Dict[str, Any]:
+    def _config() -> dict[str, Any]:
         return json_store.load(_SUBSCRIBERS_DOC, {"webhook_urls": [], "webhook_secret": None,
                                                   "slack_webhook_url": None})
 
-    def _rebuild_emitters() -> Dict[str, Any]:
+    def _rebuild_emitters() -> dict[str, Any]:
         """
         Tear down and re-attach emitters to match stored configuration.
 
@@ -46,8 +47,8 @@ try:
         the old ones must be stopped or events would be delivered twice.
         """
         from ...events import default_bus
-        from ...events.webhook import WebhookEmitter
         from ...events.slack import SlackEmitter
+        from ...events.webhook import WebhookEmitter
 
         cfg = _config()
         with _lock:
@@ -87,12 +88,12 @@ try:
                 logger.warning("Could not start event emitters: %s", exc)
 
     class SubscribersRequest(BaseModel):
-        webhook_urls: List[str] = []
+        webhook_urls: list[str] = []
         # HMAC-SHA256 signing secret for webhook deliveries.
         webhook_secret: Optional[str] = None
         slack_webhook_url: Optional[str] = None
 
-    def _redact(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    def _redact(cfg: dict[str, Any]) -> dict[str, Any]:
         """Never echo secrets back; a configuration read should not leak them."""
         return {
             "webhook_urls": cfg.get("webhook_urls", []),
@@ -116,7 +117,7 @@ try:
         try:
             _rebuild_emitters()
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not start emitters: {exc}")
+            raise HTTPException(status_code=400, detail=f"Could not start emitters: {exc}") from exc
         return _redact(_config())
 
     @router.delete("/events/subscribers")
@@ -156,7 +157,7 @@ try:
 
     class TestEventRequest(BaseModel):
         event_type: str = "threat_detected"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
     @router.post("/events/test")
     def emit_test_event(req: TestEventRequest):
@@ -165,16 +166,16 @@ try:
         end, rather than waiting for real traffic to prove the wiring.
         """
         ensure_emitters_started()
-        from ...events import default_bus, Event
+        from ...events import Event, default_bus
         from ...events.types import EventType
 
         try:
             event_type = EventType(req.event_type)
-        except ValueError:
+        except ValueError as exc2:
             raise HTTPException(
                 status_code=400,
                 detail=f"Unknown event type '{req.event_type}'. See GET /events/types.",
-            )
+            ) from exc2
         delivered = default_bus.emit(Event(event_type, {**req.payload, "test": True}))
         return {"emitted": req.event_type, "handlers_invoked": delivered}
 
@@ -185,7 +186,7 @@ try:
     _FORMATS = {"json", "cef", "leef"}
 
     class SiemScanRequest(BaseModel):
-        scan_result: Dict[str, Any]
+        scan_result: dict[str, Any]
         fmt: str = "cef"
 
     class SiemSyslogRequest(BaseModel):
@@ -212,7 +213,7 @@ try:
         try:
             payload = SIEMExporter().export_scan_result(req.scan_result, fmt=fmt)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}") from exc
         return Response(content=payload, media_type="text/plain")
 
     class SiemAssessmentRequest(BaseModel):
@@ -223,7 +224,7 @@ try:
     @router.post("/siem/export/assessment")
     def siem_export_assessment(req: SiemAssessmentRequest):
         from ...export.siem import SIEMExporter
-        from ...regulations import default_registry, InstitutionProfile
+        from ...regulations import InstitutionProfile, default_registry
 
         fmt = _check_fmt(req.fmt)
         regulation = default_registry.get(req.regulation)
@@ -233,33 +234,33 @@ try:
         try:
             payload = SIEMExporter().export_assessment(report, fmt=fmt)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}") from exc
         return Response(content=payload, media_type="text/plain")
 
     class SiemEventRequest(BaseModel):
         event_type: str = "threat_detected"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         fmt: str = "cef"
 
     @router.post("/siem/export/event")
     def siem_export_event(req: SiemEventRequest):
         """Render a single event in SIEM format, without emitting it to subscribers."""
-        from ...export.siem import SIEMExporter
         from ...events import Event
         from ...events.types import EventType
+        from ...export.siem import SIEMExporter
 
         fmt = _check_fmt(req.fmt)
         try:
             event_type = EventType(req.event_type)
-        except ValueError:
+        except ValueError as exc3:
             raise HTTPException(
                 status_code=400,
                 detail=f"Unknown event type '{req.event_type}'. See GET /events/types.",
-            )
+            ) from exc3
         try:
             payload = SIEMExporter().export_event(Event(event_type, req.payload), fmt=fmt)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}")
+            raise HTTPException(status_code=400, detail=f"SIEM export failed: {exc}") from exc
         return Response(content=payload, media_type="text/plain")
 
     @router.post("/siem/syslog")
@@ -271,7 +272,7 @@ try:
         try:
             SIEMExporter().stream_to_syslog(req.host, port=req.port, protocol=req.protocol.lower())
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not attach syslog handler: {exc}")
+            raise HTTPException(status_code=400, detail=f"Could not attach syslog handler: {exc}") from exc
         return {"ok": True, "host": req.host, "port": req.port, "protocol": req.protocol.lower()}
 
 except ImportError:

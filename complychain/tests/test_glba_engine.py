@@ -1,20 +1,18 @@
 """Tests for complychain.compliance.glba_engine — GLBAEngine and helpers."""
 
 import json
-import pytest
 from datetime import datetime
+
 from complychain.compliance.glba_engine import (
+    GLBA_REQUIREMENTS,
+    ComplianceControl,
+    ComplianceStatus,
     GLBAEngine,
     GLBARiskCalculator,
-    ComplianceStatus,
-    ComplianceControl,
-    GLBA_REQUIREMENTS,
-    GLBA_THRESHOLDS,
-    validate_glba_requirements,
-    get_glba_section_mapping,
     format_glba_report,
+    get_glba_section_mapping,
+    validate_glba_requirements,
 )
-
 
 # ---------------------------------------------------------------------------
 # GLBAEngine — init and controls

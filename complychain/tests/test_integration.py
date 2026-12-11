@@ -2,9 +2,7 @@
 End-to-end integration tests: scan → sign → audit → report pipeline.
 """
 
-import pytest
-from complychain import GLBAScanner, GLBAAuditor, QuantumSafeSigner
-
+from complychain import GLBAAuditor, GLBAScanner, QuantumSafeSigner
 
 SAMPLE_TRANSACTIONS = [
     {'amount': 5_000,  'beneficiary': 'Alice Corp', 'sender': 'Bob LLC',  'cross_border': False},

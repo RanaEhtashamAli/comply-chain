@@ -20,13 +20,13 @@ import logging
 import logging.handlers
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 _VERSION = "3.0.0"
 _VENDOR = "ComplyChain"
 _PRODUCT = "ComplyChain"
 
-_SEVERITY_MAP: Dict[int, int] = {
+_SEVERITY_MAP: dict[int, int] = {
     0:  0,  10: 1,  20: 2,  30: 3,  40: 4,
     50: 5,  60: 6,  70: 7,  80: 8,  90: 9,  100: 10,
 }
@@ -61,7 +61,7 @@ _HANDLED_KEYS = frozenset(
 )
 
 
-def _extension_pairs(payload: Dict[str, Any]) -> list:
+def _extension_pairs(payload: dict[str, Any]) -> list:
     """
     Render the payload fields the formatters do not special-case.
 
@@ -108,7 +108,7 @@ class SIEMExporter:
         # exported as risk=0, severity 0, outcome "success" — a real alert
         # arriving at the SIEM indistinguishable from a routine one.
         risk = detail.get("risk_score", 0) if isinstance(detail, dict) else 0
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "event_id": d.get("event_id", ""),
             "event_type": d.get("event_type", ""),
             "timestamp": d.get("timestamp", time.time()),
@@ -118,7 +118,7 @@ class SIEMExporter:
         return self._dispatch(payload, fmt, name=d.get("event_type", "event"))
 
     def export_scan_result(self, scan_result: dict, fmt: str = "json") -> str:
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "event_type": "scan_result",
             "timestamp": time.time(),
             "risk_score": scan_result.get("risk_score", 0),
@@ -139,7 +139,7 @@ class SIEMExporter:
             risk = round(float(d.get("risk_score", 0) or 0) * 100, 1)
         except (TypeError, ValueError):
             risk = 0
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "event_type": "compliance_assessment",
             "timestamp": time.time(),
             "regulation_id": d.get("regulation_id", ""),
@@ -168,7 +168,7 @@ class SIEMExporter:
     # Format dispatchers
     # ------------------------------------------------------------------
 
-    def _dispatch(self, payload: Dict[str, Any], fmt: str, name: str) -> str:
+    def _dispatch(self, payload: dict[str, Any], fmt: str, name: str) -> str:
         fmt = fmt.lower()
         if fmt == "json":
             return self._to_json(payload)
@@ -178,7 +178,7 @@ class SIEMExporter:
             return self._to_leef(payload, name)
         raise ValueError(f"Unsupported SIEM format: '{fmt}'. Use 'json', 'cef', or 'leef'.")
 
-    def _to_json(self, payload: Dict[str, Any]) -> str:
+    def _to_json(self, payload: dict[str, Any]) -> str:
         risk = payload.get("risk_score", 0) or 0
         # An explicit verdict beats a guess from a risk number: a
         # NON_COMPLIANT assessment scoring 45 is a failure regardless of where
@@ -188,7 +188,7 @@ class SIEMExporter:
             outcome = "success" if status == "COMPLIANT" else "failure"
         else:
             outcome = "failure" if risk >= 70 else "success"
-        out: Dict[str, Any] = {
+        out: dict[str, Any] = {
             "@timestamp": _ts_iso(payload.get("timestamp")),
             "log": {"level": "warning" if risk >= 50 or outcome == "failure" else "info"},
             "event": {
@@ -199,7 +199,7 @@ class SIEMExporter:
         }
         return json.dumps(out, default=str)
 
-    def _to_cef(self, payload: Dict[str, Any], name: str) -> str:
+    def _to_cef(self, payload: dict[str, Any], name: str) -> str:
         # round, not truncate: 49.7 is nearer severity 5 than severity 4.
         risk = int(round(float(payload.get("risk_score", 0) or 0)))
         severity = _risk_to_cef_severity(risk)
@@ -224,7 +224,7 @@ class SIEMExporter:
             f"{_escape_cef(name)}|{severity}|{ext}"
         )
 
-    def _to_leef(self, payload: Dict[str, Any], name: str) -> str:
+    def _to_leef(self, payload: dict[str, Any], name: str) -> str:
         risk = int(round(float(payload.get("risk_score", 0) or 0)))
         flags = payload.get("threat_flags", [])
         ts = _ts_iso(payload.get("timestamp"))

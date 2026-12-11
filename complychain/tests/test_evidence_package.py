@@ -2,8 +2,6 @@
 
 import json
 import zipfile
-import pytest
-from pathlib import Path
 
 from complychain.export.evidence import EvidencePackage
 

@@ -6,6 +6,7 @@ logger = logging.getLogger(__name__)
 
 try:
     from fastapi import APIRouter, HTTPException
+
     from ..schemas import AssessRequest
 
     router = APIRouter(prefix="/regulations", tags=["regulations"])
@@ -21,7 +22,7 @@ try:
         Which regulations apply to a profile, without running a full assessment.
         Cheaper than /assess when the question is only about scope.
         """
-        from ...regulations import default_registry, InstitutionProfile
+        from ...regulations import InstitutionProfile, default_registry
 
         profile = InstitutionProfile(
             name=req.name,
@@ -42,7 +43,7 @@ try:
 
     @router.post("/assess")
     def assess(req: AssessRequest):
-        from ...regulations import default_registry, InstitutionProfile
+        from ...regulations import InstitutionProfile, default_registry
         profile = InstitutionProfile(
             name=req.name,
             jurisdiction=req.jurisdiction,
@@ -61,6 +62,7 @@ try:
         # assessment the caller asked for, so this is best-effort.
         try:
             import uuid
+
             from ...persistence import AssessmentStore
 
             store = AssessmentStore()

@@ -6,32 +6,32 @@ and other algorithms for GLBA compliance monitoring.
 """
 
 import json
-import logging
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Any
+from typing import TYPE_CHECKING, Any, Callable, Optional
+
 if TYPE_CHECKING:
     from .velocity import VelocityDetector
-import numpy as np
 import joblib
+import numpy as np
 from sklearn.ensemble import IsolationForest
-from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import precision_recall_fscore_support, roc_auc_score
+from sklearn.preprocessing import StandardScaler
 
-from ..exceptions import ModelTrainingError, ThreatScanException
 from ..config.logging_config import get_logger
 from ..constants import ML_CONTAMINATION, ML_N_ESTIMATORS, ML_RANDOM_STATE
+from ..exceptions import ModelTrainingError, ThreatScanException
 
 logger = get_logger(__name__)
 
 
 class MLEngine:
     """Machine Learning Engine for threat detection."""
-    
+
     def __init__(self, model_path: Optional[Path] = None):
         """
         Initialize ML Engine.
-        
+
         Args:
             model_path: Path to store/load ML models
         """
@@ -47,26 +47,26 @@ class MLEngine:
 
         self.model: Optional[IsolationForest] = None
         self.scaler: Optional[StandardScaler] = None
-        self.feature_names: List[str] = []
-        self.metrics: Dict[str, float] = {}
+        self.feature_names: list[str] = []
+        self.metrics: dict[str, float] = {}
         self._is_fitted: bool = False
 
         # Load existing model if available
         self._load_model()
-    
+
     def _load_model(self) -> None:
         """Load existing model and scaler if available."""
         model_file = self.model_path / "isolation_forest.pkl"
         scaler_file = self.model_path / "scaler.pkl"
         metadata_file = self.model_path / "model_metadata.json"
-        
+
         if model_file.exists() and scaler_file.exists():
             try:
                 self.model = joblib.load(model_file)
                 self.scaler = joblib.load(scaler_file)
 
                 if metadata_file.exists():
-                    with open(metadata_file, 'r') as f:
+                    with open(metadata_file) as f:
                         metadata = json.load(f)
                         self.feature_names = metadata.get('feature_names', [])
                         self.metrics = metadata.get('metrics', {})
@@ -78,7 +78,7 @@ class MLEngine:
                 self._initialize_new_model()
         else:
             self._initialize_new_model()
-    
+
     def _initialize_new_model(self) -> None:
         """Initialize new model and scaler."""
         self.model = IsolationForest(
@@ -88,19 +88,19 @@ class MLEngine:
         )
         self.scaler = StandardScaler()
         logger.info("Initialized new ML model")
-    
-    def _extract_features(self, transaction: Dict[str, Any]) -> np.ndarray:
+
+    def _extract_features(self, transaction: dict[str, Any]) -> np.ndarray:
         """
         Extract numerical features from transaction data.
-        
+
         Args:
             transaction: Transaction data dictionary
-            
+
         Returns:
             Feature array
         """
         features = []
-        
+
         # Transaction amount features
         amount = float(transaction.get('amount', 0))
         features.extend([
@@ -108,7 +108,7 @@ class MLEngine:
             np.log1p(amount) if amount > 0 else 0,
             amount / 1000,  # Normalized amount
         ])
-        
+
         # Time-based features
         timestamp = transaction.get('timestamp', 0)
         if timestamp:
@@ -119,20 +119,20 @@ class MLEngine:
             ])
         else:
             features.extend([0, 0, 0])
-        
+
         # Geographic features
         features.extend([
             float(transaction.get('latitude', 0)),
             float(transaction.get('longitude', 0)),
         ])
-        
+
         # Account features
         features.extend([
             float(transaction.get('account_age_days', 0)),
             float(transaction.get('transaction_count', 0)),
             float(transaction.get('avg_transaction_amount', 0)),
         ])
-        
+
         # Risk indicators
         risk_indicators = [
             'is_high_value',
@@ -141,21 +141,21 @@ class MLEngine:
             'is_new_recipient',
             'is_after_hours',
         ]
-        
+
         for indicator in risk_indicators:
             features.append(float(transaction.get(indicator, False)))
-        
+
         return np.array(features).reshape(1, -1)
-    
-    def train(self, training_data: List[Dict[str, Any]], 
-              validation_data: Optional[List[Dict[str, Any]]] = None) -> Dict[str, float]:
+
+    def train(self, training_data: list[dict[str, Any]],
+              validation_data: Optional[list[dict[str, Any]]] = None) -> dict[str, float]:
         """
         Train the ML model on transaction data.
-        
+
         Args:
             training_data: List of transaction dictionaries for training
             validation_data: Optional validation data for metrics
-            
+
         Returns:
             Training metrics
         """
@@ -192,7 +192,7 @@ class MLEngine:
             train_predictions = self.model.predict(X_train_scaled)
             train_scores = self.model.score_samples(X_train_scaled)
 
-        metrics: Dict[str, float] = {
+        metrics: dict[str, float] = {
             'training_samples': len(training_data),
             'anomaly_ratio': float(np.mean(train_predictions == -1)),
             'avg_anomaly_score': float(np.mean(train_scores)),
@@ -209,38 +209,38 @@ class MLEngine:
         self._save_model()
         logger.info(f"Training completed. Metrics: {metrics}")
         return metrics
-    
-    def _calculate_validation_metrics(self, validation_data: List[Dict[str, Any]]) -> Dict[str, float]:
+
+    def _calculate_validation_metrics(self, validation_data: list[dict[str, Any]]) -> dict[str, float]:
         """Calculate validation metrics."""
         X_val = []
         y_true = []  # Assuming we have labels for validation
-        
+
         for transaction in validation_data:
             features = self._extract_features(transaction)
             X_val.append(features.flatten())
             y_true.append(transaction.get('is_anomaly', 0))
-        
+
         X_val = np.array(X_val)
         if self.scaler is None or self.model is None:
             raise ModelTrainingError("Model or scaler not initialized")
         X_val_scaled = self.scaler.transform(X_val)
-        
+
         predictions = self.model.predict(X_val_scaled)
         scores = self.model.score_samples(X_val_scaled)
-        
+
         # Convert predictions to binary (1 for anomaly, 0 for normal)
         y_pred = (predictions == -1).astype(int)
-        
+
         # Calculate metrics
         precision, recall, f1, _ = precision_recall_fscore_support(
             y_true, y_pred, average='binary', zero_division=0
         )
-        
+
         try:
             auc = roc_auc_score(y_true, scores)
         except ValueError:
             auc = 0.5  # Default if only one class present
-        
+
         return {
             'validation_samples': len(validation_data),
             'precision': precision,
@@ -249,14 +249,14 @@ class MLEngine:
             'auc_score': auc,
             'val_anomaly_ratio': np.mean(y_pred),
         }
-    
-    def predict(self, transaction: Dict[str, Any]) -> Tuple[bool, float]:
+
+    def predict(self, transaction: dict[str, Any]) -> tuple[bool, float]:
         """
         Predict if a transaction is anomalous.
-        
+
         Args:
             transaction: Transaction data dictionary
-            
+
         Returns:
             Tuple of (is_anomaly, anomaly_score)
         """
@@ -272,18 +272,18 @@ class MLEngine:
 
         is_anomaly = bool(prediction == -1)
         return is_anomaly, score
-    
+
     def _save_model(self) -> None:
         """Save model, scaler, and metadata."""
         try:
             # Save model
             model_file = self.model_path / "isolation_forest.pkl"
             joblib.dump(self.model, model_file)
-            
+
             # Save scaler
             scaler_file = self.model_path / "scaler.pkl"
             joblib.dump(self.scaler, scaler_file)
-            
+
             # Save metadata
             metadata = {
                 'feature_names': self.feature_names,
@@ -291,16 +291,16 @@ class MLEngine:
                 'model_type': 'IsolationForest',
                 'scaler_type': 'StandardScaler',
             }
-            
+
             metadata_file = self.model_path / "model_metadata.json"
             with open(metadata_file, 'w') as f:
                 json.dump(metadata, f, indent=2)
-            
+
             logger.info(f"Saved ML model to {self.model_path}")
         except Exception as e:
-            raise ModelTrainingError(f"Failed to save model: {e}")
-    
-    def get_model_info(self) -> Dict[str, Any]:
+            raise ModelTrainingError(f"Failed to save model: {e}") from e
+
+    def get_model_info(self) -> dict[str, Any]:
         """Get information about the current model."""
         return {
             'model_path': str(self.model_path),

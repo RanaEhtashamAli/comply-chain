@@ -1,17 +1,17 @@
-import os
 import io
 import json
-import uuid
-import shutil
 import logging
+import os
+import shutil
 import tempfile
 import threading
-from hashlib import sha256
+import uuid
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 
-from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
+from reportlab.pdfgen import canvas
 
 logger = logging.getLogger(__name__)
 
@@ -461,7 +461,7 @@ class GLBAAuditor:
 
         y_pos = height - 245
         c.setFont("Helvetica", 9)
-        for control_id, control_info in GLBA_REQUIREMENTS.items():
+        for _control_id, control_info in GLBA_REQUIREMENTS.items():
             status = 'Implemented' if control_info.get('implemented', False) else 'Pending'
             line = f"{control_info['section']}  —  {control_info['title']}  —  {status}"
             c.drawString(50, y_pos, line)

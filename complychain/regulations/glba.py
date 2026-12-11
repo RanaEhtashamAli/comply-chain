@@ -3,8 +3,9 @@ GLBA adapter — wraps the existing GLBAEngine as a BaseRegulation.
 The existing GLBAEngine API is untouched; this is a read-only adapter.
 """
 
-from datetime import datetime
-from typing import Dict
+
+from complychain.compliance.glba_engine import ComplianceStatus as _GLBAStatus
+from complychain.compliance.glba_engine import GLBAEngine
 
 from .base import (
     BaseRegulation,
@@ -13,17 +14,13 @@ from .base import (
     InstitutionProfile,
     RegulationReport,
 )
-from complychain.compliance.glba_engine import (
-    GLBAEngine,
-    ComplianceStatus as _GLBAStatus,
-)
 
 _GLBA_ENTITY_TYPES = frozenset({
     "bank", "credit_union", "mortgage_company", "fintech",
     "investment_advisor", "insurance_company",
 })
 
-_STATUS_MAP: Dict[_GLBAStatus, ComplianceStatus] = {
+_STATUS_MAP: dict[_GLBAStatus, ComplianceStatus] = {
     _GLBAStatus.COMPLIANT:     ComplianceStatus.COMPLIANT,
     _GLBAStatus.NON_COMPLIANT: ComplianceStatus.NON_COMPLIANT,
     _GLBAStatus.PARTIAL:       ComplianceStatus.PARTIAL,
@@ -56,7 +53,7 @@ class GLBARegulation(BaseRegulation):
         engine = GLBAEngine(institution_name=profile.name)
         glba_report = engine.assess_compliance()
 
-        controls: Dict[str, ControlResult] = {}
+        controls: dict[str, ControlResult] = {}
         for ctrl_id, ctrl in glba_report.controls.items():
             controls[ctrl_id] = ControlResult(
                 control_id=ctrl_id,

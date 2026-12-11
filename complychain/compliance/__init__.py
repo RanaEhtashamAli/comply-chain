@@ -1,8 +1,8 @@
-from .glba_engine import GLBAEngine, GLBARiskCalculator, validate_glba_requirements
-from .data_inventory import DataInventoryScanner, DataInventoryReport
-from .data_disposal import DataDisposal
 from .change_management import ChangeManager
-from .training import TrainingManager, REQUIRED_COURSES
+from .data_disposal import DataDisposal
+from .data_inventory import DataInventoryReport, DataInventoryScanner
+from .glba_engine import GLBAEngine, GLBARiskCalculator, validate_glba_requirements
+from .training import REQUIRED_COURSES, TrainingManager
 from .vendor_management import VendorManager, VendorRecord
 
 __all__ = [

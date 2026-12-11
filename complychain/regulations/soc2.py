@@ -3,12 +3,16 @@ SOC 2 Type II — AICPA Trust Service Criteria (2017).
 Applies to service organizations that handle customer data on behalf of others.
 """
 
-import json
 import os
 from pathlib import Path
-from typing import Dict, List, Tuple
 
-from .base import BaseRegulation, ComplianceStatus, ControlResult, InstitutionProfile, RegulationReport
+from .base import (
+    BaseRegulation,
+    ComplianceStatus,
+    ControlResult,
+    InstitutionProfile,
+    RegulationReport,
+)
 
 _S = ComplianceStatus
 
@@ -17,7 +21,7 @@ _SOC2_ENTITY_TYPES = frozenset({
     "saas", "mortgage_company", "investment_firm",
 })
 
-_TITLES: Dict[str, str] = {
+_TITLES: dict[str, str] = {
     "CC1": "CC1 — Control Environment",
     "CC2": "CC2 — Communication and Information",
     "CC3": "CC3 — Risk Assessment",
@@ -63,7 +67,7 @@ class SOC2Regulation(BaseRegulation):
             "CC8": self._assess_cc8,
             "CC9": self._assess_cc9,
         }
-        controls: Dict[str, ControlResult] = {}
+        controls: dict[str, ControlResult] = {}
         for ctrl_id, assessor in assessors.items():
             status, findings = assessor()
             controls[ctrl_id] = ControlResult(
@@ -78,7 +82,7 @@ class SOC2Regulation(BaseRegulation):
     # Trust Service Criteria assessors
     # ------------------------------------------------------------------
 
-    def _assess_cc1(self) -> Tuple[_S, List[str]]:
+    def _assess_cc1(self) -> tuple[_S, list[str]]:
         """CC1: Control Environment — organisational commitment to security competence."""
         days = self._days_since("COMPLYCHAIN_TRAINING_LAST_DATE")
         if days is None:
@@ -99,7 +103,7 @@ class SOC2Regulation(BaseRegulation):
             "Deliver security training and update COMPLYCHAIN_TRAINING_LAST_DATE.",
         ]
 
-    def _assess_cc2(self) -> Tuple[_S, List[str]]:
+    def _assess_cc2(self) -> tuple[_S, list[str]]:
         """CC2: Communication and Information — data inventory and classification."""
         if self._env_path_exists("COMPLYCHAIN_DATA_INVENTORY_PATH"):
             return _S.COMPLIANT, []
@@ -113,7 +117,7 @@ class SOC2Regulation(BaseRegulation):
             "Create a data inventory and set COMPLYCHAIN_DATA_INVENTORY_PATH.",
         ]
 
-    def _assess_cc3(self) -> Tuple[_S, List[str]]:
+    def _assess_cc3(self) -> tuple[_S, list[str]]:
         """CC3: Risk Assessment — regular identification and analysis of risk."""
         days = self._days_since("COMPLYCHAIN_RISK_ASSESSMENT_DATE")
         if days is None:
@@ -128,7 +132,7 @@ class SOC2Regulation(BaseRegulation):
             "Update the risk assessment and set COMPLYCHAIN_RISK_ASSESSMENT_DATE.",
         ]
 
-    def _assess_cc4(self) -> Tuple[_S, List[str]]:
+    def _assess_cc4(self) -> tuple[_S, list[str]]:
         """CC4: Monitoring Activities — ongoing evaluation of controls.
         ACTIVE: verify ML anomaly model has been trained (exists on disk).
         """
@@ -151,7 +155,7 @@ class SOC2Regulation(BaseRegulation):
             findings.append("Initialise the audit chain: complychain scan <tx.json>")
         return _S.PARTIAL if (has_ml or has_audit) else _S.NON_COMPLIANT, findings
 
-    def _assess_cc5(self) -> Tuple[_S, List[str]]:
+    def _assess_cc5(self) -> tuple[_S, list[str]]:
         """CC5: Control Activities — policies and procedures to meet objectives."""
         if self._env_true("COMPLYCHAIN_ACCESS_CONTROLS_ENABLED"):
             return _S.COMPLIANT, []
@@ -160,12 +164,12 @@ class SOC2Regulation(BaseRegulation):
             "Configure RBAC and set COMPLYCHAIN_ACCESS_CONTROLS_ENABLED=true.",
         ]
 
-    def _assess_cc6(self) -> Tuple[_S, List[str]]:
+    def _assess_cc6(self) -> tuple[_S, list[str]]:
         """CC6: Logical and Physical Access Controls.
         ACTIVE: deep verification of keystore + MFA secrets.
         """
         from ..verification import KeyVerifier, MFAVerifier
-        findings: List[str] = []
+        findings: list[str] = []
 
         key_result = KeyVerifier().verify()
         if not key_result.ok:
@@ -187,7 +191,7 @@ class SOC2Regulation(BaseRegulation):
             return _S.PARTIAL, findings
         return _S.NON_COMPLIANT, findings
 
-    def _assess_cc7(self) -> Tuple[_S, List[str]]:
+    def _assess_cc7(self) -> tuple[_S, list[str]]:
         """CC7: System Operations — detection and management of security events.
         ACTIVE: deep verification of audit chain integrity.
         """
@@ -201,7 +205,7 @@ class SOC2Regulation(BaseRegulation):
             "Audit chain is empty — log at least one transaction: complychain scan <tx.json>",
         ]
 
-    def _assess_cc8(self) -> Tuple[_S, List[str]]:
+    def _assess_cc8(self) -> tuple[_S, list[str]]:
         """CC8: Change Management — authorised, tested, and documented changes."""
         if self._change_log_present():
             return _S.COMPLIANT, []
@@ -215,7 +219,7 @@ class SOC2Regulation(BaseRegulation):
             "Record changes (Compliance page) or set COMPLYCHAIN_CHANGE_LOG_PATH.",
         ]
 
-    def _assess_cc9(self) -> Tuple[_S, List[str]]:
+    def _assess_cc9(self) -> tuple[_S, list[str]]:
         """CC9: Risk Mitigation — vendor and business partner risk.
         ACTIVE: reuses VendorManager to check third-party oversight.
         """

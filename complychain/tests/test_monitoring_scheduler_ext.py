@@ -1,7 +1,7 @@
 """Extended tests for MonitoringScheduler — APScheduler start/stop paths."""
 
-import pytest
 from unittest.mock import MagicMock, patch
+
 from complychain.monitoring.scheduler import MonitoringScheduler, ScheduledJob
 from complychain.regulations.base import InstitutionProfile
 
@@ -46,8 +46,9 @@ def test_start_with_pre_scheduled_jobs():
 
 def test_start_emits_monitoring_started_event():
     events = []
-    from complychain.events import default_bus, EventType
-    handler = lambda e: events.append(e)
+    from complychain.events import EventType, default_bus
+    def handler(e):
+        return events.append(e)
     default_bus.subscribe(EventType.MONITORING_STARTED, handler)
 
     mock_sched = _mock_bg_scheduler()
@@ -74,8 +75,9 @@ def test_stop_calls_shutdown():
 
 def test_stop_emits_monitoring_stopped_event():
     events = []
-    from complychain.events import default_bus, EventType
-    handler = lambda e: events.append(e)
+    from complychain.events import EventType, default_bus
+    def handler(e):
+        return events.append(e)
     default_bus.subscribe(EventType.MONITORING_STOPPED, handler)
 
     mock_sched = _mock_bg_scheduler()
@@ -150,8 +152,9 @@ def test_store_save_exception_swallowed():
 
 def test_status_change_emits_event():
     events = []
-    from complychain.events import default_bus, EventType
-    handler = lambda e: events.append(e)
+    from complychain.events import EventType, default_bus
+    def handler(e):
+        return events.append(e)
     default_bus.subscribe(EventType.COMPLIANCE_STATUS_CHANGED, handler)
     try:
         sched = MonitoringScheduler()

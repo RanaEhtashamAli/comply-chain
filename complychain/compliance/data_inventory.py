@@ -5,18 +5,18 @@ Scans directories for files containing customer PII and produces a
 data map that can be used as evidence of a GLBA-compliant data inventory.
 """
 
-import re
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 # PII detection patterns
-_PII_PATTERNS: Dict[str, re.Pattern] = {
+_PII_PATTERNS: dict[str, re.Pattern] = {
     'ssn':         re.compile(r'\b\d{3}-\d{2}-\d{4}\b'),
     'credit_card': re.compile(r'\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12})\b'),
     'email':       re.compile(r'\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b'),
@@ -31,7 +31,7 @@ _BINARY_EXTENSIONS = {'.pkl', '.bin', '.exe', '.so', '.pyc', '.jpg', '.png', '.p
 class FileRecord:
     path: str
     size_bytes: int
-    pii_types_found: List[str]
+    pii_types_found: list[str]
     classification: str   # 'sensitive' | 'restricted' | 'public'
     last_modified: str
 
@@ -44,7 +44,7 @@ class DataInventoryReport:
     sensitive_files: int
     restricted_files: int
     public_files: int
-    records: List[FileRecord] = field(default_factory=list)
+    records: list[FileRecord] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -78,7 +78,7 @@ class DataInventoryScanner:
     def __init__(self, max_file_size_mb: float = 10.0):
         self._max_bytes = int(max_file_size_mb * 1024 * 1024)
 
-    def scan(self, directory: Path, extensions: Optional[List[str]] = None) -> DataInventoryReport:
+    def scan(self, directory: Path, extensions: Optional[list[str]] = None) -> DataInventoryReport:
         """
         Scan *directory* for files containing customer PII.
 
@@ -94,7 +94,7 @@ class DataInventoryScanner:
         if not directory.exists():
             raise FileNotFoundError(f"Directory not found: {directory}")
 
-        records: List[FileRecord] = []
+        records: list[FileRecord] = []
         sensitive = restricted = public = 0
 
         for path in directory.rglob('*'):
@@ -139,7 +139,7 @@ class DataInventoryScanner:
             records=records,
         )
 
-    def _detect_pii(self, path: Path) -> List[str]:
+    def _detect_pii(self, path: Path) -> list[str]:
         """Return list of PII type names found in *path*."""
         try:
             text = path.read_text(errors='ignore')
@@ -151,7 +151,7 @@ class DataInventoryScanner:
                 found.append(name)
         return found
 
-    def _classify(self, pii_types: List[str]) -> str:
+    def _classify(self, pii_types: list[str]) -> str:
         if any(t in pii_types for t in ('ssn', 'credit_card', 'routing_aba')):
             return 'sensitive'
         if pii_types:

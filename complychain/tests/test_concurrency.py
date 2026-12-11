@@ -6,12 +6,11 @@ are safe to use from multiple threads simultaneously.
 """
 
 import threading
-import pytest
-from complychain.threat_scanner import GLBAScanner
+
 from complychain.audit_system import GLBAAuditor
 from complychain.config import ConfigManager
 from complychain.detection.ml_engine import MLEngine
-
+from complychain.threat_scanner import GLBAScanner
 
 # ---------------------------------------------------------------------------
 # GLBAScanner — concurrent scan()

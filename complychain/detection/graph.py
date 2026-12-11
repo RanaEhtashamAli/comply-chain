@@ -20,8 +20,8 @@ Usage:
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass
+from typing import Any, Optional
 
 try:
     import networkx as nx
@@ -41,8 +41,8 @@ _DEFAULT_WINDOW_SECONDS = 86_400  # 24 h
 @dataclass
 class AMLPattern:
     pattern_type: str
-    entities: List[str]
-    transaction_ids: List[str]
+    entities: list[str]
+    transaction_ids: list[str]
     confidence: float
     description: str
 
@@ -62,12 +62,12 @@ class AMLGraph:
     def __init__(self, window_seconds: int = _DEFAULT_WINDOW_SECONDS) -> None:
         self._window = window_seconds
         self._graph: nx.DiGraph = nx.DiGraph()
-        self._edges: List[_Edge] = []
+        self._edges: list[_Edge] = []
         self._lock = threading.RLock()
 
     def add_transaction(
         self,
-        tx_data: Dict[str, Any],
+        tx_data: dict[str, Any],
         tx_id: Optional[str] = None,
     ) -> None:
         originator = str(tx_data.get("originator", "unknown"))
@@ -87,11 +87,11 @@ class AMLGraph:
                 tx_id=tx_id, amount=amount, timestamp=ts,
             )
 
-    def detect_patterns(self) -> List[AMLPattern]:
+    def detect_patterns(self) -> list[AMLPattern]:
         with self._lock:
             cutoff = time.time() - self._window
             recent = [e for e in self._edges if e.timestamp >= cutoff]
-            patterns: List[AMLPattern] = []
+            patterns: list[AMLPattern] = []
             patterns.extend(self._detect_structuring(recent))
             patterns.extend(self._detect_layering())
             patterns.extend(self._detect_fan_out(recent))
@@ -138,9 +138,9 @@ class AMLGraph:
     # Private detectors
     # ------------------------------------------------------------------
 
-    def _detect_structuring(self, recent: List[_Edge]) -> List[AMLPattern]:
+    def _detect_structuring(self, recent: list[_Edge]) -> list[AMLPattern]:
         from collections import defaultdict
-        by_originator: Dict[str, List[_Edge]] = defaultdict(list)
+        by_originator: dict[str, list[_Edge]] = defaultdict(list)
         for e in recent:
             if e.amount < _CTR_THRESHOLD:
                 by_originator[e.originator].append(e)
@@ -165,7 +165,7 @@ class AMLGraph:
                 ))
         return patterns
 
-    def _detect_layering(self) -> List[AMLPattern]:
+    def _detect_layering(self) -> list[AMLPattern]:
         patterns = []
         try:
             cycles = list(nx.simple_cycles(self._graph))
@@ -195,9 +195,9 @@ class AMLGraph:
             ))
         return patterns
 
-    def _detect_fan_out(self, recent: List[_Edge]) -> List[AMLPattern]:
+    def _detect_fan_out(self, recent: list[_Edge]) -> list[AMLPattern]:
         from collections import defaultdict
-        by_originator: Dict[str, List[_Edge]] = defaultdict(list)
+        by_originator: dict[str, list[_Edge]] = defaultdict(list)
         for e in recent:
             by_originator[e.originator].append(e)
 
@@ -219,9 +219,9 @@ class AMLGraph:
                 ))
         return patterns
 
-    def _detect_common_beneficiary(self, recent: List[_Edge]) -> List[AMLPattern]:
+    def _detect_common_beneficiary(self, recent: list[_Edge]) -> list[AMLPattern]:
         from collections import defaultdict
-        by_beneficiary: Dict[str, List[_Edge]] = defaultdict(list)
+        by_beneficiary: dict[str, list[_Edge]] = defaultdict(list)
         for e in recent:
             by_beneficiary[e.beneficiary].append(e)
 

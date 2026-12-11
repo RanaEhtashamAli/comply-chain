@@ -1,7 +1,6 @@
 """Tests for RegulationRegistry — thread safety, CRUD, assessment delegation."""
 
 import threading
-from datetime import datetime
 
 import pytest
 
@@ -13,7 +12,6 @@ from complychain.regulations.base import (
     RegulationReport,
 )
 from complychain.regulations.registry import RegulationRegistry, default_registry
-
 
 # ---------------------------------------------------------------------------
 # Stub regulation factory

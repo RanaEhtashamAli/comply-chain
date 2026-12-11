@@ -298,7 +298,7 @@ def test_cors_allows_every_verb_the_api_serves():
                     verbs.add(node.func.attr.upper())
 
     app_src = (pathlib.Path("complychain/api/app.py")).read_text()
-    allowed_line = next(l for l in app_src.splitlines() if "allow_methods=" in l)
+    allowed_line = next(line for line in app_src.splitlines() if "allow_methods=" in line)
     missing = sorted(v for v in verbs if v not in allowed_line)
     assert not missing, f"CORS allow_methods is missing verbs the API serves: {missing}"
 

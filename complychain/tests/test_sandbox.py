@@ -8,7 +8,6 @@ bug that produces a wrong answer, it is a bug that destroys data.
 """
 
 import os
-from pathlib import Path
 
 import pytest
 

@@ -13,7 +13,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +30,8 @@ class VendorRecord:
     registered_at: str
     last_assessed_at: Optional[str] = None
     contract_expiry: Optional[str] = None
-    contract_requirements: List[str] = field(default_factory=list)
-    assessment_findings: List[str] = field(default_factory=list)
+    contract_requirements: list[str] = field(default_factory=list)
+    assessment_findings: list[str] = field(default_factory=list)
     status: str = 'pending'     # 'approved' | 'pending' | 'suspended'
 
     def is_assessment_overdue(self) -> bool:
@@ -82,7 +82,7 @@ class VendorManager:
         default_dir = Path(_env) if _env else Path.home() / '.complychain' / 'vendors'
         self._store_dir = Path(store_dir) if store_dir else default_dir
         self._store_file = self._store_dir / self.STORE_FILENAME
-        self._vendors: Dict[str, VendorRecord] = {}
+        self._vendors: dict[str, VendorRecord] = {}
         self._load()
 
     # ------------------------------------------------------------------
@@ -126,7 +126,7 @@ class VendorManager:
         self,
         vendor_id: str,
         risk_level: str,
-        findings: Optional[List[str]] = None,
+        findings: Optional[list[str]] = None,
         assessor: Optional[str] = None,
     ) -> bool:
         """
@@ -163,7 +163,7 @@ class VendorManager:
     def record_contract(
         self,
         vendor_id: str,
-        requirements: List[str],
+        requirements: list[str],
         expiry_date: str,
     ) -> bool:
         """
@@ -190,11 +190,11 @@ class VendorManager:
     # Status & reporting
     # ------------------------------------------------------------------
 
-    def get_overdue_assessments(self) -> List[VendorRecord]:
+    def get_overdue_assessments(self) -> list[VendorRecord]:
         """Return vendors whose security assessment is overdue (>1 year or never done)."""
         return [v for v in self._vendors.values() if v.is_assessment_overdue()]
 
-    def get_expired_contracts(self) -> List[VendorRecord]:
+    def get_expired_contracts(self) -> list[VendorRecord]:
         """Return vendors with expired contracts."""
         return [v for v in self._vendors.values() if v.is_contract_expired()]
 
@@ -235,7 +235,7 @@ class VendorManager:
         """Return a vendor record by ID, or None if not found."""
         return self._vendors.get(vendor_id)
 
-    def list_vendors(self) -> List[VendorRecord]:
+    def list_vendors(self) -> list[VendorRecord]:
         """Return all registered vendors."""
         return list(self._vendors.values())
 

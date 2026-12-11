@@ -2,7 +2,6 @@
 
 import json
 from datetime import date, timedelta
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -75,6 +74,7 @@ def _write_real_keys(key_dir):
     """Generate a real ML-DSA-65 key pair into key_dir for deep verification tests."""
     import json
     from datetime import datetime
+
     from complychain.crypto_engine import QuantumSafeSigner
     key_dir.mkdir(exist_ok=True)
     signer = QuantumSafeSigner()
@@ -88,7 +88,9 @@ def _write_real_keys(key_dir):
 
 def _write_valid_mfa_store(mfa_dir):
     """Write an mfa_secrets.json with a valid TOTP secret."""
-    import json, pyotp
+    import json
+
+    import pyotp
     mfa_dir.mkdir(exist_ok=True)
     (mfa_dir / "mfa_secrets.json").write_text(json.dumps([
         {"user_id": "alice", "secret": pyotp.random_base32()}

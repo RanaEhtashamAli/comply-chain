@@ -9,7 +9,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Optional
 
 
 class ComplianceStatus(Enum):
@@ -43,7 +43,7 @@ class ControlResult:
     control_id: str
     title: str
     status: ComplianceStatus
-    findings: List[str] = field(default_factory=list)
+    findings: list[str] = field(default_factory=list)
     remediation: Optional[str] = None
 
 
@@ -55,9 +55,9 @@ class RegulationReport:
     institution_name: str
     assessed_at: datetime
     overall_status: ComplianceStatus
-    controls: Dict[str, ControlResult]
+    controls: dict[str, ControlResult]
     risk_score: float
-    recommendations: List[str]
+    recommendations: list[str]
     applicable: bool
 
     def to_dict(self) -> dict:
@@ -120,7 +120,7 @@ class BaseRegulation(ABC):
     def _build_report(
         self,
         profile: InstitutionProfile,
-        controls: Dict[str, ControlResult],
+        controls: dict[str, ControlResult],
     ) -> RegulationReport:
         """Build a RegulationReport from a completed controls dict."""
         compliant = sum(1 for c in controls.values() if c.status == ComplianceStatus.COMPLIANT)

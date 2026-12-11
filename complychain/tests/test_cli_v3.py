@@ -1,10 +1,9 @@
 """CLI tests for v3.0.0 commands: generate-sar, rules, monitor, export-evidence, key-rotation."""
 
 import json
-import pytest
-from pathlib import Path
+from unittest.mock import patch
+
 from typer.testing import CliRunner
-from unittest.mock import patch, MagicMock
 
 from complychain.cli import app
 

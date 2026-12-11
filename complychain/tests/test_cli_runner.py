@@ -1,9 +1,9 @@
 """CLI command tests via Typer CliRunner — covers actual command execution paths."""
 
 import json
-import pytest
-from pathlib import Path
+
 from typer.testing import CliRunner
+
 from complychain.cli import app
 from complychain.crypto_engine import QuantumSafeSigner
 

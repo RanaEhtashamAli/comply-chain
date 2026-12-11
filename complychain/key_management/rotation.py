@@ -28,7 +28,7 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from ..verification import KeyVerifier
 
@@ -38,8 +38,8 @@ class KeyRotationResult:
     ok: bool
     old_key_archived: Optional[Path]
     new_key_dir: Path
-    rotation_manifest: Dict[str, Any] = field(default_factory=dict)
-    findings: List[str] = field(default_factory=list)
+    rotation_manifest: dict[str, Any] = field(default_factory=dict)
+    findings: list[str] = field(default_factory=list)
     dry_run: bool = False
 
 
@@ -146,7 +146,7 @@ class KeyRotationManager:
         ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
         backup_root = backup_dir or (self._key_dir.parent / "key_backups")
         archive_dir = backup_root / ts
-        findings: List[str] = []
+        findings: list[str] = []
 
         old_signature: Optional[bytes] = None
         old_algorithm: str = "unknown"
@@ -213,7 +213,7 @@ class KeyRotationManager:
         (archive_dir / "rotation_manifest.json").write_text(json.dumps(manifest, indent=2))
 
         try:
-            from ..events import default_bus, Event, EventType
+            from ..events import Event, EventType, default_bus
             default_bus.emit(Event(EventType.KEY_ROTATED, {
                 "rotated_at": ts,
                 "old_algorithm": old_algorithm,
@@ -232,12 +232,12 @@ class KeyRotationManager:
             findings=findings,
         )
 
-    def rotation_history(self, backup_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
+    def rotation_history(self, backup_dir: Optional[Path] = None) -> list[dict[str, Any]]:
         backup_root = backup_dir or (self._key_dir.parent / "key_backups")
         if not backup_root.exists():
             return []
 
-        history: List[Dict[str, Any]] = []
+        history: list[dict[str, Any]] = []
         for entry in sorted(backup_root.iterdir()):
             manifest_path = entry / "rotation_manifest.json"
             if manifest_path.exists():
@@ -255,7 +255,7 @@ class KeyRotationManager:
         old_algorithm: str = "unknown",
         signature_hex: Optional[str] = None,
         action: str = "rotation",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         return {
             "rotated_at": ts,
             "new_algorithm": algorithm,

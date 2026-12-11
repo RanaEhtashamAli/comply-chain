@@ -7,12 +7,12 @@ from .base import (
     InstitutionProfile,
     RegulationReport,
 )
-from .registry import RegulationRegistry, default_registry
-from .glba import GLBARegulation
-from .pci_dss import PCIDSSRegulation
 from .dora import DORARegulation
-from .soc2 import SOC2Regulation
+from .glba import GLBARegulation
 from .hipaa import HIPAARegulation
+from .pci_dss import PCIDSSRegulation
+from .registry import RegulationRegistry, default_registry
+from .soc2 import SOC2Regulation
 
 __all__ = [
     "BaseRegulation",

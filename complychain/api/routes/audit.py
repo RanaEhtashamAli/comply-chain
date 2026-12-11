@@ -1,15 +1,16 @@
 """Audit chain status, compliance report, and evidence export endpoints."""
+from typing import Optional
 
 try:
+
     from fastapi import APIRouter, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel
-    from typing import List, Optional
 
     router = APIRouter(prefix="/audit", tags=["audit"])
 
     class EvidenceRequest(BaseModel):
-        regulations: Optional[List[str]] = None
+        regulations: Optional[list[str]] = None
         sign: bool = True
 
     @router.get("/status")
@@ -31,7 +32,6 @@ try:
 
     @router.get("/chain")
     def audit_chain():
-        import json
         import os
         from pathlib import Path
         audit_dir = Path(os.environ.get(
@@ -53,7 +53,7 @@ try:
         try:
             pdf_bytes = GLBAAuditor().generate_report(report_type)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Report generation failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"Report generation failed: {exc}") from exc
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
@@ -62,12 +62,13 @@ try:
 
     @router.post("/evidence")
     def audit_evidence(req: EvidenceRequest):
-        import tempfile
-        from pathlib import Path
-        from ...export.evidence import EvidencePackage
-        import json
-        import zipfile
         import io
+        import json
+        import tempfile
+        import zipfile
+        from pathlib import Path
+
+        from ...export.evidence import EvidencePackage
 
         try:
             with tempfile.TemporaryDirectory() as tmp_dir:
@@ -77,7 +78,7 @@ try:
                 )
                 content = result_path.read_bytes()
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Evidence export failed: {exc}")
+            raise HTTPException(status_code=500, detail=f"Evidence export failed: {exc}") from exc
 
         # Surface signing outcome in headers. The body is a ZIP, so a browser
         # client would otherwise have to unpack it just to discover that the

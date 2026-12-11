@@ -13,7 +13,7 @@ import logging
 import os
 import queue
 import threading
-from typing import List, Optional
+from typing import Optional
 
 import requests
 
@@ -31,7 +31,7 @@ class WebhookEmitter:
 
     def __init__(
         self,
-        urls: Optional[List[str]] = None,
+        urls: Optional[list[str]] = None,
         secret: Optional[str] = None,
         bus: Optional[EventBus] = None,
         timeout: float = 10.0,
@@ -45,7 +45,7 @@ class WebhookEmitter:
         self._thread: Optional[threading.Thread] = None
 
     @staticmethod
-    def _urls_from_env() -> List[str]:
+    def _urls_from_env() -> list[str]:
         raw = os.environ.get("COMPLYCHAIN_WEBHOOK_URLS", "")
         return [u.strip() for u in raw.split(",") if u.strip()]
 

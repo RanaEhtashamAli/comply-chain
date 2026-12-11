@@ -1,6 +1,6 @@
-import pytest
-from complychain.audit_system import GLBAAuditor, SimpleMerkleTree
 from hashlib import sha256
+
+from complychain.audit_system import GLBAAuditor, SimpleMerkleTree
 
 
 def test_log_transaction():
@@ -294,7 +294,7 @@ def test_read_chain_prefers_the_append_only_log(tmp_path):
 
 
 def test_read_chain_on_an_empty_directory(tmp_path):
-    from complychain.audit_system import read_chain, chain_exists
+    from complychain.audit_system import chain_exists, read_chain
     assert chain_exists(tmp_path) is False
     assert read_chain(tmp_path)["entries"] == []
 

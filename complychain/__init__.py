@@ -1,5 +1,6 @@
 # complychain: GLBA-focused compliance toolkit
-from importlib.metadata import PackageNotFoundError, version as _dist_version
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _dist_version
 
 try:
     # Single source of truth: the installed distribution metadata, which
@@ -9,48 +10,64 @@ try:
 except PackageNotFoundError:  # running from a source tree, not installed
     __version__ = "0.0.0+unknown"
 
-from .threat_scanner import GLBAScanner, SanctionsVerificationStatus
 from .audit_system import GLBAAuditor
-from .crypto_engine import QuantumSafeSigner
-from .detection.ml_engine import MLEngine
 from .compliance.glba_engine import (
     GLBA_REQUIREMENTS,
     GLBA_THRESHOLDS,
-    GLBAEngine,
     ComplianceStatus,
-    validate_glba_requirements,
+    GLBAEngine,
     get_glba_section_mapping,
+    validate_glba_requirements,
 )
 from .constants import (
     CTR_THRESHOLD,
+    PEP_THRESHOLD,
+    RISK_WEIGHTS,
+    SANCTIONS_CACHE_TTL,
     SAR_THRESHOLD,
     WIRE_THRESHOLD,
-    PEP_THRESHOLD,
-    SANCTIONS_CACHE_TTL,
-    RISK_WEIGHTS,
 )
-from .regulations import (
-    BaseRegulation,
-    InstitutionProfile,
-    RegulationReport,
-    RegulationRegistry,
-    default_registry,
-    GLBARegulation,
-    PCIDSSRegulation,
-    DORARegulation,
-    SOC2Regulation,
-    HIPAARegulation,
+from .crypto_engine import QuantumSafeSigner
+from .detection import (
+    AMLGraph,
+    AMLPattern,
+    DriftDetector,
+    EnsembleDetector,
+    VelocityDetector,
 )
-from .persistence import AssessmentStore, AssessmentRecord, AssessmentDiff
-from .events import EventBus, EventType, Event, WebhookEmitter, SlackEmitter, default_bus
-from .verification import (
-    KeyVerifier, KeyVerificationResult,
-    AuditChainVerifier, AuditVerificationResult,
-    MFAVerifier, MFAVerificationResult,
+from .detection.ml_engine import MLEngine
+from .events import (
+    Event,
+    EventBus,
+    EventType,
+    SlackEmitter,
+    WebhookEmitter,
+    default_bus,
 )
-from .detection import VelocityDetector, EnsembleDetector, DriftDetector, AMLGraph, AMLPattern
-from .reporting import SARGenerator, SARReport, ExplanationEngine, Explanation
-from .rules import RuleEngine, RuleResult
-from .export import SIEMExporter, EvidencePackage
+from .export import EvidencePackage, SIEMExporter
 from .key_management import KeyRotationManager, KeyRotationResult
 from .monitoring import MonitoringScheduler
+from .persistence import AssessmentDiff, AssessmentRecord, AssessmentStore
+from .regulations import (
+    BaseRegulation,
+    DORARegulation,
+    GLBARegulation,
+    HIPAARegulation,
+    InstitutionProfile,
+    PCIDSSRegulation,
+    RegulationRegistry,
+    RegulationReport,
+    SOC2Regulation,
+    default_registry,
+)
+from .reporting import Explanation, ExplanationEngine, SARGenerator, SARReport
+from .rules import RuleEngine, RuleResult
+from .threat_scanner import GLBAScanner, SanctionsVerificationStatus
+from .verification import (
+    AuditChainVerifier,
+    AuditVerificationResult,
+    KeyVerificationResult,
+    KeyVerifier,
+    MFAVerificationResult,
+    MFAVerifier,
+)
