@@ -2,7 +2,7 @@
 
 import os
 import secrets
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 _API_KEY_HEADER = "X-ComplyChain-API-Key"
 
@@ -38,7 +38,7 @@ try:
         development and the test suite keep working.
         """
 
-        async def dispatch(self, request: Request, call_next: Callable):
+        async def dispatch(self, request: Request, call_next: Callable) -> Any:
             required_key = os.environ.get("COMPLYCHAIN_API_KEY")
             if required_key:
                 provided = request.headers.get(_API_KEY_HEADER)

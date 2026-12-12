@@ -5,7 +5,7 @@ from pathlib import Path
 from complychain.rules.engine import Rule, RuleEngine, RuleResult
 
 
-def _write_rules(tmp_path, content: str) -> Path:
+def _write_rules(tmp_path: Path, content: str) -> Path:
     f = tmp_path / "rules.yaml"
     f.write_text(content)
     return f

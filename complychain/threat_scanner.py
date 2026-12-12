@@ -4,7 +4,10 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from enum import Enum
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:
+    from .detection.ml_engine import MLEngine
 
 import requests
 from sklearn.ensemble import IsolationForest
@@ -39,8 +42,15 @@ _TX_FIELD_ALIASES = {
 }
 
 
-def _normalise_tx_fields(tx_data: dict) -> dict:
-    """Fill canonical field names from their common aliases, without clobbering."""
+def _normalise_tx_fields(tx_data: Any) -> Any:
+    """Fill canonical field names from their common aliases, without clobbering.
+
+    Takes Any rather than dict because the isinstance guard below is the
+    point: callers pass whatever arrived over the API. Annotated as dict,
+    the guard was reported as unreachable -- i.e. the checker declared the
+    defence dead while it was in fact the only thing standing between a
+    non-dict payload and a TypeError.
+    """
     if not isinstance(tx_data, dict):
         return tx_data
     normalised = dict(tx_data)
@@ -81,7 +91,7 @@ class GLBAScanner:
     SAR_THRESHOLD = SAR_THRESHOLD
     WIRE_THRESHOLD = WIRE_THRESHOLD
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._lock = threading.Lock()
 
         self._basic_model = IsolationForest(contamination="auto", random_state=42)
@@ -111,7 +121,10 @@ class GLBAScanner:
         self.test_mode = os.environ.get("COMPLYCHAIN_TEST_MODE", "0") == "1"
 
         # Advanced ML engine (uses persisted model if available)
-        self._ml_engine = None
+        # Annotated: _load_persisted_model assigns a real MLEngine here,
+        # and inferring None made that assignment an error and both
+        # "is not None" checks dead code.
+        self._ml_engine: Optional[MLEngine] = None
         self._use_advanced_ml = False
         self._init_ml_engine()
 

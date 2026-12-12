@@ -53,17 +53,17 @@ try:
         requirements: list[str]
         expiry_date: str
 
-    def _vendors():
+    def _vendors() -> Any:
         from ...compliance.vendor_management import VendorManager
 
         return VendorManager()
 
     @router.get("/vendors")
-    def list_vendors():
+    def list_vendors() -> Any:
         return [asdict(v) for v in _vendors().list_vendors()]
 
     @router.post("/vendors")
-    def register_vendor(req: RegisterVendorRequest):
+    def register_vendor(req: RegisterVendorRequest) -> Any:
         try:
             vendor_id = _vendors().register_vendor(
                 name=req.name,
@@ -78,7 +78,7 @@ try:
         return {"vendor_id": vendor_id}
 
     @router.get("/vendors/report")
-    def vendor_report():
+    def vendor_report() -> Any:
         m = _vendors()
         return {
             **m.compliance_report(),
@@ -87,14 +87,14 @@ try:
         }
 
     @router.get("/vendors/{vendor_id}")
-    def get_vendor(vendor_id: str):
+    def get_vendor(vendor_id: str) -> Any:
         vendor = _vendors().get_vendor(vendor_id)
         if vendor is None:
             raise HTTPException(status_code=404, detail="Vendor not found.")
         return asdict(vendor)
 
     @router.post("/vendors/{vendor_id}/assess")
-    def assess_vendor(vendor_id: str, req: AssessVendorRequest):
+    def assess_vendor(vendor_id: str, req: AssessVendorRequest) -> Any:
         ok = _vendors().assess_vendor(
             vendor_id=vendor_id,
             risk_level=req.risk_level,
@@ -106,7 +106,7 @@ try:
         return {"ok": True}
 
     @router.post("/vendors/{vendor_id}/contract")
-    def record_contract(vendor_id: str, req: ContractRequest):
+    def record_contract(vendor_id: str, req: ContractRequest) -> Any:
         ok = _vendors().record_contract(
             vendor_id=vendor_id,
             requirements=req.requirements,
@@ -130,23 +130,23 @@ try:
         course_id: str
         score: Optional[float] = None
 
-    def _training():
+    def _training() -> Any:
         from ...compliance.training import TrainingManager
 
         return TrainingManager()
 
     @router.get("/training/report")
-    def training_report():
+    def training_report() -> Any:
         return _training().compliance_report()
 
     @router.get("/training/courses")
-    def training_courses():
+    def training_courses() -> Any:
         from ...compliance.training import REQUIRED_COURSES
 
         return {"required_courses": list(REQUIRED_COURSES)}
 
     @router.post("/training/assign")
-    def assign_training(req: AssignTrainingRequest):
+    def assign_training(req: AssignTrainingRequest) -> Any:
         m = _training()
         try:
             if req.course_id:
@@ -162,7 +162,7 @@ try:
             ) from exc
 
     @router.post("/training/complete")
-    def complete_training(req: CompleteTrainingRequest):
+    def complete_training(req: CompleteTrainingRequest) -> Any:
         ok = _training().complete(req.employee_id, req.course_id, score=req.score)
         if not ok:
             raise HTTPException(
@@ -172,11 +172,11 @@ try:
         return {"ok": True}
 
     @router.post("/training/refresh-overdue")
-    def refresh_overdue():
+    def refresh_overdue() -> Any:
         return {"overdue": [asdict(r) for r in _training().refresh_overdue()]}
 
     @router.get("/training/employees/{employee_id}")
-    def employee_summary(employee_id: str):
+    def employee_summary(employee_id: str) -> Any:
         """
         Progress through assigned courses *and* completion of the required
         set. The two differ: an employee assigned one course and completing it
@@ -201,20 +201,20 @@ try:
         after: Optional[Any] = None
         ticket_id: Optional[str] = None
 
-    def _changes():
+    def _changes() -> Any:
         from ...compliance.change_management import ChangeManager
 
         return ChangeManager()
 
     @router.get("/changes")
-    def list_changes(limit: int = 50, component: Optional[str] = None):
+    def list_changes(limit: int = 50, component: Optional[str] = None) -> Any:
         m = _changes()
         if component:
             return m.get_by_component(component)
         return m.get_recent(limit=limit)
 
     @router.post("/changes")
-    def record_change(req: RecordChangeRequest):
+    def record_change(req: RecordChangeRequest) -> Any:
         try:
             change_id = _changes().record(
                 change_type=req.change_type,
@@ -253,13 +253,15 @@ try:
         return HTTPException(status_code=400, detail=str(exc))
 
     @router.get("/managed-data")
-    def list_managed_data():
+    def list_managed_data() -> Any:
         """
         List what is actually in the managed root, so the UI never asks anyone
         to type a path blind before deleting something.
         """
         root = managed_root()
-        entries = []
+        # dict[str, Any]: the values are two strs and an int|None, so an
+        # inferred type from the first keys made size_bytes incompatible.
+        entries: list[dict[str, Any]] = []
         for path in sorted(root.rglob("*")):
             if path.is_symlink():
                 # Surfaced rather than hidden: an operator should see that it is
@@ -282,7 +284,7 @@ try:
         return {"root": str(root), "entries": entries}
 
     @router.post("/data-inventory/scan")
-    def scan_data_inventory(req: ScanRequest):
+    def scan_data_inventory(req: ScanRequest) -> Any:
         from ...compliance.data_inventory import DataInventoryScanner
 
         try:
@@ -316,7 +318,7 @@ try:
         extensions: Optional[list[str]] = None
 
     @router.post("/data-inventory/save-report")
-    def save_inventory_report(req: SaveReportRequest):
+    def save_inventory_report(req: SaveReportRequest) -> Any:
         """
         Scan and persist the report inside the managed directory.
 
@@ -349,7 +351,7 @@ try:
         }
 
     @router.post("/data-disposal/dispose")
-    def dispose_data(req: DisposeRequest):
+    def dispose_data(req: DisposeRequest) -> Any:
         from ...compliance.data_disposal import DataDisposal
 
         if req.confirm != "DISPOSE":
@@ -381,7 +383,7 @@ try:
     # -----------------------------------------------------------------
 
     @router.get("/glba/sections")
-    def glba_sections():
+    def glba_sections() -> Any:
         """
         The control_id -> §314.4 section mapping, plus the library's own check
         that its requirements table covers all thirteen sections.
@@ -411,7 +413,7 @@ try:
         fmt: str = "json"
 
     @router.post("/check")
-    def compliance_check(req: ComplianceCheckRequest):
+    def compliance_check(req: ComplianceCheckRequest) -> Any:
         """
         A real assessment of the 13 GLBA §314.4 controls.
 
@@ -472,7 +474,7 @@ try:
         politically_exposed: bool = False
 
     @router.post("/transaction-check")
-    def transaction_check(req: TransactionCheckRequest):
+    def transaction_check(req: TransactionCheckRequest) -> Any:
         """GLBAEngine.check_transaction_compliance — thresholds for one transaction."""
         from ...compliance.glba_engine import GLBAEngine
 
@@ -489,7 +491,7 @@ try:
             ) from exc
 
     @router.get("/matrix")
-    def compliance_matrix(institution_name: str = "ComplyChain Institution"):
+    def compliance_matrix(institution_name: str = "ComplyChain Institution") -> Any:
         """
         The control matrix. assess_compliance() must run first or every control
         reads PENDING, which is the constructor default rather than a verdict.
@@ -508,7 +510,7 @@ try:
         confirm: Optional[str] = None
 
     @router.post("/data-disposal/enforce-retention")
-    def enforce_retention(req: RetentionRequest):
+    def enforce_retention(req: RetentionRequest) -> Any:
         """
         Bulk retention enforcement, sandboxed exactly as single-file disposal is.
 
@@ -563,7 +565,7 @@ try:
         ticket_id: Optional[str] = None
 
     @router.post("/changes/config")
-    def record_config_change(req: ConfigChangeRequest):
+    def record_config_change(req: ConfigChangeRequest) -> Any:
         change_id = _changes().record_config_change(
             key=req.key,
             before=req.before,
@@ -579,7 +581,7 @@ try:
         ticket_id: Optional[str] = None
 
     @router.post("/changes/key-rotation")
-    def record_key_rotation(req: KeyRotationChangeRequest):
+    def record_key_rotation(req: KeyRotationChangeRequest) -> Any:
         change_id = _changes().record_key_rotation(
             algorithm=req.algorithm,
             changed_by=req.changed_by,

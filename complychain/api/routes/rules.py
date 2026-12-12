@@ -35,7 +35,7 @@ try:
         # before committing to it.
         yaml_content: Optional[str] = None
 
-    def _engine_from_yaml(yaml_content: str):
+    def _engine_from_yaml(yaml_content: str) -> Any:
         """Build a RuleEngine from YAML source via a temp file (RuleEngine.load takes a path)."""
         import tempfile
         from pathlib import Path
@@ -50,7 +50,7 @@ try:
         finally:
             tmp.unlink(missing_ok=True)
 
-    def active_engine():
+    def active_engine() -> Any:
         """
         The stored rule set, or None if none has been saved.
 
@@ -66,14 +66,16 @@ try:
             return None
 
     def _serialise(result: Any) -> Any:
-        if is_dataclass(result):
+        # `not isinstance(..., type)` is needed as well: is_dataclass() is
+        # true for a dataclass *class* too, and asdict() rejects the class.
+        if is_dataclass(result) and not isinstance(result, type):
             return asdict(result)
         if hasattr(result, "to_dict"):
             return result.to_dict()
         return result
 
     @router.get("")
-    def get_rules():
+    def get_rules() -> Any:
         doc = json_store.load(_RULES_DOC, None)
         if not doc:
             return {"stored": False, "yaml_content": None, "rule_count": 0}
@@ -92,7 +94,7 @@ try:
         }
 
     @router.put("")
-    def put_rules(req: RuleSetRequest):
+    def put_rules(req: RuleSetRequest) -> Any:
         """Validate, then store. An invalid rule set is never persisted."""
         try:
             engine = _engine_from_yaml(req.yaml_content)
@@ -121,12 +123,12 @@ try:
         }
 
     @router.delete("")
-    def delete_rules():
+    def delete_rules() -> Any:
         json_store.save(_RULES_DOC, None)
         return {"stored": False}
 
     @router.post("/evaluate")
-    def evaluate(req: EvaluateRequest):
+    def evaluate(req: EvaluateRequest) -> Any:
         """Run a transaction against the stored rule set, or ad-hoc YAML."""
         if req.yaml_content:
             try:

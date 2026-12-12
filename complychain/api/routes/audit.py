@@ -1,6 +1,6 @@
 """Audit chain status, compliance report, and evidence export endpoints."""
 
-from typing import Optional
+from typing import Any, Optional
 
 try:
 
@@ -15,14 +15,14 @@ try:
         sign: bool = True
 
     @router.get("/status")
-    def audit_status():
+    def audit_status() -> Any:
         from ...verification import AuditChainVerifier
 
         result = AuditChainVerifier().verify()
         return result.to_dict()
 
     @router.get("/coverage")
-    def audit_coverage():
+    def audit_coverage() -> Any:
         """GLBAAuditor.calculate_coverage / calculate_merkle_root, previously uncallable."""
         from ...audit_system import GLBAAuditor
 
@@ -34,7 +34,7 @@ try:
         }
 
     @router.get("/chain")
-    def audit_chain():
+    def audit_chain() -> Any:
         import os
         from pathlib import Path
 
@@ -55,7 +55,7 @@ try:
             return {"entries": [], "error": "Could not parse audit_chain.json"}
 
     @router.get("/report")
-    def audit_report(report_type: str):
+    def audit_report(report_type: str) -> Any:
         from ...audit_system import GLBAAuditor
 
         try:
@@ -73,7 +73,7 @@ try:
         )
 
     @router.post("/evidence")
-    def audit_evidence(req: EvidenceRequest):
+    def audit_evidence(req: EvidenceRequest) -> Any:
         import io
         import json
         import tempfile

@@ -28,7 +28,10 @@ from .exceptions import KeyValidationError
 
 # Try quantum-safe backend (liboqs — FIPS 204 / ML-DSA)
 try:
-    import oqs  # type: ignore
+    # No "type: ignore" here: oqs is listed under
+    # [[tool.mypy.overrides]] ignore_missing_imports, so the marker was
+    # itself reported as unused.
+    import oqs
 
     # Trigger early library load so we catch RuntimeError (liboqs C lib missing) at import time
     if not hasattr(oqs, "Signature"):
@@ -158,6 +161,11 @@ class QuantumSafeSigner:
         # (key_bytes, parsed_key) for the RSA backend. See _rsa_private_key.
         self._rsa_priv_cache: Optional[tuple] = None
 
+        # Declared before the branches rather than annotated in one of them:
+        # annotating in the else arm redefined the attribute mypy had already
+        # inferred as str from the if arm.
+        self._oqs_algorithm: Optional[str]
+
         _algo_norm = algorithm.upper().replace("-", "").replace("_", "")
         _is_dilithium = _algo_norm in {"DILITHIUM3", "DILITHIUM", "MLDSA65", "MLDSA"}
         if _is_dilithium and OQS_AVAILABLE:
@@ -171,7 +179,7 @@ class QuantumSafeSigner:
                     "falling back to RSA-4096"
                 )
             self._backend = "rsa"
-            self._oqs_algorithm: Optional[str] = None
+            self._oqs_algorithm = None
             self.algorithm = "RSA-4096"
 
     # ------------------------------------------------------------------
@@ -219,7 +227,7 @@ class QuantumSafeSigner:
     # Sign / Verify
     # ------------------------------------------------------------------
 
-    def _rsa_private_key(self):
+    def _rsa_private_key(self) -> rsa.RSAPrivateKey:
         """Parse the RSA private key, caching the result.
 
         load_pem_private_key on a 4096-bit key costs roughly 310ms, and sign()
@@ -231,6 +239,10 @@ class QuantumSafeSigner:
         invalidates it without those call sites needing to know it exists.
         Key bytes are immutable, so identity is a sound invalidation signal.
         """
+        if self._private_key is None:
+            raise RuntimeError(
+                "No private key available — call generate_keys() or load_keys() first"
+            )
         if (
             self._rsa_priv_cache is None
             or self._rsa_priv_cache[0] is not self._private_key
@@ -238,8 +250,19 @@ class QuantumSafeSigner:
             parsed = serialization.load_pem_private_key(
                 self._private_key, password=None
             )
+            # load_pem_private_key returns any private key type the PEM
+            # happens to hold. Everything below signs with RSA-PSS, so a
+            # DSA or EC key would have reached priv.sign() with PSS padding
+            # and raised an opaque TypeError from inside cryptography.
+            if not isinstance(parsed, rsa.RSAPrivateKey):
+                raise KeyValidationError(
+                    "The RSA backend was given a "
+                    f"{type(parsed).__name__} private key; RSA-4096 is required."
+                )
             self._rsa_priv_cache = (self._private_key, parsed)
-        return self._rsa_priv_cache[1]
+        key = self._rsa_priv_cache[1]
+        assert isinstance(key, rsa.RSAPrivateKey)  # nosec B101
+        return key
 
     def sign(self, message: bytes) -> bytes:
         """Sign a message. Keys must be loaded via generate_keys() or load_keys() first."""
@@ -252,7 +275,9 @@ class QuantumSafeSigner:
                 with oqs.Signature(
                     self._oqs_algorithm, secret_key=self._private_key
                 ) as signer:
-                    return signer.sign(message)
+                    # oqs ships no type information, so its return is
+                    # Any; the cast makes the declared bytes honest.
+                    return bytes(signer.sign(message))
             else:
                 priv = self._rsa_private_key()
                 return priv.sign(
@@ -267,7 +292,7 @@ class QuantumSafeSigner:
             raise RuntimeError(f"Signing failed: {e}") from e
 
     def verify(
-        self, message: bytes, signature: bytes, public_key: bytes = None
+        self, message: bytes, signature: bytes, public_key: Optional[bytes] = None
     ) -> bool:
         """Verify a signature. Uses internal public key when public_key is None."""
         pub = public_key if public_key is not None else self._public_key
@@ -277,9 +302,20 @@ class QuantumSafeSigner:
             if self._backend == "liboqs":
                 pub_bytes = self._decode_liboqs_pem(pub)
                 with oqs.Signature(self._oqs_algorithm) as verifier:
-                    return verifier.verify(message, signature, pub_bytes)
+                    return bool(verifier.verify(message, signature, pub_bytes))
             else:
                 loaded_pub = serialization.load_pem_public_key(pub)
+                # Same reason as _rsa_private_key: the loader returns a union
+                # of every public key type, and only RSA has a verify() that
+                # takes PSS padding. A non-RSA PEM used to reach .verify()
+                # and raise AttributeError or TypeError from inside
+                # cryptography instead of saying what was wrong.
+                if not isinstance(loaded_pub, rsa.RSAPublicKey):
+                    raise KeyValidationError(
+                        "The RSA backend was given a "
+                        f"{type(loaded_pub).__name__} public key; "
+                        "RSA-4096 is required."
+                    )
                 try:
                     loaded_pub.verify(
                         signature,

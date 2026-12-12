@@ -67,6 +67,7 @@ def test_key_verifier_aged_key(tmp_path):
     )
     result = KeyVerifier(key_dir=key_dir, max_key_age_days=365).verify()
     assert result.ok is False
+    assert result.key_age_days is not None
     assert result.key_age_days > 365
     assert any("exceeds max" in f for f in result.findings)
 

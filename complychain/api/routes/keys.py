@@ -1,6 +1,6 @@
 """Institutional signing key management and rotation endpoints."""
 
-from typing import Optional
+from typing import Any, Optional
 
 try:
 
@@ -15,7 +15,7 @@ try:
         private_key_pem: str
         public_key_pem: str
 
-    def _key_dir():
+    def _key_dir() -> Any:
         import os
         from pathlib import Path
 
@@ -31,7 +31,7 @@ try:
         return pub_path.read_text() if pub_path else None
 
     @keys_router.get("/public")
-    def get_public_key():
+    def get_public_key() -> Any:
         pem = _current_public_key_pem()
         if pem is None:
             raise HTTPException(
@@ -41,7 +41,7 @@ try:
         return Response(content=pem, media_type="application/x-pem-file")
 
     @keys_router.get("/algorithms")
-    def available_algorithms():
+    def available_algorithms() -> Any:
         """
         What this build can actually do. The UI dropdowns previously listed
         algorithms as static strings, which is how RSA timings ended up labelled
@@ -74,7 +74,7 @@ try:
         }
 
     @keys_router.post("/generate")
-    def generate_key(algorithm: Optional[str] = None):
+    def generate_key(algorithm: Optional[str] = None) -> Any:
         from ...key_management import KeyRotationManager
 
         result = KeyRotationManager().generate(algorithm=algorithm)
@@ -90,7 +90,7 @@ try:
         }
 
     @keys_router.post("/import")
-    def import_key(req: ImportKeyRequest):
+    def import_key(req: ImportKeyRequest) -> Any:
         from ...key_management import KeyRotationManager
 
         result = KeyRotationManager().import_key(
@@ -108,13 +108,13 @@ try:
         }
 
     @key_rotation_router.get("/check")
-    def check_rotation():
+    def check_rotation() -> Any:
         from ...verification import KeyVerifier
 
         return KeyVerifier().verify().to_dict()
 
     @key_rotation_router.post("/rotate")
-    def rotate_key():
+    def rotate_key() -> Any:
         from ...key_management import KeyRotationManager
 
         result = KeyRotationManager().rotate()
@@ -129,13 +129,13 @@ try:
         }
 
     @key_rotation_router.get("/needs-rotation")
-    def needs_rotation():
+    def needs_rotation() -> Any:
         from ...key_management import KeyRotationManager
 
         return {"needs_rotation": bool(KeyRotationManager().needs_rotation())}
 
     @key_rotation_router.get("/history")
-    def rotation_history():
+    def rotation_history() -> Any:
         from ...key_management import KeyRotationManager
 
         return KeyRotationManager().rotation_history()

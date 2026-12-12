@@ -30,14 +30,23 @@ try:
 
     router = APIRouter(prefix="/aml", tags=["aml"])
 
-    _graph = None
+    # Annotated: see detection.py -- an unannotated None makes the
+    # already-built fast path below look like dead code.
+    _graph: Any = None
     _graph_lock = threading.Lock()
 
-    def _get_graph():
+    def _get_graph() -> Any:
         """The singleton graph, replayed from disk the first time it is asked for."""
         global _graph
-        if _graph is not None:
-            return _graph
+        # Read into a local for the unlocked fast path. Checking the global
+        # directly narrowed it to None for the rest of the function, which
+        # made the second check -- the one that catches another thread
+        # having built it while we waited for the lock -- look like dead
+        # code. Double-checked locking is the point, so the read moves
+        # rather than the check.
+        cached = _graph
+        if cached is not None:
+            return cached
         with _graph_lock:
             if _graph is not None:
                 return _graph
@@ -111,7 +120,7 @@ try:
         transactions: list[TransactionIn]
 
     @router.post("/transactions")
-    def add_transactions(req: AddTransactionsRequest):
+    def add_transactions(req: AddTransactionsRequest) -> Any:
         if not req.transactions:
             raise HTTPException(status_code=400, detail="No transactions supplied.")
         ids = []
@@ -125,17 +134,17 @@ try:
         return {"added": len(ids), "tx_ids": ids}
 
     @router.get("/patterns")
-    def get_patterns():
+    def get_patterns() -> Any:
         graph = _get_graph()
         patterns = [asdict(p) for p in graph.detect_patterns()]
         return {"pattern_count": len(patterns), "patterns": patterns}
 
     @router.get("/entities/{entity_id}/risk")
-    def entity_risk(entity_id: str):
+    def entity_risk(entity_id: str) -> Any:
         return {"entity_id": entity_id, "risk": _get_graph().get_entity_risk(entity_id)}
 
     @router.get("/export.gexf")
-    def export_gexf():
+    def export_gexf() -> Any:
         try:
             gexf = _get_graph().export_gexf()
         except Exception as exc:
@@ -149,7 +158,7 @@ try:
         )
 
     @router.delete("/graph")
-    def reset_graph(older_than_seconds: Optional[int] = None):
+    def reset_graph(older_than_seconds: Optional[int] = None) -> Any:
         """
         Prune the graph, and the store with it.
 

@@ -36,10 +36,11 @@ try:
     # -----------------------------------------------------------------
 
     def _config() -> dict[str, Any]:
-        return json_store.load(
+        cfg: dict[str, Any] = json_store.load(
             _SUBSCRIBERS_DOC,
             {"webhook_urls": [], "webhook_secret": None, "slack_webhook_url": None},
         )
+        return cfg
 
     def _rebuild_emitters() -> dict[str, Any]:
         """
@@ -72,11 +73,14 @@ try:
                 _emitters["webhook"] = emitter
 
             if cfg.get("slack_webhook_url"):
-                emitter = SlackEmitter(
+                # A separate name: this is a SlackEmitter, not the
+                # WebhookEmitter above, and reusing one variable for both
+                # made the second assignment a type error.
+                slack_emitter = SlackEmitter(
                     webhook_url=cfg["slack_webhook_url"], bus=default_bus
                 )
-                emitter.start()
-                _emitters["slack"] = emitter
+                slack_emitter.start()
+                _emitters["slack"] = slack_emitter
 
         return cfg
 
@@ -107,12 +111,12 @@ try:
         }
 
     @router.get("/events/subscribers")
-    def get_subscribers():
+    def get_subscribers() -> Any:
         ensure_emitters_started()
         return _redact(_config())
 
     @router.put("/events/subscribers")
-    def put_subscribers(req: SubscribersRequest):
+    def put_subscribers(req: SubscribersRequest) -> Any:
         json_store.save(
             _SUBSCRIBERS_DOC,
             {
@@ -130,7 +134,7 @@ try:
         return _redact(_config())
 
     @router.delete("/events/subscribers")
-    def delete_subscribers():
+    def delete_subscribers() -> Any:
         json_store.save(
             _SUBSCRIBERS_DOC,
             {"webhook_urls": [], "webhook_secret": None, "slack_webhook_url": None},
@@ -139,7 +143,7 @@ try:
         return _redact(_config())
 
     @router.get("/events/bus")
-    def bus_state():
+    def bus_state() -> Any:
         """
         Subscriber counts per event type — the answer to "is anything actually
         listening?", which was previously unknowable from outside the process.
@@ -159,7 +163,7 @@ try:
         }
 
     @router.get("/events/types")
-    def event_types():
+    def event_types() -> Any:
         from ...events.types import EventType
 
         return {"event_types": [e.value for e in EventType]}
@@ -169,7 +173,7 @@ try:
         payload: dict[str, Any] = {}
 
     @router.post("/events/test")
-    def emit_test_event(req: TestEventRequest):
+    def emit_test_event(req: TestEventRequest) -> Any:
         """
         Emit an event so a newly registered subscriber can be confirmed end to
         end, rather than waiting for real traffic to prove the wiring.
@@ -212,11 +216,11 @@ try:
         return fmt.lower()
 
     @router.get("/siem/formats")
-    def siem_formats():
+    def siem_formats() -> Any:
         return {"formats": sorted(_FORMATS)}
 
     @router.post("/siem/export/scan")
-    def siem_export_scan(req: SiemScanRequest):
+    def siem_export_scan(req: SiemScanRequest) -> Any:
         from ...export.siem import SIEMExporter
 
         fmt = _check_fmt(req.fmt)
@@ -234,7 +238,7 @@ try:
         fmt: str = "cef"
 
     @router.post("/siem/export/assessment")
-    def siem_export_assessment(req: SiemAssessmentRequest):
+    def siem_export_assessment(req: SiemAssessmentRequest) -> Any:
         from ...export.siem import SIEMExporter
         from ...regulations import InstitutionProfile, default_registry
 
@@ -259,7 +263,7 @@ try:
         fmt: str = "cef"
 
     @router.post("/siem/export/event")
-    def siem_export_event(req: SiemEventRequest):
+    def siem_export_event(req: SiemEventRequest) -> Any:
         """Render a single event in SIEM format, without emitting it to subscribers."""
         from ...events import Event
         from ...events.types import EventType
@@ -284,7 +288,7 @@ try:
         return Response(content=payload, media_type="text/plain")
 
     @router.post("/siem/syslog")
-    def siem_syslog(req: SiemSyslogRequest):
+    def siem_syslog(req: SiemSyslogRequest) -> Any:
         """Attach a syslog handler so future events stream to a SIEM collector."""
         from ...export.siem import SIEMExporter
 

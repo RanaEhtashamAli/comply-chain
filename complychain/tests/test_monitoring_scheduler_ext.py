@@ -33,6 +33,7 @@ def test_start_creates_background_scheduler():
         sched.start()
     assert sched._running is True
     assert sched._scheduler is mock_sched
+    assert mock_sched is not None
     mock_sched.start.assert_called_once()
     sched.stop()
 

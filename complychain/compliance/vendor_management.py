@@ -13,7 +13,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +76,7 @@ class VendorManager:
 
     STORE_FILENAME = "vendors.json"
 
-    def __init__(self, auditor=None, store_dir: Optional[Path] = None):
+    def __init__(self, auditor: Any = None, store_dir: Optional[Path] = None) -> None:
         self._auditor = auditor
         _env = os.environ.get("COMPLYCHAIN_VENDOR_DIR")
         default_dir = Path(_env) if _env else Path.home() / ".complychain" / "vendors"

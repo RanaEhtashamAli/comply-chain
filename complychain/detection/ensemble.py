@@ -81,6 +81,12 @@ class EnsembleDetector:
         with self._lock:
             if not self._is_fitted:
                 raise RuntimeError("EnsembleDetector must be fitted before predict().")
+            # _is_fitted and the two models are set together under the same
+            # lock, so this cannot fire -- but it says so to the checker, and
+            # if the invariant ever broke this raises the same clear error
+            # instead of an AttributeError on None.
+            if self._scaler is None or self._if is None:
+                raise RuntimeError("EnsembleDetector must be fitted before predict().")
 
             xs = self._scaler.transform(x.reshape(1, -1))
 

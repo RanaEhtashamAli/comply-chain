@@ -13,7 +13,8 @@ ComplyChain is an open-source Python library for financial compliance engineerin
 [![Python](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![GLBA](https://img.shields.io/badge/GLBA-§314.4-green.svg)](https://www.ftc.gov/business-guidance/privacy-security/gramm-leach-bliley-act)
 [![FIPS](https://img.shields.io/badge/FIPS-204%20ML--DSA-blue.svg)](https://csrc.nist.gov/pubs/fips/204/final)
-[![Coverage](https://img.shields.io/badge/coverage-93%25-brightgreen.svg)]()
+[![Tests](https://github.com/RanaEhtashamAli/comply-chain/actions/workflows/tests.yml/badge.svg)](https://github.com/RanaEhtashamAli/comply-chain/actions/workflows/tests.yml)
+[![Coverage](https://img.shields.io/badge/coverage-93%25-brightgreen.svg)](https://github.com/RanaEhtashamAli/comply-chain/actions/workflows/tests.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25101489.svg)](https://doi.org/10.5281/zenodo.25101489)
 
 ---

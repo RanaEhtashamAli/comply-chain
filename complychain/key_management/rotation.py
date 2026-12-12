@@ -153,7 +153,7 @@ class KeyRotationManager:
         return self._replace_key(new_signer, backup_dir=backup_dir, action="import")
 
     def _replace_key(
-        self, new_signer, backup_dir: Optional[Path], action: str
+        self, new_signer: Any, backup_dir: Optional[Path], action: str
     ) -> KeyRotationResult:
         ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
         backup_root = backup_dir or (self._key_dir.parent / "key_backups")

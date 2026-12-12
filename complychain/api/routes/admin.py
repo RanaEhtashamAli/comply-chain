@@ -1,3 +1,5 @@
+from typing import Any
+
 """Niche/admin diagnostic and tooling endpoints: sanctions status, compliance
 checklist, rule validation, crypto benchmarking, and isolated model training."""
 
@@ -13,7 +15,7 @@ try:
     # -----------------------------------------------------------------
 
     @router.get("/sanctions-status")
-    def sanctions_status():
+    def sanctions_status() -> Any:
         import os
 
         from ...threat_scanner import GLBAScanner
@@ -63,7 +65,7 @@ try:
     ]
 
     @router.get("/compliance/show")
-    def compliance_show():
+    def compliance_show() -> Any:
         from ...config import get_config
 
         config = get_config()
@@ -85,7 +87,7 @@ try:
         yaml_content: str
 
     @router.post("/rules/validate")
-    def validate_rules(req: ValidateRulesRequest):
+    def validate_rules(req: ValidateRulesRequest) -> Any:
         import tempfile
         from pathlib import Path
 
@@ -121,7 +123,7 @@ try:
     _MAX_BENCHMARK_SAMPLES = 500
 
     @router.post("/benchmark")
-    def run_benchmark(req: BenchmarkRequest):
+    def run_benchmark(req: BenchmarkRequest) -> Any:
         import time
 
         from ...crypto_engine import QuantumSafeSigner
@@ -162,7 +164,7 @@ try:
     # -----------------------------------------------------------------
 
     @router.post("/train-model/validate-source")
-    async def validate_training_source(training_data: UploadFile = File(...)):
+    async def validate_training_source(training_data: UploadFile = File(...)) -> Any:
         """
         Check training data before training on it (§314.4(b)).
 
@@ -195,7 +197,7 @@ try:
     async def train_model(
         training_data: UploadFile = File(...),
         validation_data: UploadFile = File(None),
-    ):
+    ) -> Any:
         import json
         from datetime import datetime, timezone
         from pathlib import Path

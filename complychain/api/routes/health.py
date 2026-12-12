@@ -1,3 +1,5 @@
+from typing import Any
+
 """Health check endpoints."""
 
 try:
@@ -8,11 +10,11 @@ try:
     router = APIRouter(tags=["health"])
 
     @router.get("/health", response_model=HealthResponse)
-    def health():
+    def health() -> Any:
         return {"status": "ok", "version": "3.0.0"}
 
     @router.get("/health/detailed")
-    def health_detailed():
+    def health_detailed() -> Any:
         from ...verification import AuditChainVerifier, KeyVerifier, MFAVerifier
 
         return {

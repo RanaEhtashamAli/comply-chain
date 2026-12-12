@@ -23,7 +23,7 @@ import os
 from datetime import datetime
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description="ComplyChain Audit Server")
     parser.add_argument(
         "--data-dir", default="/audit_chain", help="Audit chain data directory"

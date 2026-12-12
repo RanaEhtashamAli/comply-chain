@@ -207,7 +207,10 @@ ignore = [
 ]
 
 [tool.mypy]
-python_version = "3.9"
+# 3.10, not the 3.9 package floor: mypy no longer accepts python_version
+# below 3.10 and prints "Python 3.9 is not supported" while silently
+# checking against the running interpreter instead.
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
@@ -222,6 +225,18 @@ warn_unreachable = true
 strict_equality = true
 
 [[tool.mypy.overrides]]
+# Test functions are not annotated, and requiring it of them buys nothing:
+# 1203 of the 1452 errors this config reported were a missing "-> None" on a
+# test. Real type errors in the tests are still reported -- only the
+# annotation requirement is lifted, not the checking.
+module = "complychain.tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
+# Third-party packages that ship no type information. Listed explicitly
+# rather than set globally so a genuinely missing import still fails.
 module = [
     "cryptography.*",
     "pqcrypto.*",
@@ -229,6 +244,20 @@ module = [
     "joblib.*",
     "typer.*",
     "rich.*",
+    "yaml",
+    "networkx",
+    "simpleeval",
+    "pyotp",
+    "apscheduler.*",
+    # liboqs-python is not on PyPI; the import is guarded at runtime.
+    "oqs",
+    # reportlab ships no py.typed marker.
+    "reportlab.*",
+    # Read on 3.11+ as tomllib and below that as tomli, so whichever one
+    # the checking interpreter lacks is reported as missing. Both arms are
+    # guarded by a try/except ImportError.
+    "tomllib",
+    "tomli",
 ]
 ignore_missing_imports = true
 

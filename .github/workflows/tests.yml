@@ -57,13 +57,15 @@ jobs:
         python -c "import complychain.crypto_engine as c; print('liboqs available:', c.OQS_AVAILABLE)"
 
     - name: Run tests
-      run: python -m pytest
+      # Coverage is measured, not asserted. The README badge claims 93%, and
+      # until now nothing in CI computed the number -- so the claim could
+      # drift arbitrarily far from the truth without any run noticing. The
+      # floor is set below the current figure so ordinary churn does not fail
+      # the build; it fails when coverage falls off a cliff.
+      run: python -m pytest --cov=complychain --cov-report=term --cov-fail-under=90
 
   lint:
     runs-on: ubuntu-latest
-    # Reports style and typing problems without gating the suite. Remove
-    # continue-on-error once the existing backlog is cleared.
-    continue-on-error: true
     steps:
     - uses: actions/checkout@v4
 

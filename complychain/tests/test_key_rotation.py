@@ -100,6 +100,7 @@ def test_rotate_archives_existing_keys(tmp_path):
     result = mgr.rotate(backup_dir=backup_dir, dry_run=False)
 
     assert result.ok is True
+    assert result.old_key_archived is not None
     assert result.old_key_archived.exists()
     assert (result.old_key_archived / "old_key.txt").exists()
 

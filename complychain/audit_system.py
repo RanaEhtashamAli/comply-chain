@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
+from typing import Any, Callable, Optional
 
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
@@ -125,7 +126,17 @@ def read_chain(audit_dir: Path) -> dict:
         }
 
     if snapshot_file.exists():
-        return json.loads(snapshot_file.read_text())
+        loaded = json.loads(snapshot_file.read_text())
+        # json.loads returns Any, and the declared return type says dict. A
+        # snapshot file holding a list or a string would have been handed
+        # back as if it were the chain state.
+        if isinstance(loaded, dict):
+            return loaded
+        logger.warning(
+            "Ignoring %s: expected a JSON object, found %s",
+            snapshot_file,
+            type(loaded).__name__,
+        )
 
     return {"chain_hash": "0" * 64, "merkle_root": "", "entries": []}
 
@@ -159,11 +170,11 @@ class SimpleMerkleTree:
     way nothing before index (k-1)//2 moves.
     """
 
-    def __init__(self, hashfunc=sha256):
+    def __init__(self, hashfunc: Callable[..., Any] = sha256) -> None:
         self.hashfunc = hashfunc
-        self.leaves = []
+        self.leaves: list[bytes] = []
         # _levels[0] holds leaf digests; each higher level holds its parents.
-        self._levels = []
+        self._levels: list[list[bytes]] = []
         self.merkle_root = hashfunc(b"empty").hexdigest()
 
     def append(self, data: bytes) -> None:
@@ -211,9 +222,9 @@ class GLBAAuditor:
     Default: ~/.complychain/audit/ (overridable via COMPLYCHAIN_AUDIT_DIR).
     """
 
-    def __init__(self, chain_dir: Path = None):
+    def __init__(self, chain_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
-        self.audit_log = []
+        self.audit_log: list[dict[str, Any]] = []
         self.merkle_tree = SimpleMerkleTree(hashfunc=sha256)
         self.chain_hash = "0" * 64  # Genesis hash
 
@@ -413,7 +424,7 @@ class GLBAAuditor:
         return audit_id
 
     def calculate_merkle_root(self) -> str:
-        return self.merkle_tree.merkle_root
+        return str(self.merkle_tree.merkle_root)
 
     def calculate_coverage(self) -> int:
         """Return the percentage of GLBA controls marked as implemented."""

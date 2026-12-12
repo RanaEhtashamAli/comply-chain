@@ -17,23 +17,27 @@ import yaml
 class ConfigManager:
     """Singleton configuration manager for ComplyChain. Thread-safe."""
 
-    _instance = None
-    _config = None
-    _config_file = None
+    _instance: Optional["ConfigManager"] = None
+    _config: Optional[dict[str, Any]] = None
+    _config_file: Optional[Path] = None
     _class_lock = threading.Lock()
+    # Declared here, assigned in __new__. Without the declaration every use
+    # of self._lock was an attr-defined error, because an attribute set
+    # through the `cls._instance` alias is invisible to the checker.
+    _lock: threading.Lock
 
-    def __new__(cls):
+    def __new__(cls) -> "ConfigManager":
         with cls._class_lock:
             if cls._instance is None:
                 cls._instance = super().__new__(cls)
                 cls._instance._lock = threading.Lock()
         return cls._instance
 
-    def __init__(self):
+    def __init__(self) -> None:
         if self._config is None:
             self._load_default_config()
 
-    def _load_default_config(self):
+    def _load_default_config(self) -> None:
         """Load default configuration."""
         self._config = {
             "compliance": {
@@ -103,16 +107,19 @@ class ConfigManager:
                     file_config = yaml.safe_load(f)
 
                 # Merge with default config if file_config is not None
-                if file_config is not None:
+                if file_config is not None and self._config is not None:
                     self._merge_config(self._config, file_config)
                 self._config_file = config_file
 
             except Exception as e:
                 print(f"Warning: Failed to load config file {config_file}: {e}")
 
-        return self._config
+        # _load_default_config has run by this point, so _config is populated.
+        # The fallback keeps the declared return type honest rather than
+        # asserting something the type system cannot see.
+        return self._config if self._config is not None else {}
 
-    def _merge_config(self, base: dict[str, Any], override: dict[str, Any]):
+    def _merge_config(self, base: dict[str, Any], override: dict[str, Any]) -> None:
         """Recursively merge configuration dictionaries."""
         for key, value in override.items():
             if key in base and isinstance(base[key], dict) and isinstance(value, dict):
@@ -126,7 +133,12 @@ class ConfigManager:
             if self._config is None:
                 return default
             keys = key.split(".")
-            value = self._config
+            # Any, not dict: the loop below walks down the tree, so after the
+            # first step value holds whatever is at that key. Typed as a dict
+            # it made the isinstance check below look always-true, and the
+            # non-dict branch -- the one that handles a dotted path running
+            # through a scalar -- was reported as dead code.
+            value: Any = self._config
             try:
                 for k in keys:
                     if isinstance(value, dict):
@@ -144,13 +156,15 @@ class ConfigManager:
                 self._load_default_config()
             keys = key.split(".")
             config = self._config
+            if config is None:  # _load_default_config failed to populate it
+                return
             for k in keys[:-1]:
                 if k not in config or not isinstance(config[k], dict):
                     config[k] = {}
                 config = config[k]
             config[keys[-1]] = value
 
-    def save_config(self, config_file: Optional[Path] = None):
+    def save_config(self, config_file: Optional[Path] = None) -> None:
         """
         Save current configuration to file.
 
@@ -165,7 +179,7 @@ class ConfigManager:
         with open(config_file, "w") as f:
             yaml.dump(self._config, f, default_flow_style=False, indent=2)
 
-    def reload(self):
+    def reload(self) -> None:
         """Reload configuration from file."""
         if self._config_file:
             self.load_config(self._config_file)
@@ -203,7 +217,7 @@ def get_setting(key: str, default: Any = None) -> Any:
     return _config_manager.get(key, default)
 
 
-def set_setting(key: str, value: Any):
+def set_setting(key: str, value: Any) -> None:
     """
     Set a specific configuration setting.
 
@@ -214,7 +228,7 @@ def set_setting(key: str, value: Any):
     _config_manager.set(key, value)
 
 
-def save_config(config_file: Optional[Path] = None):
+def save_config(config_file: Optional[Path] = None) -> None:
     """
     Save current configuration to file.
 

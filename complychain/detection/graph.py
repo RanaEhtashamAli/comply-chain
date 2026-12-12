@@ -176,7 +176,7 @@ class AMLGraph:
         return patterns
 
     def _detect_layering(self) -> list[AMLPattern]:
-        patterns = []
+        patterns: list[AMLPattern] = []
         try:
             cycles = list(nx.simple_cycles(self._graph))
         except Exception:

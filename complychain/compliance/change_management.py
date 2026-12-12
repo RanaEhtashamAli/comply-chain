@@ -71,7 +71,7 @@ class ChangeManager:
 
     LOG_FILENAME = "change_log.json"
 
-    def __init__(self, auditor=None, log_dir: Optional[Path] = None):
+    def __init__(self, auditor: Any = None, log_dir: Optional[Path] = None) -> None:
         self._auditor = auditor
         # Path('') is Path('.'), which is truthy, so this `or` never fell
         # through and the change log landed in the working directory. See

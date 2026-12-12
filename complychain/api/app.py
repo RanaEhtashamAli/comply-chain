@@ -14,6 +14,7 @@ Usage:
 
 import logging
 import os
+from typing import Any
 
 from complychain import __version__
 
@@ -54,7 +55,7 @@ try:
         inside CORS so the real status reaches the client.
         """
 
-        async def dispatch(self, request, call_next):
+        async def dispatch(self, request: Any, call_next: Any) -> Any:
             try:
                 return await call_next(request)
             except Exception:
@@ -152,7 +153,7 @@ except ImportError as _exc:
     # ImportError. Keep the cause in a module-level name that survives.
     _fastapi_import_error = _exc
 
-    def create_app():  # type: ignore[misc]
+    def create_app() -> None:  # type: ignore[misc]
         raise ImportError(
             "FastAPI is required to use the ComplyChain REST API. "
             "Install with: pip install 'complychain[api]'"

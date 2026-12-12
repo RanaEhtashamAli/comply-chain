@@ -1,6 +1,7 @@
 """Transaction scan endpoints."""
 
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,8 @@ try:
             from dataclasses import asdict, is_dataclass
 
             outcome = engine.evaluate(tx_data)
-            return {"rules": asdict(outcome) if is_dataclass(outcome) else outcome}
+            serialisable = is_dataclass(outcome) and not isinstance(outcome, type)
+            return {"rules": asdict(outcome) if serialisable else outcome}
         except Exception as exc:
             logger.warning("Rule evaluation failed: %s", exc)
             return {}
@@ -96,7 +98,7 @@ try:
             logger.warning("Could not add scan to AML graph: %s", exc)
 
     @router.post("/fincen-check")
-    def fincen_check(req: ScanRequest):
+    def fincen_check(req: ScanRequest) -> Any:
         """
         GLBAScanner.check_fincen_compliance on its own — CTR/SAR/wire-monitoring
         determinations without running the full scan pipeline.
@@ -111,7 +113,7 @@ try:
             ) from exc
 
     @router.post("")
-    def scan(req: ScanRequest):
+    def scan(req: ScanRequest) -> Any:
         from ...threat_scanner import GLBAScanner
 
         result = GLBAScanner().scan(req.tx_data)
@@ -121,7 +123,7 @@ try:
         return {**result, **_apply_rules(req.tx_data)}
 
     @router.post("/explain")
-    def scan_explain(req: ScanRequest):
+    def scan_explain(req: ScanRequest) -> Any:
         from ...reporting import ExplanationEngine
         from ...threat_scanner import GLBAScanner
 

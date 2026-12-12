@@ -37,15 +37,24 @@ try:
 
     router = APIRouter(prefix="/detection", tags=["detection"])
 
-    _velocity = None
-    _drift = None
+    # Annotated: inferred from the None these were typed None, which made
+    # every "is not None" fast path below unreachable.
+    _velocity: Any = None
+    _drift: Any = None
     _lock = threading.Lock()
 
-    def _get_velocity():
+    def _get_velocity() -> Any:
         """Velocity detector, replayed from the AML edge store on first use."""
         global _velocity
-        if _velocity is not None:
-            return _velocity
+        # Read into a local for the unlocked fast path. Checking the global
+        # directly narrowed it to None for the rest of the function, which
+        # made the second check -- the one that catches another thread
+        # having built it while we waited for the lock -- look like dead
+        # code. Double-checked locking is the point, so the read moves
+        # rather than the check.
+        cached = _velocity
+        if cached is not None:
+            return cached
         with _lock:
             if _velocity is not None:
                 return _velocity
@@ -76,11 +85,18 @@ try:
             _velocity = detector
             return _velocity
 
-    def _get_drift():
+    def _get_drift() -> Any:
         """Drift detector, replayed from its persisted score history."""
         global _drift
-        if _drift is not None:
-            return _drift
+        # Read into a local for the unlocked fast path. Checking the global
+        # directly narrowed it to None for the rest of the function, which
+        # made the second check -- the one that catches another thread
+        # having built it while we waited for the lock -- look like dead
+        # code. Double-checked locking is the point, so the read moves
+        # rather than the check.
+        cached = _drift
+        if cached is not None:
+            return cached
         with _lock:
             if _drift is not None:
                 return _drift
@@ -128,7 +144,7 @@ try:
         timestamp: Optional[float] = None
 
     @router.get("/velocity/{entity_id}")
-    def velocity_for(entity_id: str):
+    def velocity_for(entity_id: str) -> Any:
         d = _get_velocity()
         return {
             "entity_id": entity_id,
@@ -138,7 +154,7 @@ try:
         }
 
     @router.post("/velocity/observe")
-    def velocity_observe(req: ObserveRequest):
+    def velocity_observe(req: ObserveRequest) -> Any:
         d = _get_velocity()
         d.observe(req.entity_id, req.amount, timestamp=req.timestamp or time.time())
         return {
@@ -148,12 +164,12 @@ try:
         }
 
     @router.delete("/velocity/{entity_id}")
-    def velocity_reset(entity_id: str):
+    def velocity_reset(entity_id: str) -> Any:
         _get_velocity().reset(entity_id)
         return {"ok": True, "entity_id": entity_id}
 
     @router.get("/drift")
-    def drift_status():
+    def drift_status() -> Any:
         d = _get_drift()
         return {
             "drift_detected": d.drift_detected,
@@ -162,7 +178,7 @@ try:
         }
 
     @router.delete("/drift")
-    def drift_reset():
+    def drift_reset() -> Any:
         global _drift
         with _lock:
             _get_drift().reset()
@@ -178,7 +194,7 @@ try:
         tx_data: dict[str, Any]
 
     @router.post("/ensemble/fit")
-    def ensemble_fit(req: EnsembleFitRequest):
+    def ensemble_fit(req: EnsembleFitRequest) -> Any:
         """
         Fit the ensemble (isolation forest + LOF + z-score) on supplied
         transactions, using MLEngine's feature extractor so the feature space
@@ -204,7 +220,7 @@ try:
     _ENSEMBLE: dict[str, Any] = {"detector": None}
 
     @router.post("/ensemble/predict")
-    def ensemble_predict(req: EnsemblePredictRequest):
+    def ensemble_predict(req: EnsemblePredictRequest) -> Any:
         detector = _ENSEMBLE.get("detector")
         if detector is None or not detector.is_fitted:
             raise HTTPException(
@@ -218,14 +234,14 @@ try:
         return {"anomalous": bool(anomalous), "score": float(score)}
 
     @router.get("/model-info")
-    def model_info():
+    def model_info() -> Any:
         """Metadata for the persisted anomaly model — path, trained state, features."""
         from ...detection.ml_engine import MLEngine
 
         return MLEngine().get_model_info()
 
     @router.get("/ensemble")
-    def ensemble_status():
+    def ensemble_status() -> Any:
         detector = _ENSEMBLE.get("detector")
         return {"fitted": bool(detector is not None and detector.is_fitted)}
 

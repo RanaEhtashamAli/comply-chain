@@ -18,6 +18,21 @@ _real_load_ofac = _GLBAScanner._load_ofac_sdn_list
 _real_load_fincen = _GLBAScanner._load_fincen_bsa_data
 _real_load_unsc = _GLBAScanner._load_unsc_sanctions
 _real_load_uk = _GLBAScanner._load_uk_sanctions
+
+
+def _new_scanner() -> _GLBAScanner:
+    """Build a scanner for a test.
+
+    Replaces `_GLBAScanner.__new__(_GLBAScanner)` followed by
+    `scanner.__init__()`, which was written out at 23 call sites. The two
+    steps are exactly what calling the class does -- there is no custom
+    __new__ and __init__ takes no arguments -- and calling __init__ on an
+    instance is unsound in the general case, since a subclass could supply
+    a different one.
+    """
+    return _GLBAScanner()
+
+
 _real_load_sanction_list = _GLBAScanner.load_sanction_list
 
 
@@ -42,8 +57,7 @@ def _mock_response(content=b"", text="", json_data=None, raise_for_status=None):
 
 
 def test_load_ofac_sdn_list_success(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     fake_xml = b"""<root>
         <sdnEntry>
@@ -60,8 +74,7 @@ def test_load_ofac_sdn_list_success(monkeypatch):
 
 
 def test_load_ofac_sdn_list_empty_response(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     monkeypatch.setattr(
         _ts_module.requests,
@@ -75,8 +88,7 @@ def test_load_ofac_sdn_list_empty_response(monkeypatch):
 
 
 def test_load_ofac_sdn_list_network_error(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     def _fail(*a, **kw):
         raise ConnectionError("network unreachable")
@@ -88,8 +100,7 @@ def test_load_ofac_sdn_list_network_error(monkeypatch):
 
 
 def test_load_ofac_sdn_list_http_error(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     def _bad_status(*a, **kw):
         resp = _mock_response(content=b"")
@@ -107,8 +118,7 @@ def test_load_ofac_sdn_list_http_error(monkeypatch):
 
 
 def test_load_fincen_bsa_data_success(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     json_data = {
         "suspicious_entities": [{"name": "Drug Cartel Alpha"}, {"name": "Money Mule"}]
@@ -122,8 +132,7 @@ def test_load_fincen_bsa_data_success(monkeypatch):
 
 
 def test_load_fincen_bsa_data_empty_entities(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     monkeypatch.setattr(
         _ts_module.requests,
@@ -135,8 +144,7 @@ def test_load_fincen_bsa_data_empty_entities(monkeypatch):
 
 
 def test_load_fincen_bsa_data_network_error(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     monkeypatch.setattr(
         _ts_module.requests,
@@ -155,8 +163,7 @@ def test_load_fincen_bsa_data_network_error(monkeypatch):
 
 
 def test_load_unsc_sanctions_success(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     fake_xml = b"""<consolidated>
         <INDIVIDUAL>
@@ -175,8 +182,7 @@ def test_load_unsc_sanctions_success(monkeypatch):
 
 
 def test_load_unsc_sanctions_empty(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     monkeypatch.setattr(
         _ts_module.requests,
@@ -190,8 +196,7 @@ def test_load_unsc_sanctions_empty(monkeypatch):
 
 
 def test_load_unsc_sanctions_network_error(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     monkeypatch.setattr(
         _ts_module.requests,
@@ -208,8 +213,7 @@ def test_load_unsc_sanctions_network_error(monkeypatch):
 
 
 def test_load_uk_sanctions_success(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     csv_text = "Name,Type,Country\nEvil Corp,Entity,XX\nBad Actor,Individual,YY\n"
     monkeypatch.setattr(
@@ -221,8 +225,7 @@ def test_load_uk_sanctions_success(monkeypatch):
 
 
 def test_load_uk_sanctions_empty_csv(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     monkeypatch.setattr(
         _ts_module.requests, "get", lambda *a, **kw: _mock_response(text="Name,Type\n")
@@ -233,8 +236,7 @@ def test_load_uk_sanctions_empty_csv(monkeypatch):
 
 
 def test_load_uk_sanctions_network_error(monkeypatch):
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     monkeypatch.setattr(
         _ts_module.requests,
@@ -252,8 +254,7 @@ def test_load_uk_sanctions_network_error(monkeypatch):
 
 def test_load_sanction_list_fallback_path(monkeypatch):
     """Real load_sanction_list with all live loaders returning empty → FALLBACK status."""
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
     scanner.test_mode = False
 
     _real_load_sanction_list(scanner)
@@ -269,8 +270,7 @@ def test_load_sanction_list_fallback_path(monkeypatch):
 
 def test_load_sanction_list_cache_hit(monkeypatch):
     """Second call within TTL returns CACHED status."""
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
     scanner.test_mode = False
 
     # Prime the cache
@@ -286,8 +286,7 @@ def test_load_sanction_list_with_fincen_key(monkeypatch):
     """load_sanction_list calls _load_fincen_bsa_data when FINCEN key is set."""
     monkeypatch.setenv("COMPLYCHAIN_FINCEN_API_KEY", "fake_key")
 
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
     scanner.test_mode = False
 
     _real_load_sanction_list(scanner)
@@ -296,8 +295,7 @@ def test_load_sanction_list_with_fincen_key(monkeypatch):
 
 def test_load_sanction_list_test_mode():
     """In test_mode, load_sanction_list uses static fallback immediately."""
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
     scanner.test_mode = True
 
     result = _real_load_sanction_list(scanner)
@@ -314,8 +312,7 @@ def test_load_sanction_list_test_mode():
 
 def test_validate_training_source_calls_load_when_no_cache(monkeypatch):
     """validate_training_source calls load_sanction_list when cache is empty and not test_mode."""
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
     scanner.test_mode = False
     # Ensure cache is empty
     scanner._sanction_cache = set()
@@ -338,17 +335,20 @@ def test_init_ml_engine_exception_path(monkeypatch):
         raise RuntimeError("MLEngine unavailable")
 
     monkeypatch.setattr(ts, "GLBAScanner", ts.GLBAScanner)
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
 
-    # Patch MLEngine inside the method to fail
+    # Patch MLEngine to fail before constructing, so __init__ runs against
+    # the broken one. This was previously done by splitting construction
+    # into __new__ here and __init__() after the patch.
     import complychain.detection.ml_engine as ml_mod
 
     monkeypatch.setattr(ml_mod, "MLEngine", _raise)
 
-    scanner.__init__()
-    # After init with broken MLEngine, _ml_engine stays None
-    # (no error raised — exception was caught)
-    assert scanner._ml_engine is None or True  # May or may not be None
+    scanner = _new_scanner()
+
+    # The point of the test: construction does not raise, and the engine is
+    # left unset. The assertion used to read `is None or True`, which is
+    # true whatever happens and so tested nothing.
+    assert scanner._ml_engine is None
 
 
 # ---------------------------------------------------------------------------
@@ -358,8 +358,7 @@ def test_init_ml_engine_exception_path(monkeypatch):
 
 def test_scan_triggers_ml_anomaly_flag(monkeypatch):
     """After training the basic model, an outlier transaction triggers ML_ANOMALY_DETECTED."""
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
     # Force basic model path
     monkeypatch.setattr(scanner, "_ml_engine", None)
     monkeypatch.setattr(scanner, "_use_advanced_ml", False)
@@ -388,8 +387,7 @@ def test_scan_triggers_ml_anomaly_flag(monkeypatch):
 
 def test_train_model_mlengine_failure_falls_back(monkeypatch):
     """If MLEngine.train() raises, train_model falls back to basic IsolationForest."""
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     from complychain.detection.ml_engine import MLEngine
 
@@ -420,8 +418,7 @@ def test_load_sanction_list_all_sources_return_fallback_triggers_fallback(monkey
     """Line 337: when all loaders return the same data as fallback, status is FALLBACK."""
     monkeypatch.delenv("COMPLYCHAIN_FINCEN_API_KEY", raising=False)
 
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
     scanner.test_mode = False
     scanner._last_cache_update = 0.0
     scanner._sanction_cache = set()
@@ -451,8 +448,7 @@ def test_load_sanction_list_all_sources_return_fallback_triggers_fallback(monkey
 
 def test_load_ofac_sdn_list_with_aka_text(monkeypatch):
     """Lines 369-370: <aka> elements with text are included in the returned entity set."""
-    scanner = _GLBAScanner.__new__(_GLBAScanner)
-    scanner.__init__()
+    scanner = _new_scanner()
 
     fake_xml = b"""<root>
         <sdnEntry>

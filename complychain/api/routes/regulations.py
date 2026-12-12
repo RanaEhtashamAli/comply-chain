@@ -1,6 +1,7 @@
 """Regulation assessment endpoints."""
 
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -12,13 +13,13 @@ try:
     router = APIRouter(prefix="/regulations", tags=["regulations"])
 
     @router.get("")
-    def list_regulations():
+    def list_regulations() -> Any:
         from ...regulations import default_registry
 
         return [r.regulation_id for r in default_registry.list_all()]
 
     @router.post("/applicable")
-    def applicable(req: AssessRequest):
+    def applicable(req: AssessRequest) -> Any:
         """
         Which regulations apply to a profile, without running a full assessment.
         Cheaper than /assess when the question is only about scope.
@@ -43,7 +44,7 @@ try:
         }
 
     @router.post("/assess")
-    def assess(req: AssessRequest):
+    def assess(req: AssessRequest) -> Any:
         from ...regulations import InstitutionProfile, default_registry
 
         profile = InstitutionProfile(
@@ -80,14 +81,14 @@ try:
         }
 
     @router.get("/{regulation_id}/history")
-    def history(regulation_id: str, days: int = 30):
+    def history(regulation_id: str, days: int = 30) -> Any:
         from ...persistence import AssessmentStore
 
         store = AssessmentStore()
         return store.query(regulation_id=regulation_id, days=days)
 
     @router.get("/{regulation_id}/trend")
-    def trend(regulation_id: str, days: int = 30):
+    def trend(regulation_id: str, days: int = 30) -> Any:
         """
         Risk score over time. AssessmentStore.risk_trend() existed and was
         called from nowhere; /history returned raw rows and nothing served a
@@ -110,7 +111,7 @@ try:
         }
 
     @router.get("/{regulation_id}/diff")
-    def diff(regulation_id: str):
+    def diff(regulation_id: str) -> Any:
         from ...persistence import AssessmentStore
 
         store = AssessmentStore()

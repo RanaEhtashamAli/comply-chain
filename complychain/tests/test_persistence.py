@@ -75,6 +75,7 @@ def test_latest_record_fields(tmp_path):
     report = _make_report()
     store.save(report, run_id="run-x")
     rec = store.latest("glba")
+    assert rec is not None
     assert rec.regulation_id == "glba"
     assert rec.institution_name == "Test Bank"
     assert 0.0 <= rec.risk_score <= 1.0
@@ -195,6 +196,7 @@ def test_diff_risk_delta(tmp_path):
     time.sleep(0.01)
     store.save(_make_report(), run_id="run-2")
     d = store.diff("glba")
+    assert d is not None
     assert d.risk_delta == pytest.approx(d.new_risk_score - d.old_risk_score)
 
 
@@ -204,6 +206,7 @@ def test_diff_control_diffs_not_empty(tmp_path):
     time.sleep(0.01)
     store.save(_make_report(), run_id="run-2")
     d = store.diff("glba")
+    assert d is not None
     assert len(d.control_diffs) > 0
     for cd in d.control_diffs:
         assert cd.control_id
@@ -216,4 +219,5 @@ def test_diff_status_changed_field(tmp_path):
     time.sleep(0.01)
     store.save(_make_report(), run_id="run-2")
     d = store.diff("glba")
+    assert d is not None
     assert isinstance(d.status_changed, bool)

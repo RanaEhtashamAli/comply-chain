@@ -136,6 +136,10 @@ class MonitoringScheduler:
     # ------------------------------------------------------------------
 
     def _add_apscheduler_job(self, job: ScheduledJob) -> None:
+        if self._scheduler is None:
+            raise RuntimeError(
+                "No scheduler is running; call start() before adding jobs."
+            )
         parts = job.cron.strip().split()
         if len(parts) == 5:
             minute, hour, day, month, day_of_week = parts

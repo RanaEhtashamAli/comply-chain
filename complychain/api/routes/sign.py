@@ -1,6 +1,6 @@
 """File signing and signature verification endpoints."""
 
-from typing import Optional
+from typing import Any, Optional
 
 try:
 
@@ -9,7 +9,7 @@ try:
 
     router = APIRouter(tags=["sign"])
 
-    def _key_dir():
+    def _key_dir() -> Any:
         import os
         from pathlib import Path
 
@@ -17,7 +17,7 @@ try:
 
         return Path(os.environ.get("COMPLYCHAIN_KEY_DIR", str(DEFAULT_KEY_DIR)))
 
-    def _resolve_signing_key(algorithm: str):
+    def _resolve_signing_key(algorithm: str) -> Any:
         """Load the institutional key for `algorithm`, generating it if it doesn't exist yet."""
         from ...crypto_engine import QuantumSafeSigner
 
@@ -46,7 +46,7 @@ try:
         pub_path = next(key_dir.glob("public_key_*.pem"), None)
         return pub_path.read_bytes() if pub_path else None
 
-    def _signer_for_public_key_pem(pem_bytes: bytes):
+    def _signer_for_public_key_pem(pem_bytes: bytes) -> Any:
         from ...crypto_engine import QuantumSafeSigner
 
         text = pem_bytes.decode("utf-8", errors="ignore").strip()
@@ -64,7 +64,7 @@ try:
     async def sign_file(
         file: UploadFile = File(...),
         algorithm: str = Form("dilithium3"),
-    ):
+    ) -> Any:
         data = await file.read()
         try:
             signer = _resolve_signing_key(algorithm)
@@ -101,11 +101,15 @@ try:
     async def verify_file(
         file: UploadFile = File(...),
         signature: UploadFile = File(...),
-        public_key: UploadFile = File(None),
-    ):
+        # Optional, because File(None) means FastAPI passes None when the
+        # caller omits the upload. Annotated as a bare UploadFile, the
+        # fallback-to-institutional-key branch below was unreachable.
+        public_key: Optional[UploadFile] = File(None),
+    ) -> Any:
         data = await file.read()
         sig_data = await signature.read()
 
+        pub_key_bytes: Optional[bytes]
         if public_key is not None:
             pub_key_bytes = await public_key.read()
         else:

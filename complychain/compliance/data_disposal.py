@@ -10,6 +10,7 @@ import os
 import secrets
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ class DataDisposal:
         passes: Number of overwrite passes (default 3 — DoD 5220.22-M).
     """
 
-    def __init__(self, auditor=None, passes: int = 3):
+    def __init__(self, auditor: Any = None, passes: int = 3) -> None:
         self._auditor = auditor
         self._passes = passes
 

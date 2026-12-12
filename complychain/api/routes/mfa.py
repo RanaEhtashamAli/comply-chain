@@ -12,6 +12,7 @@ compromised API key cannot enumerate existing users' seeds.
 """
 
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ try:
 
     router = APIRouter(prefix="/mfa", tags=["mfa"])
 
-    def _manager():
+    def _manager() -> Any:
         from ...compliance.mfa import MFAManager
 
         return MFAManager()
@@ -36,7 +37,7 @@ try:
         code: str
 
     @router.post("/enroll")
-    def enroll(req: EnrollRequest):
+    def enroll(req: EnrollRequest) -> Any:
         """
         Enrol a user and return the TOTP secret and provisioning URI.
 
@@ -56,7 +57,7 @@ try:
         }
 
     @router.get("/users/{user_id}")
-    def status(user_id: str):
+    def status(user_id: str) -> Any:
         """Enrolment status only. Never returns the secret."""
         m = _manager()
         data = m.status(user_id)
@@ -65,7 +66,7 @@ try:
         return {"user_id": user_id, "enrolled": m.is_enrolled(user_id), "status": data}
 
     @router.post("/verify")
-    def verify(req: VerifyRequest):
+    def verify(req: VerifyRequest) -> Any:
         try:
             valid = _manager().verify(req.user_id, req.code)
         except Exception as exc:
@@ -75,7 +76,7 @@ try:
         return {"user_id": req.user_id, "valid": bool(valid)}
 
     @router.delete("/users/{user_id}", status_code=200)
-    def disable(user_id: str):
+    def disable(user_id: str) -> Any:
         m = _manager()
         if not m.is_enrolled(user_id):
             raise HTTPException(status_code=404, detail="User is not enrolled.")
@@ -83,7 +84,7 @@ try:
         return {"ok": True, "user_id": user_id}
 
     @router.get("/verification")
-    def verification():
+    def verification() -> Any:
         """The MFAVerifier result that the evidence package embeds."""
         from ...verification import MFAVerifier
 

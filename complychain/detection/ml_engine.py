@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
 if TYPE_CHECKING:
+    from .drift import DriftDetector
+    from .ensemble import EnsembleDetector
     from .velocity import VelocityDetector
 import joblib
 import numpy as np
@@ -41,9 +43,12 @@ class MLEngine:
         self._lock = threading.RLock()
 
         # Optional enterprise extensions (attached via enable_* methods)
-        self._ensemble = None
-        self._drift = None
-        self._velocity = None
+        # Annotated: each is assigned a real detector by the matching
+        # enable_* method, and inferring the type from the None here made
+        # those assignments type errors and the None checks dead code.
+        self._ensemble: Optional[EnsembleDetector] = None
+        self._drift: Optional[DriftDetector] = None
+        self._velocity: Optional[VelocityDetector] = None
 
         self.model: Optional[IsolationForest] = None
         self.scaler: Optional[StandardScaler] = None
@@ -175,11 +180,14 @@ class MLEngine:
 
         logger.info(f"Training ML model on {len(training_data)} transactions")
 
-        X_train = []
+        # Two names, not one: the rows are a list and the matrix is an
+        # ndarray, and reusing a single name for both made every later use
+        # ambiguous to the checker.
+        X_train_rows = []
         for transaction in training_data:
             features = self._extract_features(transaction)
-            X_train.append(features.flatten())
-        X_train = np.array(X_train)
+            X_train_rows.append(features.flatten())
+        X_train = np.array(X_train_rows)
 
         feature_names = [
             "amount",
@@ -235,15 +243,16 @@ class MLEngine:
         self, validation_data: list[dict[str, Any]]
     ) -> dict[str, float]:
         """Calculate validation metrics."""
-        X_val = []
+        # Two names, as in train(): rows are a list, the matrix is an ndarray.
+        X_val_rows = []
         y_true = []  # Assuming we have labels for validation
 
         for transaction in validation_data:
             features = self._extract_features(transaction)
-            X_val.append(features.flatten())
+            X_val_rows.append(features.flatten())
             y_true.append(transaction.get("is_anomaly", 0))
 
-        X_val = np.array(X_val)
+        X_val = np.array(X_val_rows)
         if self.scaler is None or self.model is None:
             raise ModelTrainingError("Model or scaler not initialized")
         X_val_scaled = self.scaler.transform(X_val)

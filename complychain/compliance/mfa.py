@@ -16,7 +16,9 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 try:
-    import pyotp  # type: ignore
+    # pyotp is listed under [[tool.mypy.overrides]] ignore_missing_imports,
+    # so an inline marker here was itself reported as unused.
+    import pyotp
 
     PYOTP_AVAILABLE = True
 except ImportError:

@@ -20,9 +20,12 @@ try:
         employee_count: int = 0
         hipaa_covered_entity: bool = False
 
-    _scheduler = None
+    # Annotated: inferred from the None, every "is not None" check against
+    # this singleton -- here and in the tests that reset it between apps --
+    # was read as dead code.
+    _scheduler: Any = None
 
-    def _monitor_dir():
+    def _monitor_dir() -> Any:
         import os
         from pathlib import Path
 
@@ -32,17 +35,17 @@ try:
             )
         )
 
-    def _jobs_file():
+    def _jobs_file() -> Any:
         return _monitor_dir() / "jobs.json"
 
-    def _job_to_dict(job) -> dict[str, Any]:
+    def _job_to_dict(job: Any) -> dict[str, Any]:
         from dataclasses import asdict
 
         d = asdict(job)
         d["last_run"] = job.last_run.isoformat() if job.last_run else None
         return d
 
-    def _job_from_dict(data: dict[str, Any]):
+    def _job_from_dict(data: dict[str, Any]) -> Any:
         from datetime import datetime
 
         from ...monitoring.scheduler import ScheduledJob
@@ -61,14 +64,14 @@ try:
             last_status=data.get("last_status"),
         )
 
-    def _persist(scheduler) -> None:
+    def _persist(scheduler: Any) -> None:
         import json
 
         _monitor_dir().mkdir(parents=True, exist_ok=True)
         jobs = [_job_to_dict(j) for j in scheduler.list_jobs()]
         _jobs_file().write_text(json.dumps(jobs, indent=2))
 
-    def _get_scheduler():
+    def _get_scheduler() -> Any:
         global _scheduler
         if _scheduler is None:
             from ...monitoring.scheduler import MonitoringScheduler
@@ -84,7 +87,7 @@ try:
         return _scheduler
 
     @router.post("")
-    def create_monitor(req: CreateMonitorRequest):
+    def create_monitor(req: CreateMonitorRequest) -> Any:
         from ...regulations import InstitutionProfile, default_registry
 
         if default_registry.get(req.regulation) is None:
@@ -120,12 +123,12 @@ try:
         return _job_to_dict(job)
 
     @router.get("")
-    def list_monitors():
+    def list_monitors() -> Any:
         scheduler = _get_scheduler()
         return [_job_to_dict(j) for j in scheduler.list_jobs()]
 
     @router.get("/status")
-    def monitor_status():
+    def monitor_status() -> Any:
         """
         Whether the scheduler is actually running.
 
@@ -147,7 +150,7 @@ try:
         }
 
     @router.delete("/{job_id}", status_code=204)
-    def delete_monitor(job_id: str):
+    def delete_monitor(job_id: str) -> None:
         scheduler = _get_scheduler()
         if not scheduler.unschedule(job_id):
             raise HTTPException(status_code=404, detail="Job not found.")

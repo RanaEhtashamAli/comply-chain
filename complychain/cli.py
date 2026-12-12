@@ -59,7 +59,7 @@ def main(
     config_file: Optional[Path] = typer.Option(
         None, "--config", help="Path to configuration file"
     ),
-):
+) -> None:
     """ComplyChain - GLBA Compliance Toolkit."""
     setup_cli_logging(log_level)
 
@@ -86,7 +86,7 @@ def scan(
     output: Optional[Path] = typer.Option(
         None, "--output", "-o", help="Output file for results"
     ),
-):
+) -> None:
     """Scan a transaction for threats and compliance."""
     try:
         with Progress(
@@ -121,7 +121,7 @@ def scan(
         sys.exit(1)
 
 
-def _resolve_keys(signer: QuantumSafeSigner, key_dir: Path = None) -> Path:
+def _resolve_keys(signer: QuantumSafeSigner, key_dir: Optional[Path] = None) -> Path:
     """
     Load keys from key_dir (or default ~/.complychain/keys/).
     Generates and saves a new key pair if none exist yet.
@@ -164,7 +164,7 @@ def sign(
     key_dir: Optional[Path] = typer.Option(
         None, "--key-dir", help="Key directory (default: ~/.complychain/keys/)"
     ),
-):
+) -> None:
     """Sign a file with quantum-safe cryptography (GLBA §314.4(c)(3))."""
     try:
         with open(file, "rb") as f:
@@ -203,7 +203,7 @@ def verify(
     public_key: Optional[Path] = typer.Option(
         None, "--public-key", help="Public key file"
     ),
-):
+) -> None:
     """Verify a file signature."""
     try:
         with Progress(
@@ -248,7 +248,7 @@ def verify(
 def report(
     report_type: str = typer.Argument(..., help="Report type (daily/monthly/incident)"),
     output: Path = typer.Option(..., "--output", "-o", help="Output PDF file"),
-):
+) -> None:
     """Generate compliance reports."""
     try:
         with Progress(
@@ -280,7 +280,7 @@ def report(
 def audit(
     action: str = typer.Argument(..., help="Audit action (verify/status)"),
     audit_file: Optional[Path] = typer.Option(None, "--file", help="Audit log file"),
-):
+) -> None:
     """Audit log operations."""
     # Was a stub printing "not available in this release" while the REST API had
     # been serving exactly this from /audit/status for some time. Use the same
@@ -312,7 +312,7 @@ def train_model(
     model_path: Optional[Path] = typer.Option(
         None, "--model-path", help="Model output path"
     ),
-):
+) -> None:
     """Train ML model for threat detection."""
     try:
         with Progress(
@@ -363,7 +363,7 @@ def compliance(
     config_file: Optional[Path] = typer.Option(
         None, "--config", help="Configuration file"
     ),
-):
+) -> None:
     """Compliance operations (partial support)."""
     if action == "show":
         config = get_config(config_file)
@@ -437,7 +437,7 @@ def quantum_sign(
     key_dir: Optional[Path] = typer.Option(
         None, "--key-dir", help="Key directory (default: ~/.complychain/keys/)"
     ),
-):
+) -> None:
     """Sign a file with FIPS 204 / ML-DSA (Dilithium3) or RSA-4096 fallback (GLBA §314.4(c)(3))."""
     try:
         with open(file, "rb") as f:
@@ -476,7 +476,7 @@ def quantum_verify(
     public_key: Optional[Path] = typer.Option(
         None, "--public-key", help="Public key file"
     ),
-):
+) -> None:
     """Verify a file signature with quantum-safe cryptography."""
     try:
         with Progress(
@@ -535,7 +535,7 @@ def quantum_keys(
     key_file: Optional[Path] = typer.Option(
         None, "--key-file", "-k", help="Key file for import/export"
     ),
-):
+) -> None:
     """Manage quantum-safe cryptographic keys."""
     try:
         signer = QuantumSafeSigner(algorithm=algorithm.upper())
@@ -624,7 +624,7 @@ def benchmark(
     algorithm: str = typer.Option(
         "dilithium3", "--algorithm", "-a", help="Algorithm to benchmark"
     ),
-):
+) -> None:
     """Run performance benchmarks for quantum-safe cryptography."""
     try:
         with Progress(
@@ -683,7 +683,7 @@ def benchmark(
 
 
 @app.command()
-def sanctions_status():
+def sanctions_status() -> None:
     """Show OFAC/FinCEN sanctions data verification status and live source connectivity."""
     import os
 
@@ -1073,10 +1073,12 @@ def regulations_diff(
 @app.command("generate-sar")
 def generate_sar(
     scan_result: Annotated[
-        Path, typer.Option("--scan-result", help="JSON file with scan() output")
+        Optional[Path],
+        typer.Option("--scan-result", help="JSON file with scan() output"),
     ] = None,
     transaction: Annotated[
-        Path, typer.Option("--transaction", help="JSON file with original tx_data")
+        Optional[Path],
+        typer.Option("--transaction", help="JSON file with original tx_data"),
     ] = None,
     output: Annotated[
         Path, typer.Option("--output", "-o", help="Output file (.pdf, .xml, or .json)")
@@ -1084,7 +1086,7 @@ def generate_sar(
     filing_type: Annotated[
         str, typer.Option("--filing-type", help="INITIAL, CORRECT, or JOINT")
     ] = "INITIAL",
-):
+) -> None:
     """Generate a Suspicious Activity Report (SAR) from a scan result."""
     import json as _json
 
@@ -1129,7 +1131,7 @@ def serve(
     reload: Annotated[
         bool, typer.Option("--reload/--no-reload", help="Auto-reload")
     ] = False,
-):
+) -> None:
     """Start the ComplyChain REST API server (requires: pip install 'complychain[api]')."""
     try:
         import uvicorn
@@ -1155,7 +1157,7 @@ app.add_typer(rules_app, name="rules")
 @rules_app.command("validate")
 def rules_validate(
     file: Annotated[Path, typer.Argument(help="Path to YAML rules file")],
-):
+) -> None:
     """Validate a YAML rules file for syntax errors."""
     from .rules import RuleEngine
 
@@ -1192,7 +1194,7 @@ def monitor_start(
         str, typer.Option("--name", help="Institution name")
     ] = "My Institution",
     entity_type: Annotated[str, typer.Option("--entity-type")] = "fintech",
-):
+) -> None:
     """Start continuous monitoring for a regulation (requires: pip install 'complychain[monitoring]')."""
     try:
         from .monitoring import MonitoringScheduler
@@ -1223,7 +1225,7 @@ def monitor_start(
 
 
 @monitor_app.command("list")
-def monitor_list():
+def monitor_list() -> None:
     """List scheduled monitoring jobs (informational)."""
     console.print(
         "[yellow]Use MonitoringScheduler().list_jobs() in Python to inspect a live scheduler.[/yellow]"
@@ -1233,7 +1235,7 @@ def monitor_list():
 @monitor_app.command("stop")
 def monitor_stop(
     job_id: Annotated[str, typer.Option("--job-id", help="Job ID to stop")],
-):
+) -> None:
     """Print instructions to stop a scheduled monitoring job."""
     console.print(
         f"[yellow]To stop job '{job_id}', call MonitoringScheduler().unschedule('{job_id}') "
@@ -1249,7 +1251,7 @@ def monitor_stop(
 @app.command("export-evidence")
 def export_evidence(
     output: Annotated[
-        Path, typer.Option("--output", "-o", help="Output ZIP path")
+        Optional[Path], typer.Option("--output", "-o", help="Output ZIP path")
     ] = None,
     regulations: Annotated[
         str,
@@ -1260,7 +1262,7 @@ def export_evidence(
     sign: Annotated[
         bool, typer.Option("--sign/--no-sign", help="Sign the manifest")
     ] = True,
-):
+) -> None:
     """Export a signed evidence package ZIP for auditor review."""
     from .export.evidence import EvidencePackage
 
@@ -1278,7 +1280,7 @@ app.add_typer(key_rotation_app, name="key-rotation")
 
 
 @key_rotation_app.command("check")
-def key_rotation_check():
+def key_rotation_check() -> None:
     """Check whether key rotation is needed."""
     from .key_management import KeyRotationManager
     from .verification import KeyVerifier
@@ -1298,8 +1300,8 @@ def key_rotation_check():
 @key_rotation_app.command("rotate")
 def key_rotation_rotate(
     dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = False,
-    backup_dir: Annotated[Path, typer.Option("--backup-dir")] = None,
-):
+    backup_dir: Annotated[Optional[Path], typer.Option("--backup-dir")] = None,
+) -> None:
     """Rotate the cryptographic key pair."""
     from .key_management import KeyRotationManager
 
@@ -1319,8 +1321,8 @@ def key_rotation_rotate(
 
 @key_rotation_app.command("history")
 def key_rotation_history(
-    backup_dir: Annotated[Path, typer.Option("--backup-dir")] = None,
-):
+    backup_dir: Annotated[Optional[Path], typer.Option("--backup-dir")] = None,
+) -> None:
     """List past key rotations."""
     from .key_management import KeyRotationManager
 

@@ -11,11 +11,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
+from typing import Any, Optional
 
 # ---------------------------------------------------------------------------
 # GLBA Compliance Requirements (16 CFR §314.4, FTC Safeguards Rule 2023)
 # ---------------------------------------------------------------------------
-GLBA_REQUIREMENTS = {
+# Annotated because the inner dicts are heterogeneous -- str, list[str] and
+# bool -- so the inferred value type was `object`, and every read of
+# info["section"] or info["title"] was then an incompatible argument.
+GLBA_REQUIREMENTS: dict[str, dict[str, Any]] = {
     "risk_assessment": {
         "section": "§314.4(b)",
         "title": "Risk Assessment",
@@ -212,7 +216,7 @@ def _recorded_changes() -> int:
         return 0
 
 
-def _training_report():
+def _training_report() -> Optional[dict[str, Any]]:
     """TrainingManager's organisation summary, or None if it cannot be read."""
     try:
         from .training import TrainingManager

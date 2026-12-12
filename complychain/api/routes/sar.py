@@ -23,7 +23,7 @@ try:
     }
 
     @router.post("/generate-sar")
-    def generate_sar(req: GenerateSarRequest):
+    def generate_sar(req: GenerateSarRequest) -> Any:
         fmt = req.format.lower()
         if fmt not in _MEDIA_TYPES:
             raise HTTPException(

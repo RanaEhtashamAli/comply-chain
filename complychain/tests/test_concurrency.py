@@ -276,7 +276,11 @@ def test_ml_engine_concurrent_train_and_predict(tmp_path):
         try:
             engine.train(batch)
         except Exception as e:
-            errors.append(("train", e))
+            # Three fields, like the predict records above: this list is
+            # asserted empty and printed whole on failure, and a 2-tuple
+            # mixed in among 3-tuples would read as a different kind of
+            # record.
+            errors.append(("train", None, e))
 
     extra_data = [
         {"amount": 2000 * i, "beneficiary": f"X{i}", "sender": f"Y{i}"}

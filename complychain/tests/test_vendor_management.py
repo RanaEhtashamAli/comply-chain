@@ -128,8 +128,9 @@ def test_register_vendor_persists(tmp_path):
     vid = vm.register_vendor("PersistCo", "IT_support", "p@example.com", "medium")
 
     vm2 = VendorManager(store_dir=tmp_path)
-    assert vm2.get_vendor(vid) is not None
-    assert vm2.get_vendor(vid).name == "PersistCo"
+    reloaded = vm2.get_vendor(vid)
+    assert reloaded is not None
+    assert reloaded.name == "PersistCo"
 
 
 def test_register_multiple_vendors(tmp_path):
@@ -158,6 +159,7 @@ def test_assess_vendor_updates_record(tmp_path):
     result = vm.assess_vendor(vid, "low", ["Encryption in place"])
     assert result is True
     v = vm.get_vendor(vid)
+    assert v is not None
     assert v.last_assessed_at is not None
     assert v.risk_level == "low"
     assert "Encryption in place" in v.assessment_findings
@@ -168,6 +170,7 @@ def test_assess_vendor_high_risk_adds_default_finding(tmp_path):
     vid = vm.register_vendor("HighRiskCo", "consulting", "hr@example.com")
     vm.assess_vendor(vid, "high")
     v = vm.get_vendor(vid)
+    assert v is not None
     assert any("High-risk" in f for f in v.assessment_findings)
 
 
@@ -175,14 +178,18 @@ def test_assess_vendor_sets_approved_for_low_risk(tmp_path):
     vm = VendorManager(store_dir=tmp_path)
     vid = vm.register_vendor("LowRisk", "cloud_storage", "lr@example.com")
     vm.assess_vendor(vid, "low")
-    assert vm.get_vendor(vid).status == "approved"
+    approved = vm.get_vendor(vid)
+    assert approved is not None
+    assert approved.status == "approved"
 
 
 def test_assess_vendor_sets_pending_for_high_risk(tmp_path):
     vm = VendorManager(store_dir=tmp_path)
     vid = vm.register_vendor("HighRisk", "cloud_storage", "hr2@example.com")
     vm.assess_vendor(vid, "high")
-    assert vm.get_vendor(vid).status == "pending"
+    pending = vm.get_vendor(vid)
+    assert pending is not None
+    assert pending.status == "pending"
 
 
 def test_assess_vendor_returns_false_for_unknown(tmp_path):
@@ -213,6 +220,7 @@ def test_record_contract_updates_vendor(tmp_path):
     result = vm.record_contract(vid, ["AES-256 encryption", "TLS 1.3"], "2028-01-01")
     assert result is True
     v = vm.get_vendor(vid)
+    assert v is not None
     assert "AES-256 encryption" in v.contract_requirements
     assert v.contract_expiry == "2028-01-01"
 
