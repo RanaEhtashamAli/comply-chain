@@ -5,6 +5,66 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.3] - 2026-12-12
+
+The lint job in CI carried `continue-on-error: true`, so every run
+reported success while mypy failed inside it — 1452 errors across 84
+files. The flag is gone and the backlog is cleared, which surfaced the
+defects below. 3.2.2 is otherwise unaffected; nothing here changes an
+API signature.
+
+### Fixed
+
+- **Slack and webhook emitters shared one variable.** `_rebuild_emitters`
+  assigned a `WebhookEmitter` and then a `SlackEmitter` to the same name,
+  so `_emitters["slack"]` registered whichever had been assigned last.
+  With both a webhook URL and a Slack URL configured, one of the two
+  destinations silently received nothing.
+- **A non-RSA key reached the signing primitives.**
+  `load_pem_private_key` and `load_pem_public_key` return whichever key
+  type the PEM holds, and `sign()`/`verify()` applied RSA-PSS padding
+  regardless. A DSA or EC key produced an `AttributeError` or an opaque
+  `TypeError` from inside `cryptography`; both paths now raise
+  `KeyValidationError` naming the type they were given.
+- **`QuantumSafeSigner.verify`'s `public_key` parameter** was annotated
+  `bytes` with a `None` default, as was `AuditChain.__init__`'s
+  `chain_dir` and seven `typer` options in the CLI.
+- **The audit chain snapshot was returned straight from `json.loads`**
+  under a declared `dict` return type. A snapshot file holding a JSON
+  array or string would have been handed back as chain state.
+- **`POST /verify` could not fall back to the institutional key.** Its
+  `public_key` upload was annotated `UploadFile` with a `File(None)`
+  default; FastAPI passes `None` when the upload is omitted.
+- **`ConfigManager._lock`** is assigned through the `cls._instance` alias
+  in `__new__`, so no checker could see it; and `get()`'s dotted-path
+  walk had its non-dict branch — the one handling a path that runs
+  through a scalar — treated as unreachable.
+- **Three double-checked-locking singletons** (detection, AML graph,
+  monitor scheduler) tested the global directly, which made the
+  inside-the-lock recheck — the one that catches another thread having
+  built the object while this one waited — read as dead code. The fast
+  path now reads into a local.
+
+### Changed
+
+- The `lint` job gates again. mypy, ruff and black are clean across 130
+  files.
+- CI measures coverage, with `--cov-fail-under=90`. The README badge
+  claimed 93% with nothing computing the number; the measured figure is
+  91.85%, and the badge now says 92%. A Tests badge is added.
+- Removed `setup.py`. `pyproject.toml`'s `[project]` table is what
+  setuptools reads, so the file was inert — but it carried a different
+  description, an **uncapped** `reportlab>=4.0.0` (the metadata that made
+  3.2.1 un-importable on 3.9), and a Poetry-style
+  `"pqcrypto (>=0.3.4,<0.4.0)"` that is not valid PEP 508.
+- `[tool.mypy] python_version` 3.9 → 3.10; mypy no longer accepts
+  anything lower and was silently checking against the running
+  interpreter.
+
+### Note
+
+3.2.1 is yanked on PyPI: it cannot be imported on Python 3.9.
+
 ## [3.2.2] - 2026-12-12
 
 ### Fixed
