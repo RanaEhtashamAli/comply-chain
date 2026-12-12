@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.2] - 2026-12-12
+
+### Fixed
+
+- **`pip install complychain` was broken on Python 3.9, the version
+  `pyproject.toml` declares as the floor.** 3.2.1 shipped with
+  `Requires-Dist: reportlab>=4.0.0`. reportlab 5.1.0 declares
+  `requires_python ">=3.9,<4"` but raises
+  `ImportError("reportlab requires Python 3.10+")` from its `__init__`, so pip
+  resolved it happily on 3.9 and then every import of this package failed. The
+  dependency is now capped below 5.1.0 by environment marker for
+  `python_version < "3.10"`.
+
+  The cap itself landed in the repository before 3.2.1 was released, but that
+  release was built from an earlier working tree and the metadata went out
+  without it. 3.2.2 is built from the tagged commit.
+
+- **`create_app()` raised `NameError` instead of the install instructions when
+  FastAPI is absent.** The import error was caught as `except ImportError as
+  _exc` and re-raised with `from _exc` inside the fallback `create_app`.
+  Python unbinds the `as` name when the handler exits, so the reference was
+  dead by the time anyone called it. The cause now lives in a module-level
+  name.
+
+- **Every `raise` inside an `except` now chains its cause** (49 sites). A 500
+  from the REST API carries the traceback that produced it rather than
+  discarding it.
+
+- Three Python 3.9 test failures that only became visible once that CI leg
+  could run at all: `tomllib` is stdlib from 3.11 only,
+  `sys.stdlib_module_names` from 3.10 only, and a `caplog` assertion that
+  depended on whether `setup_logging()` had already disabled propagation on
+  the `complychain` logger earlier in the session.
+
+### Changed
+
+- `typing.List`/`Dict` replaced with `list`/`dict` throughout (PEP 585, which
+  is available at runtime from 3.9). PEP 604 unions are deliberately *not*
+  adopted: `X | None` is not valid at runtime on 3.9.
+- The package is now Black-formatted and passes `ruff check` with no findings.
+  Both were already in CI but had never passed, so the backlog is cleared in
+  one pass rather than spread through later diffs.
+
+### Notes
+
+- No behavioural change to signing, verification, scanning, the audit chain or
+  any compliance engine. 1067 tests pass on 3.9 and 3.12.
+
 ## [3.2.1] - 2026-12-11
 
 ### Fixed
